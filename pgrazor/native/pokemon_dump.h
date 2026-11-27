@@ -2,8 +2,20 @@
 #include <stdint.h>
 #ifdef __cplusplus
 #include <cctype>
+#include <cstdio>
 #include <string>
 #include <vector>
+
+// Escapes quotes, backslashes, and control bytes (<0x20) as \u00xx to match PokemonDump.jsonString.
+inline std::string pgr_pokemon_dump_json_string(const std::string &s) {
+  std::string out = "\"";
+  for (unsigned char c : s) {
+    if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+    else if (c < 32) { char buf[8]; std::snprintf(buf, sizeof(buf), "\\u%04x", c); out += buf; }
+    else out += char(c);
+  }
+  return out + "\"";
+}
 
 // Converts HoloPokemonMove literals ("V0224MovePoisonJabFast" -> "POISON_JAB_FAST") or preserves
 // UPPER_SNAKE names ("PSYSTRIKE"); skips "MoveUnset" and obfuscated placeholders ("VnBm001").

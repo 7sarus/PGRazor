@@ -180,11 +180,6 @@ std::string move_name(int id,bool named){
  if(named){auto it=cached_moves.find(id);if(it!=cached_moves.end())return it->second;}
  return std::to_string(id);
 }
-std::string json_string(const std::string &s){
- std::string out="\"";
- for(unsigned char c:s){if(c=='"'||c=='\\')out+='\\';if(c>=32)out+=char(c);}
- return out+"\"";
-}
 
 std::vector<std::string> dump(uint64_t token){
  Root gm=resolve("","IGameMasterData");require(bool(gm),"game master unavailable");
@@ -204,9 +199,9 @@ std::vector<std::string> dump(uint64_t token){
    +",\"atk\":"+std::to_string(get<int>(p,"individualAttack_"))
    +",\"def\":"+std::to_string(get<int>(p,"individualDefense_"))
    +",\"hp\":"+std::to_string(get<int>(p,"individualStamina_"))
-   +",\"fast\":"+json_string(move_name(get<int>(p,"move1_"),named))
-   +",\"charged\":["+json_string(move_name(get<int>(p,"move2_"),named))+","+json_string(move_name(get<int>(p,"move3_"),named))+"]"
-   +",\"nickname\":"+json_string(string(get<void*>(p,"nickname_")))+"}");
+   +",\"fast\":"+pgr_pokemon_dump_json_string(move_name(get<int>(p,"move1_"),named))
+   +",\"charged\":["+pgr_pokemon_dump_json_string(move_name(get<int>(p,"move2_"),named))+","+pgr_pokemon_dump_json_string(move_name(get<int>(p,"move3_"),named))+"]"
+   +",\"nickname\":"+pgr_pokemon_dump_json_string(string(get<void*>(p,"nickname_")))+"}");
  }
  return pgr_build_pokemon_dump_chunks(token,named,rows,kChunkBytes);
 }
@@ -239,7 +234,7 @@ void pgr_pokemon_dump_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata)
     require(api&&api->snapshot(&boot)==0,"runtime bootstrap");md=metadata;require(md,"shared metadata");
     pending.chunks=dump(token);
    }catch(const Failure &e){
-    pending.chunks.push_back("{\"token\":"+std::to_string(token)+",\"phase\":\"error\",\"message\":"+json_string(e.where)+"}");
+    pending.chunks.push_back("{\"token\":"+std::to_string(token)+",\"phase\":\"error\",\"message\":"+pgr_pokemon_dump_json_string(e.where)+"}");
    }catch(...){
     pending.chunks.push_back("{\"token\":"+std::to_string(token)+",\"phase\":\"error\",\"message\":\"Pokemon export stopped after an unexpected error\"}");
    }

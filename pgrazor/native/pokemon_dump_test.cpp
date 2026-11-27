@@ -28,6 +28,9 @@ int main() {
   assert(multi[0].find("\"phase\":\"part\",\"index\":0,\"count\":2,\"named\":false") != std::string::npos);
   assert(multi[1].find("\"phase\":\"done\",\"index\":1,\"count\":2,\"named\":false") != std::string::npos);
 
+  assert(pgr_pokemon_dump_json_string("a\"b\\c\x01\t\n") == "\"a\\\"b\\\\c\\u0001\\u0009\\u000a\"");
+  assert(pgr_pokemon_dump_json_string("Flab\xc3\xa9") == "\"Flab\xc3\xa9\"");
+
   std::puts("pokemon_dump_test: PASS");
   return 0;
 }
