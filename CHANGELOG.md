@@ -16,6 +16,53 @@
 - **Upstream v0.3.7:** Merged support for Pokémon GO `0.439.0`, Auto Rocket, Keep shadow/Dynamax/Gigantamax options, Global settings, Auto Lucky Egg and Auto Star Piece, Favorites actions, Skip teleport confirmation, and the standalone Catch preview switch.
 - **Build & packaging:** Adopted `v0.1.8-b.<commits>` versioning with monotonic `versionCode` mapping, targeted `arm64-v8a` only, removed the in-app updater, and updated community links to Telegram.
 
+## v0.3.9
+
+[Full release notes](docs/releases/v0.3.9.md)
+
+### New features
+
+- **VGP+ auto off/on triggers:** At the bottom of the VGP+ settings, choose a count (encounters, catches or PokéStops spun) over the last hour or 24 hours. VGP turns off when the count reaches your off value and back on when it falls below your on value. The counts are the same as Session stats.
+- **Auto Max:** A new Automation task for Max Battles. It walks or teleports to nearby Power Spots with a battle of the tiers you pick (1- to 5-star, Gigantamax, other special battles), optionally only certain bosses, and joins the lobby. Once your minimum number of trainers is in, it readies up with the game's recommended party. The Dynamax auto attacks fight the battle and Auto throw catches the boss. After a win it can add the lowest-CP Pokémon from your battle party to the Power Spot.
+- **Joystick lock:** Hold the centre of the joystick for 1.5 s until it vibrates, then drag in a direction and let go to keep walking that way. Hold the padlock on the knob for half a second to unlock. A normal drag still stops when you let go.
+- **PokéStop Tour:** A new Automation task. Import GPX files of PokéStops (several at once), pick one, and it teleports or walks to each location, nearest first. "Stamp PokéStops" stamps the PokéStop there and claims any collection reward; "Catch reward Pokémon" chooses whether that reward's Pokémon is caught or run from. "Spin PokéStops" spins the PokéStop nearest each location, for field research; the tour waits for the cooldown to end before each one and stops when the item bag is full. Progress is saved per location, and a tour is marked complete once every location is visited. Locations missed in an earlier run are retried once on the next run. Tours are listed under a collapsible header, where you can rename, reset or delete them.
+- **Lucky Egg on Ultra and Best Friends:** A new option under Skip cutscenes. When you reach Ultra or Best Friends with someone and have a Lucky Egg available, one is used on the level-up screen to double that friendship XP, then the screen closes.
+
+### Improvements & fixes
+
+- **Skip cutscenes:** More cutscenes added.
+- **Auto-Raid:** Taps through Giovanni's lines after a raid, even with Skip cutscenes off. They used to leave Auto-Raid waiting on the rewards screen until it stopped.
+- **Performance:** PGRazor does less work on every frame and other minor performance enhancements.
+- **Settings backup:** Restoring a backup no longer rejects an Auto Rocket battle limit above 100.
+- **Encounter counter:** The count next to the PGRazor title now uses the game's own encounter total, the same as Seen in Session stats. It used to miss many VGP+ encounters, which could show it below your catch count. It now includes every kind of encounter (raids, research, lures, Rocket battles) and play on other devices. The Shiny Scanner's daily limit uses the same count.
+- **IV panel:** A Pokémon with a location or special background gets a "Background" badge above its IVs, in encounters and on the Pokémon details screen.
+- **Timed-out requests:** When the game stops getting answers from the server for a while, features no longer stay paused until you restart or toggle them. VGP+, buddy care and gym automation try again after 1 minute. Item transfer tries an item again after 3 minutes, counting your items fresh first.
+- **Cooldown:** Catching a raid boss or a Team GO Rocket Pokémon now counts toward the cooldown estimate. Auto-Raid and Auto Rocket wait for it to clear before their next battle.
+- **Automation:**
+  - The Automation list is grouped into Catching, Battles, Exploring, and Gyms, Friends & Pokémon. Each task has its own icon and a short description, and shows Running while it runs.
+  - Tapping the status overlay of a running automation now opens that automation instead of the Automation list.
+- **Auto Rocket:** When the game closes the battle party screen without starting the battle, Auto Rocket now moves on to the next stop. It used to stop the session with a message asking you to heal your Pokémon. It now stops only if this happens at 3 stops in a row.
+
+### Contributors
+
+- Thanks to [@7sarus](https://github.com/7sarus) for the joystick lock ([#10](https://github.com/jpitty03/PGRazor/pull/10)).
+
+## v0.3.8
+
+[Full release notes](docs/releases/v0.3.8.md)
+
+### Improvements & fixes
+
+- **Catch on map:** Tapping a Pokémon catches it on the map again instead of opening the encounter screen (broken by the 0.439.0 game update). The Incense bird guard had the same problem and is fixed too.
+- **Auto transfer:** Pokémon caught by Auto throw in the encounter screen now go through your transfer rules. An Auto Rocket session set to keep every catch still keeps them.
+- **Auto incubate:** Works again for players with more than 128 incubators. When incubation stops, the log now says which step failed.
+- **Auto Rocket:**
+  - VGP+ now catches and spins while walking between Rocket stops, and pauses for each battle. It stays off in teleport mode.
+  - Leader battles: Auto Rocket answers "Use" on the Rocket Radar prompt.
+  - At a stop that was already spun (for example by VGP+ on the way), Auto Rocket closes the PokéStop screen so the grunt can appear.
+  - A grunt that shows up late is battled instead of being left open on screen.
+  - Maximum battles can now be set up to 999 (was 100).
+
 ## v0.3.7
 
 [Full release notes](docs/releases/v0.3.7.md)

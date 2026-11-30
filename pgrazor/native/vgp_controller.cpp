@@ -71,6 +71,10 @@ std::atomic<bool> installed{false};
 
 // Sibling tables (validated at install).
 const PgrVgpPolicyApi      *POL = nullptr;
+// A request that times out latches VGP off (POL->block). A stalled game connection times every request
+// out at once, so the latch lifts by itself this long after the timeout instead of needing a toggle.
+constexpr uint64_t kTimeoutResumeMs = 60000;
+uint64_t timeoutAt = 0;
 const PgrVgpActionsApi      *ACT = nullptr;
 const PgrVgpCandidateApi    *CND = nullptr;
 const PgrVgpResultsApi      *RES = nullptr;
@@ -486,6 +490,7 @@ void tickPending(const PgrVgpControllerTick *in, PgrVgpControllerOut *o, uint64_
     if (now > pend.deadline) {
       dropPending(o);
       POL->block(owner);
+      timeoutAt = now;
       setStatus(o, PGR_VGC_ST_TIMEOUT);
     }
     return;
@@ -672,7 +677,8 @@ void tickScan(const PgrVgpControllerTick *in, PgrVgpControllerOut *o, uint64_t n
   const uint64_t owner = in->owner;
   const bool allowed = in->mask && remaining(in->lease_ms) > 0;
 
-  if (in->mask == 0) { POL->clear_block(owner); setStatus(o, PGR_VGC_ST_OFF); return; }
+  if (in->mask == 0) { POL->clear_block(owner); timeoutAt = 0; setStatus(o, PGR_VGC_ST_OFF); return; }
+  if (timeoutAt && now - timeoutAt >= kTimeoutResumeMs) { POL->clear_block(owner); timeoutAt = 0; }
   if (!allowed) { setStatus(o, PGR_VGC_ST_WAIT_READY); return; }
   if (stale) { setStatus(o, PGR_VGC_ST_NATIVE_UNAVAILABLE); return; }
   if (!(in->flags & PGR_VGC_TF_MANUAL_READY)) { setStatus(o, PGR_VGC_ST_INIT_SUPPORT); return; }
@@ -780,7 +786,14 @@ void tickScan(const PgrVgpControllerTick *in, PgrVgpControllerOut *o, uint64_t n
         if(rc!=PGR_VC_ELIGIBLE||r.key_len>=PGR_VC_KEY_CAPACITY){++discoveryTrace.rejected;if(r.reason<6)++discoveryTrace.reasons[r.reason];continue;}
         std::string key(r.key,r.key_len);auto prior=smartArrival.find(key);
         uint64_t arrival=prior==smartArrival.end()?++smartArrivalSerial:prior->second;
-        if(current.emplace(key,arrival).second)ordered.emplace_back(arrival,i);
+        if(!current.emplace(key,arrival).second)continue;
+        // A spawn caught or tried recently is skipped by the issue pass anyway; leaving it out here saves
+        // that pass a second lookup and inspection of every such spawn (most of them in a dense area).
+        // It keeps its arrival order for when it becomes eligible again.
+        const int was=POL->seen(owner,r.key,r.key_len);
+        if(was<0){cleanup();pauseError(o,was);return;}
+        if(was==PGR_VP_YES){++discoveryTrace.recent;recent++;continue;}
+        ordered.emplace_back(arrival,i);
       }
       smartArrival.swap(current);std::sort(ordered.begin(),ordered.end());
       for(const auto &entry:ordered)indices.push_back(entry.second);
