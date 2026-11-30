@@ -52,6 +52,12 @@ public final class ControlSettingsTest {
             throw new AssertionError("Evolve-before-transfer settings lost across process restart");
         if(Control.ivCatchEnabled()||!Control.ivOwnedEnabled()||Control.ivCatchMode()!=0||Control.ivOwnedMode()!=3||Control.nextIvMode(0)!=4||Control.nextIvMode(4)!=3||Control.nextIvMode(1)!=0)throw new AssertionError("IV display preferences lost across process restart");
         if(Control.storageIvEnabled()||Control.storageIvFormat()!=2||!Control.storageIvConfig().equals("S2|0|1|3"))throw new AssertionError("Storage IV setting lost across process restart");
+        Control.setStorageIvMode(3);
+        Control.setOverlaysHidden(true);
+        if(!Control.storageIvConfig().equals("S2|0|1|3"))throw new AssertionError("Hiding overlays did not disable native storage IV transport");
+        Control.setOverlaysHidden(false);
+        if(!Control.storageIvConfig().equals("S2|3|1|3"))throw new AssertionError("Showing overlays did not restore native storage IV transport");
+        Control.setStorageIvFormat(2); Control.setStorageIvEnabled(false);
         if(!Control.autoLuckyEgg()||Control.autoStarPiece()||!Control.autoBoostConfig().equals("B1|1|0"))throw new AssertionError("Auto boost settings lost across process restart");
         if(Control.joystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");
