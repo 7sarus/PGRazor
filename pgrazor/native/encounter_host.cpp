@@ -47,6 +47,7 @@
 #include "evolve_transfer.h"
 #include "heal.h"
 #include "auto_boost.h"
+#include "egg_preview.h"
 #include "shundo.h"
 #include "shiny_scan.h"
 #include "battery.h"
@@ -740,8 +741,13 @@ static void clear_active_vgp_transfer() {
   memset(&g_vgp_transfer, 0, sizeof(g_vgp_transfer));
 }
 
+// Live map catch record (auto_raid.cpp): takes the caught Pokemon before a transfer can release it.
+extern "C" void pgr_catch_record_pokemon(uint64_t caught_id, void *pokemon) __attribute__((weak));
+
 static void handle_vgp_transfer_ready(const PgrVgpControllerOut &out, uint64_t tid, uint64_t lease_ms, int keep_all = 0, bool honor_keep_all = false) {
   clear_active_vgp_transfer();
+  if (pgr_catch_record_pokemon && g_exp.gchandle_get_target && out.pokemon_handle)
+    pgr_catch_record_pokemon(out.caught_id, g_exp.gchandle_get_target(reinterpret_cast<void *>(static_cast<uintptr_t>(out.pokemon_handle))));
   g_vgp_transfer.response_handle = reinterpret_cast<void *>(static_cast<uintptr_t>(out.response_handle));
   g_vgp_transfer.bag_handle = reinterpret_cast<void *>(static_cast<uintptr_t>(out.bag_handle));
   g_vgp_transfer.pokemon_handle = reinterpret_cast<void *>(static_cast<uintptr_t>(out.pokemon_handle));
@@ -2588,6 +2594,7 @@ static int api_tick(uint64_t proven_tid) {
     pgr_route_gift_tick(os_tid, &g_md);
   }
   pgr_storage_iv_tick(os_tid, &g_md);
+  pgr_egg_preview_tick(os_tid, &g_md);
   pgr_pokemon_dump_tick(os_tid, &g_md);
   pgr_cutscene_skip_tick(os_tid, &g_md);
   pgr_rocket_swap_tick(os_tid);
@@ -2655,7 +2662,7 @@ static int api_stop(uint64_t proven_tid) {
       pgr_gym_stop(tid);
       pgr_evolution_stop(tid);
       pgr_evolve_transfer_stop(tid);
-      pgr_heal_stop(tid);pgr_auto_boost_stop(tid);
+      pgr_heal_stop(tid);pgr_auto_boost_stop(tid);pgr_egg_preview_stop(tid);
       pgr_shundo_stop(tid);
       pgr_shiny_scan_stop(tid);
       pgr_battery_stop(tid);

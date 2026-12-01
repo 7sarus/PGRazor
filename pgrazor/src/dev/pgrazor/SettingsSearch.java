@@ -220,6 +220,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Auto dodge", "Dodge automatically in battles.");
         put(DESCRIPTIONS, "Auto shield", "Use shields automatically in Team Rocket battles.");
         put(DESCRIPTIONS, "Auto incubate", "Hatch eggs with the unlimited incubator.");
+        put(DESCRIPTIONS, "Egg Preview", "Show the Pokémon and IVs each egg will hatch into.");
         put(DESCRIPTIONS, "Incubator priority", "Hatch the shortest or longest distance egg first.");
         put(DESCRIPTIONS, "Auto open gifts", "Open friend gifts automatically.");
         put(DESCRIPTIONS, "Auto send gifts", "Send friend gifts automatically.");
@@ -285,6 +286,8 @@ final class SettingsSearch {
         put(SYNONYMS, "Catch preview", "caught fled broke free result toast");
         put(SYNONYMS, "Smart healing", "heal potion revive");
         put(SYNONYMS, "Auto incubate", "egg incubator hatch");
+        put(SYNONYMS, "Egg Preview", "egg hatch species ivs predict what will hatch");
+        put(SYNONYMS, "Send & Open Gifts", "vivillon scatterbug postcard pin unpin medal");
         put(SYNONYMS, "Dark theme", "light mode appearance");
         put(SYNONYMS, "Conceal username", "hide trainer player name streamer incognito mask noneofyourbusiness");
         put(SYNONYMS, "Replacement name", "conceal username custom alphanumeric trainer name");

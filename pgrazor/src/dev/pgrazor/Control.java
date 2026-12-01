@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Module interface shared by the standalone preview and an instrumented host. */
 public final class Control {
     private static Application hostApplication;
+    static Application application(){return hostApplication;}
+    static boolean routeRunning(){return gameRoutes.running();}
     public static boolean eventBoxesAllowed() {
         Application app=hostApplication;
         return app!=null && hostLive() && active() && !catchScreenVisible()
@@ -321,6 +323,7 @@ public final class Control {
     public static void setEncounterOverlay(boolean value){encounterOverlay=value;saveSettings();}
     public static void setCooldownEncounter(String value){cooldownEncounter=value==null?"":value.toLowerCase(java.util.Locale.US);}
     public static void cooldownAction(String action){
+        if(action.equals("Ball throw"))LiveShare.noteThrow(cooldownEncounter);  // names a hand-thrown catch's encounter
         if(!foreground||!backendReady||!connected())return;
         if(action.equals("Ball throw")||action.equals("Ball drop")||action.equals("Berry feeding")){
             // Wild catches, and raid boss and Team GO Rocket (incident) catches, so Auto-Raid and Auto Rocket
@@ -642,6 +645,15 @@ public final class Control {
     // panels show at all travels separately as ivCatchEnabled/ivOwnedEnabled.
     public static String storageIvConfig(){return "S2|"+(overlaysHidden?0:storageIvMode)+"|"+ivCatchFormat+"|"+ivOwnedFormat;}
     public static String storageIvStatus(){return storageIvMode==0?"":storageIvStatus;}
+    // Egg Preview (off by default): native labels each egg in the egg list with the species, and from
+    // trainer level 30 the IVs, it will hatch into, worked out from the egg's own data. Hidden with the
+    // other overlays. Slot 27, "E1|0/1". eggPreviewStatus is the native module's last error, if any.
+    private static volatile boolean eggPreview;
+    private static volatile String eggPreviewStatus="";
+    public static boolean eggPreview(){return eggPreview;}
+    public static void setEggPreview(boolean on){eggPreview=on;saveSettings();event("egg-preview-setting",on?"ON":"OFF");}
+    public static String eggPreviewConfig(){return "E1|"+(eggPreview&&!overlaysHidden?1:0);}
+    public static String eggPreviewStatus(){return eggPreview?eggPreviewStatus:"";}
     // Catch chance overlay (on by default) and auto ball (off by default) for manual encounters.
     // autoBallTarget is the chance the cheapest ball must reach, in percent.
     private static volatile boolean catchChanceShown=true, autoBall;
@@ -1249,6 +1261,7 @@ public final class Control {
         AutoRocket.tick(joystickHeld);
         AutoMax.tick(joystickHeld);
         StampRally.tick(joystickHeld);
+        LiveShare.tick();
         engine.setIdleWalkingAllowed(hostLive()&&desiredEnabled&&!joystickHeld&&!OneShotAutomation.idleBlocked()&&!AutoRaid.running()&&!AutoRocket.running()&&!AutoMax.running()&&!StampRally.running()
             &&!autoWalkPlanning&&!gameRoutesPlanning&&!gameRoutes.running()
             &&!cameraSamplePending()&&!interactionDiagnosticRunning());
@@ -1383,7 +1396,7 @@ public final class Control {
                 ivCatchFormat=catchFormat>0?catchFormat:2;ivOwnedFormat=ownedFormat>0?ownedFormat:2;
                 storageIvMode=boundedSetting(p,"storageIv",4);
                 catchChanceShown=Boolean.parseBoolean(p.getProperty("catchChance","true"));catchPreview=Boolean.parseBoolean(p.getProperty("catchPreview","true"));
-                autoLuckyEgg=Boolean.parseBoolean(p.getProperty("autoLuckyEgg","false"));autoStarPiece=Boolean.parseBoolean(p.getProperty("autoStarPiece","false"));autoBall=Boolean.parseBoolean(p.getProperty("autoBall","false"));
+                autoLuckyEgg=Boolean.parseBoolean(p.getProperty("autoLuckyEgg","false"));autoStarPiece=Boolean.parseBoolean(p.getProperty("autoStarPiece","false"));eggPreview=Boolean.parseBoolean(p.getProperty("eggPreview","false"));autoBall=Boolean.parseBoolean(p.getProperty("autoBall","false"));
                 autoThrow=Boolean.parseBoolean(p.getProperty("autoThrow","false"));
                 autoThrowOnMap=Boolean.parseBoolean(p.getProperty("autoThrowOnMap","false"));
                 int target=boundedSetting(p,"autoBallTarget",99);autoBallTarget=target>0?target:75;
@@ -1507,7 +1520,7 @@ public final class Control {
         p.setProperty("transferKeepAll",String.valueOf(transferKeepAll)); p.setProperty("transferOverlay",String.valueOf(transferOverlayEnabled)); p.setProperty("transferKeepSpecies",transferKeepSpecies);
         p.setProperty("evolveTransferEnabled",String.valueOf(evolveTransferEnabled)); p.setProperty("evolveTransferMode",String.valueOf(evolveTransferMode)); p.setProperty("evolveTransferStages",String.valueOf(evolveTransferStages)); p.setProperty("evolveTransferSpecies",evolveTransferSpecies);
         p.setProperty("ivCatch",String.valueOf(ivCatchEnabled)); p.setProperty("ivOwned",String.valueOf(ivOwnedEnabled)); p.setProperty("ivCatchFormat",String.valueOf(ivCatchFormat)); p.setProperty("ivOwnedFormat",String.valueOf(ivOwnedFormat)); p.setProperty("storageIv",String.valueOf(storageIvMode)); p.setProperty("storageIvFormat",String.valueOf(storageIvFormat));
-        p.setProperty("catchChance",String.valueOf(catchChanceShown)); p.setProperty("catchPreview",String.valueOf(catchPreview)); p.setProperty("autoLuckyEgg",String.valueOf(autoLuckyEgg)); p.setProperty("autoStarPiece",String.valueOf(autoStarPiece)); p.setProperty("autoBall",String.valueOf(autoBall)); p.setProperty("autoBallTarget",String.valueOf(autoBallTarget)); p.setProperty("autoThrow",String.valueOf(autoThrow)); p.setProperty("autoThrowOnMap",String.valueOf(autoThrowOnMap));
+        p.setProperty("catchChance",String.valueOf(catchChanceShown)); p.setProperty("catchPreview",String.valueOf(catchPreview)); p.setProperty("autoLuckyEgg",String.valueOf(autoLuckyEgg)); p.setProperty("autoStarPiece",String.valueOf(autoStarPiece)); p.setProperty("eggPreview",String.valueOf(eggPreview)); p.setProperty("autoBall",String.valueOf(autoBall)); p.setProperty("autoBallTarget",String.valueOf(autoBallTarget)); p.setProperty("autoThrow",String.valueOf(autoThrow)); p.setProperty("autoThrowOnMap",String.valueOf(autoThrowOnMap));
         p.setProperty("pvpKeepLeagues",String.valueOf(pvpKeepLeagues)); p.setProperty("skipCutscenes",String.valueOf(skipCutscenes)); p.setProperty("friendLevelUpLuckyEgg",String.valueOf(friendLevelUpLuckyEgg)); p.setProperty("concealUsername",String.valueOf(concealUsername)); p.setProperty("concealUsernameText",concealUsernameText); p.setProperty("routeGiftExchange",String.valueOf(routeGiftExchange));
         p.setProperty("batteryLowRes",String.valueOf(batteryLowRes)); p.setProperty("batteryFps20",String.valueOf(batteryFps20)); p.setProperty("batteryLowQuality",String.valueOf(batteryLowQuality));
         p.setProperty("smartBattle",String.valueOf(smartBattle));
@@ -1586,7 +1599,10 @@ public final class Control {
     }
     private static final MapCatchStatus mapCatchStatus = new MapCatchStatus();
     public static String mapCatchLabel(){return autoThrow && autoThrowOnMap && hostLive() ? mapCatchStatus.label(android.os.SystemClock.elapsedRealtime()) : "";}
+    /** The current encounter's class (lowercased), for naming a hand-thrown catch's kind on the live map. */
+    static String encounterClass(){return cooldownEncounter;}
     public static void event(String kind, String detail) {
+        if("catch-record".equals(kind)){LiveShare.recordCatchJson(detail);return;}  // not logged: one per catch, sent on only when sharing
         if("joystick-menu".equals(kind)){
             long sampled=0;boolean clear=false;
             try{
@@ -1651,6 +1667,11 @@ public final class Control {
         }
         if("cutscene-skip".equals(kind)){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);String phase=o.optString("phase");if("error".equals(phase))cutsceneSkipStatus=o.optString("message","");else if("ready".equals(phase))cutsceneSkipStatus="";}
+            catch(Exception ignored){}
+        }
+        if("egg-preview".equals(kind)){
+            try{org.json.JSONObject o=new org.json.JSONObject(detail);String phase=o.optString("phase");
+                if("error".equals(phase))eggPreviewStatus=o.optString("message","");else if("ready".equals(phase))eggPreviewStatus="";}
             catch(Exception ignored){}
         }
         if("storage-iv".equals(kind)){

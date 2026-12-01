@@ -16,6 +16,21 @@
 - **Upstream v0.3.7:** Merged support for Pokémon GO `0.439.0`, Auto Rocket, Keep shadow/Dynamax/Gigantamax options, Global settings, Auto Lucky Egg and Auto Star Piece, Favorites actions, Skip teleport confirmation, and the standalone Catch preview switch.
 - **Build & packaging:** Adopted `v0.1.8-b.<commits>` versioning with monotonic `versionCode` mapping, targeted `arm64-v8a` only, removed the in-app updater, and updated community links to Telegram.
 
+## v0.3.10
+
+[Full release notes](docs/releases/v0.3.10.md)
+
+### New features
+
+- **Egg Preview (experimental):** A new switch under Buddy, Eggs & Friends → Eggs. Each egg in your egg list is shown cracked open with the Pokémon it will hatch into, its gender and, from trainer level 30, its IVs. Off by default. Eggs whose hatch can't be worked out keep the normal egg.
+- **Vivillon postcards:** Send & Open Gifts has a new "Pin postcards for Vivillon medal" option. It pins each received gift's postcard, which counts toward the Vivillon Collector medal, then deletes that postcard so your Postcard Book doesn't fill up. Gifts you already pinned are left alone, and after the daily opening limit the remaining gifts are still pinned without being opened.
+
+### Improvements & fixes
+
+- **Autowalk:** Opening Settings or a quick-menu window (Autowalk, Teleport, Favorites and others) no longer stops a running Autowalk or walk-to route.
+- **Updates (upstream; not included in this fork):** Upstream added a Downloads fallback when Android stops an in-app update; this fork has removed the in-app updater.
+- **Live feed:** Added infrastructure to support upcoming live feed.
+
 ## v0.3.9
 
 [Full release notes](docs/releases/v0.3.9.md)

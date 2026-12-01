@@ -42,6 +42,7 @@ def control_shell():
     specs.append(('routeGiftConfig', '', 'String'))
     specs.append(('transferKeepIvConfig', '', 'String'))
     specs.append(('autoBoostConfig', '', 'String'))
+    specs.append(('eggPreviewConfig', '', 'String'))
     specs.append(('concealUsernameConfig', '', 'String'))
     specs.append(('pokemonDumpConfig', '', 'String'))
     methods = []
@@ -77,6 +78,8 @@ def control_shell():
             body = 'reads++;return "K1|85";'
         elif name == 'autoBoostConfig':
             body = 'reads++;return "B1|1|0";'
+        elif name == 'eggPreviewConfig':
+            body = 'reads++;return "E1|1";'
         elif name == 'concealUsernameConfig':
             body = 'reads++;return "U2|1|Player42";'
         elif name == 'routeGiftConfig':
