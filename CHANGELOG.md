@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.0.0-b.319
+
+[Full release notes](docs/releases/v1.0.0-b.319.md)
+
+### New features
+
+- **Owned Pokémon export:** Added an Export owned Pokémon option under Settings → Tools to write your Pokémon storage to PvPoke CSV (`pokemon-pvpoke.csv`) and JSON (`pokemon-dump.json`) in `Downloads/PGRazor`.
+- **Three-finger overlay toggle:** Tap anywhere with three fingers to hide or show PGRazor overlays.
+
+### Improvements & fixes
+
+- **Upstream v0.3.11:** Added EZ Button Dailies (including Team Leader training), Catch only backgrounds, Quick menu controls and drag reordering, World map GPX route progress and start choices, clipboard coordinate prefill for Teleport, local time on Favorites, confirmed-encounter VGP+ catching rules, Auto Rocket party/dialog improvements, and no-reboot Root module updates ([notes](docs/releases/v0.3.11.md)).
+- **Upstream v0.3.10:** Added Egg Preview (experimental), Vivillon postcard pinning in Send & Open Gifts, and kept Autowalk running across Settings and quick-menu windows ([notes](docs/releases/v0.3.10.md)).
+- **Upstream v0.3.9:** Added VGP+ auto off/on triggers, Auto Max, PokéStop Tour, Lucky Egg on Ultra and Best Friends, game-synced encounter counter, IV panel background badge, timed-out request retries, raid/Rocket cooldown tracking, and grouped Automation categories ([notes](docs/releases/v0.3.9.md)).
+- **Versioning:** Bumped base version to `1.0.0` (`v1.0.0-b.<commits>`).
+
 ## v0.1.8-b.270
 
 [Full release notes](docs/releases/v0.1.8-b.270.md)
