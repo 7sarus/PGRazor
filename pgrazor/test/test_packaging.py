@@ -267,7 +267,7 @@ class ReleaseVersionTests(unittest.TestCase):
             raise ValueError('unexpected cmd')
 
         with patch.dict(build.os.environ, {}, clear=True), patch.object(build.subprocess, 'check_output', side_effect=git_mock):
-            self.assertEqual(build.release_version(ROOT), 'v0.1.8-new-joystick-abc1234-b.270')
+            self.assertEqual(build.release_version(ROOT), 'v1.0.0-new-joystick-abc1234-b.270')
 
     def test_main_branch_stamps_commit_count(self):
         def git_mock(cmd, **kwargs):
@@ -278,7 +278,7 @@ class ReleaseVersionTests(unittest.TestCase):
             raise ValueError('unexpected cmd')
 
         with patch.dict(build.os.environ, {}, clear=True), patch.object(build.subprocess, 'check_output', side_effect=git_mock):
-            self.assertEqual(build.release_version(ROOT), 'v0.1.8-b.270')
+            self.assertEqual(build.release_version(ROOT), 'v1.0.0-b.270')
 
     def test_invalid_version_raises(self):
         with patch.dict(build.os.environ, {'PGRAZOR_VERSION': 'invalid!!'}):
