@@ -131,6 +131,7 @@ public final class Pad {
             public void applyTheme(){ Pad.this.applyTheme(); }
             public void releaseJoystick(boolean preserveWalk){ stick.release(preserveWalk); }
             public void setJoystickVisible(boolean visible){ stick.release(true); Control.setJoystickVisible(visible); refreshJoystickVisibility(); }
+public void setGamepadFocusEnabled(boolean enabled){ overlays.setFocusable(true); overlays.setFocusableInTouchMode(enabled); if(enabled) overlays.requestFocus(); }
             public void openMap(){ openWorldMap(); }
             public void editLocation(){ edit(); }
         });
@@ -226,6 +227,22 @@ public final class Pad {
             public void onHideOverlays(){confirmHideOverlays();}
         });
         launcher.setOnClickListener(v->{if(quickMenu!=null)quickMenu.toggle();refreshJoystickVisibility();});draggable(launcher,launcher,true);
+        GamepadInput gamepad=new GamepadInput(new GamepadInput.Host(){
+            public void setOverlaysHidden(boolean hidden){Pad.this.setOverlaysHidden(hidden);}
+            public boolean overlaysHidden(){return Control.overlaysHidden();}
+            public void cycleWalkSpeed(){Control.cycleWalkSpeed();refresh();}
+            public void toggleQuickMenu(){if(quickMenu!=null){quickMenu.toggle();refreshJoystickVisibility();}}
+            public void openSettings(){Pad.this.openSettings();}
+            public void toggleVgp(){Control.setVgpEnabled(!Control.vgpEnabled());refresh();}
+            public void toggleSpoofing(){stick.release(true);Control.setLocationSpoofing(!Control.desiredEnabled());refresh();}
+        });
+        Window.Callback originalCallback=host.getWindow().getCallback();
+        if(originalCallback!=null && !(originalCallback instanceof GamepadWindowCallback)) host.getWindow().setCallback(new GamepadWindowCallback(originalCallback,gamepad));
+        overlays.setOnGenericMotionListener(gamepad);overlays.setOnKeyListener(gamepad);
+        parent.setOnGenericMotionListener(gamepad);parent.setOnKeyListener(gamepad);
+        overlays.setFocusable(true);overlays.setFocusableInTouchMode(true);
+        parent.setFocusable(true);parent.setFocusableInTouchMode(true);
+        handler.post(() -> { overlays.requestFocus(); parent.requestFocus(); });
 
         // Overlay status reads as telemetry: one monospace size, no per-tick font work.
         for(TextView pill:new TextView[]{vgpActivity,buddyEmotionStatus,gymAutomationStatus,automationStatus,catchChance,encounterBadge}){
@@ -235,6 +252,35 @@ public final class Pad {
         settings.hide();refreshJoystickVisibility();applyTheme();
         unhideWatcher=new ThreeFingerWatcher(host);parent.addView(unhideWatcher,new FrameLayout.LayoutParams(-1,-1));
         refresh();parent.post(this::applyMapScale); handler.post(tick);
+    }
+    /** Window callback wrapper that intercepts gamepad motion/key events before the host game sees them. */
+    private static final class GamepadWindowCallback implements Window.Callback {
+        private final Window.Callback delegate;
+        private final GamepadInput gamepad;
+        GamepadWindowCallback(Window.Callback delegate, GamepadInput gamepad){ this.delegate=delegate; this.gamepad=gamepad; }
+        public boolean dispatchKeyEvent(KeyEvent event){ if(event!=null && gamepad.onKey(null,event.getKeyCode(),event)) return true; return delegate.dispatchKeyEvent(event); }
+        public boolean dispatchKeyShortcutEvent(KeyEvent event){ return delegate.dispatchKeyShortcutEvent(event); }
+        public boolean dispatchTouchEvent(MotionEvent event){ return delegate.dispatchTouchEvent(event); }
+        public boolean dispatchTrackballEvent(MotionEvent event){ return delegate.dispatchTrackballEvent(event); }
+        public boolean dispatchGenericMotionEvent(MotionEvent event){ if(event!=null && (event.getSource()&(InputDevice.SOURCE_GAMEPAD|InputDevice.SOURCE_JOYSTICK))!=0 && gamepad.onGenericMotion(null,event)) return true; return delegate.dispatchGenericMotionEvent(event); }
+        public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event){ return delegate.dispatchPopulateAccessibilityEvent(event); }
+        public View onCreatePanelView(int featureId){ return delegate.onCreatePanelView(featureId); }
+        public boolean onCreatePanelMenu(int featureId, Menu menu){ return delegate.onCreatePanelMenu(featureId,menu); }
+        public boolean onPreparePanel(int featureId, View view, Menu menu){ return delegate.onPreparePanel(featureId,view,menu); }
+        public boolean onMenuOpened(int featureId, Menu menu){ return delegate.onMenuOpened(featureId,menu); }
+        public boolean onMenuItemSelected(int featureId, MenuItem item){ return delegate.onMenuItemSelected(featureId,item); }
+        public void onWindowAttributesChanged(WindowManager.LayoutParams attrs){ delegate.onWindowAttributesChanged(attrs); }
+        public void onContentChanged(){ delegate.onContentChanged(); }
+        public void onWindowFocusChanged(boolean hasFocus){ delegate.onWindowFocusChanged(hasFocus); }
+        public void onAttachedToWindow(){ delegate.onAttachedToWindow(); }
+        public void onDetachedFromWindow(){ delegate.onDetachedFromWindow(); }
+        public void onPanelClosed(int featureId, Menu menu){ delegate.onPanelClosed(featureId,menu); }
+        public boolean onSearchRequested(){ return delegate.onSearchRequested(); }
+        public boolean onSearchRequested(SearchEvent searchEvent){ return delegate.onSearchRequested(searchEvent); }
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback){ return delegate.onWindowStartingActionMode(callback); }
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type){ return delegate.onWindowStartingActionMode(callback,type); }
+        public void onActionModeStarted(ActionMode mode){ delegate.onActionModeStarted(mode); }
+        public void onActionModeFinished(ActionMode mode){ delegate.onActionModeFinished(mode); }
     }
     /** Decode a bundled map-icon once; returns null (never throws, never hits the network) if unavailable. */
     private Bitmap decodeMapIcon(String name){

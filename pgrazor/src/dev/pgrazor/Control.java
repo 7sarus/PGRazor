@@ -1233,6 +1233,7 @@ public final class Control {
         saveState();
     }
     private static boolean darkTheme=true, joystickVisible=true;
+    private static volatile boolean gamepadEnabled=false;
     // Set false when the user ticks "Don't show this again" in the hide warning.
     private static volatile boolean hideOverlaysWarning=true;
     public static boolean hideOverlaysWarning(){return hideOverlaysWarning;}
@@ -1306,6 +1307,8 @@ public final class Control {
     }
     public static void setDarkTheme(boolean value){darkTheme=value;saveSettings();}
     public static void setJoystickVisible(boolean value){joystickVisible=value;saveSettings();}
+    public static boolean gamepadEnabled(){return gamepadEnabled;}
+    public static void setGamepadEnabled(boolean value){gamepadEnabled=value;saveSettings();}
     private static void loadSettings(Application app) {
         OneShotAutomation.reset();
         AutoRaid.reset();
@@ -1363,6 +1366,7 @@ public final class Control {
                 try{joystickRadius=Integer.parseInt(p.getProperty("joystickRadius",String.valueOf(JOYSTICK_RADIUS_DEFAULT)));}catch(NumberFormatException invalid){joystickRadius=JOYSTICK_RADIUS_DEFAULT;}
                 if(!validJoystickRadius(joystickRadius))joystickRadius=JOYSTICK_RADIUS_DEFAULT;
                 joystickVisible=Boolean.parseBoolean(p.getProperty("joystickVisible","true"));
+                gamepadEnabled=Boolean.parseBoolean(p.getProperty("gamepadEnabled","false"));
                 idleWalking=Boolean.parseBoolean(p.getProperty("idleWalking","false"));engine.setIdleWalking(idleWalking);
                 cooldownOverlay=Boolean.parseBoolean(p.getProperty("cooldownOverlay","false"));
                 skipTeleportConfirm=Boolean.parseBoolean(p.getProperty("skipTeleportConfirm","false"));
@@ -1535,6 +1539,7 @@ public final class Control {
         p.setProperty("hideOverlaysWarning",String.valueOf(hideOverlaysWarning));
         p.setProperty("joystickRadius",String.valueOf(joystickRadius));
         p.setProperty("joystickVisible",String.valueOf(joystickVisible));
+        p.setProperty("gamepadEnabled",String.valueOf(gamepadEnabled));
         p.setProperty("quickMenuHidden",String.valueOf(quickMenuHidden));
         p.setProperty("quickMenuOrder",quickMenuOrderText());
         p.setProperty("idleWalking",String.valueOf(idleWalking));
