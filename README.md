@@ -47,8 +47,8 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 ## Latest CI builds
 
-| Branch | Commit | Last feature | Result |
-| --- | --- | --- | --- |
+| Branch | Commit | Last feature | Result | Run time |
+| --- | --- | --- | --- | --- |
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46052180345) | docs(release): add release notes and changelog for v0.1.8-b.270 | ✅ Success |
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46050318806) | docs(release): add release notes and changelog for v0.1.8-b.270 | ❌ Failure |
 | `main` | [`caa214ca`](https://github.com/7sarus/PGRazor/actions/runs/45131031448) | docs(release): add release notes for v0.3.7-b.235 | ✅ Success |

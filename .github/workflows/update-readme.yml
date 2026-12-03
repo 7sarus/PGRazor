@@ -1,0 +1,67 @@
+name: Update README CI table
+on:
+  workflow_run:
+    workflows:
+      - Source checks
+      - Android release (Root only)
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-ci-table
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_branch != '' &&
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.conclusion != 'neutral' &&
+      !startsWith(github.event.workflow_run.head_commit.message, 'docs(readme): update latest CI builds')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Update README table and push
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CI_COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+          CI_RUN_TIME: ${{ github.event.workflow_run.created_at }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            python3 -B tools/update_readme_ci.py
+            if git diff --quiet -- README.md; then
+              echo "No README changes to commit."
+              exit 0
+            fi
+            git add README.md
+            git commit -m "docs(readme): update latest CI builds [skip ci]"
+            if git push origin "HEAD:$DEFAULT_BRANCH"; then
+              exit 0
+            fi
+            git fetch origin "$DEFAULT_BRANCH"
+            git reset --hard "origin/$DEFAULT_BRANCH"
+          done
+          echo "::error::Failed to push README CI table update after 3 attempts."
+          exit 1
