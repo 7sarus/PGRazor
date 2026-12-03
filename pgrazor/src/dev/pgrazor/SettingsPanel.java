@@ -29,6 +29,7 @@ final class SettingsPanel {
         void releaseJoystick(boolean preserveWalk);
         /** Persist the joystick-visible choice and reflect it on the overlay Pad owns. */
         void setJoystickVisible(boolean visible);
+        void setGamepadEnabled(boolean enabled);
         /** Open the shared World map (also used by the quick menu). */
         void openMap();
         /** Open the coordinates & speed editor (tied to engine/joystick state Pad owns). */
@@ -77,7 +78,7 @@ final class SettingsPanel {
     private Switch skipTeleportSwitch;
     private Switch idleWalkSwitch, locationSwitch, vgpSwitch, joystickSwitch, cooldownSwitch, localTimeSwitch, encounterCounterSwitch, encounterOverlaySwitch, spawnSwitch, autoTransferSwitch,
         quickSpinSwitch, berrySwitch, quickSummarySwitch, catchPreviewSwitch, luckyEggSwitch, starPieceSwitch, curveSwitch, alwaysHitSwitch, arSwitch, transferOverlaySwitch, catchChanceSwitch, autoBallSwitch, autoThrowSwitch, autoThrowMapSwitch, skipCutscenesSwitch, friendEggSwitch, concealUsernameSwitch, routeGiftSwitch,
-        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch;
+        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch, gamepadSwitch;
     private Button autoBallTarget, berryPriority;
     // Transfer keep-IV cutoff: a slider and a number field that mirror each other.
     private LinearLayout transferKeepIvRow;
@@ -419,6 +420,8 @@ final class SettingsPanel {
         launch(core, "World map", host::openMap);
         joystickSwitch = switchRow(core, "Show joystick"); joystickSwitch.setChecked(Control.joystickVisible());
         joystickSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.joystickVisible())return; host.setJoystickVisible(checked); });
+        gamepadSwitch = switchRow(core, "External gamepad"); gamepadSwitch.setChecked(Control.gamepadEnabled());
+        gamepadSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.gamepadEnabled())return; host.setGamepadEnabled(checked); });
         LinearLayout radiusRow=new LinearLayout(activity);radiusRow.setOrientation(LinearLayout.VERTICAL);radiusRow.setPadding(dp(10),dp(6),dp(6),dp(4));
         radiusRow.setTag(SettingsUi.TAG_SEARCH_ROW,"Joystick radius");
         LinearLayout radiusLine=new LinearLayout(activity);radiusLine.setOrientation(LinearLayout.HORIZONTAL);radiusLine.setGravity(Gravity.CENTER_VERTICAL);
@@ -1294,6 +1297,7 @@ final class SettingsPanel {
         if(statsCard!=null)statsCard.refresh(false);
         MotionEngine.RouteProgress route=Control.engine.routeProgress();
         locationSwitch.setChecked(Control.desiredEnabled());
+        if (gamepadSwitch != null) gamepadSwitch.setChecked(Control.gamepadEnabled());
         String movement=!Control.desiredEnabled()?"DEVICE LOCATION":Control.engine.enabled ? (Control.engine.walking ? "WALKING" : "ON") : "WAITING FOR ADAPTER";
         if (route.total>1 && route.active) movement=String.format(Locale.US,"ROUTE %d/%d  ·  %.0f m left",route.visited+1,route.total,route.remainingMeters);
         else if (route.total>1 && route.visited==route.total) movement="ON  ·  route complete";

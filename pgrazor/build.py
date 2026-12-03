@@ -147,6 +147,8 @@ def main():
             raise RuntimeError(f'Android compilation produced no {name} class. Check SDK access and javac output above.')
     run('javac','-encoding','UTF-8','-classpath',str(ANDROID)+os.pathsep+str(classes),'-d',BUILD/'tests',ROOT/'src/dev/pgrazor/SavedPlaces.java',ROOT/'test/SavedPlacesValidationTest.java')
     run('java','-cp',BUILD/'tests','SavedPlacesValidationTest')
+    run('javac','-encoding','UTF-8','-classpath',str(ANDROID)+os.pathsep+str(classes),'-d',BUILD/'tests',ROOT/'src/dev/pgrazor/GamepadInput.java',ROOT/'test/GamepadInputTest.java')
+    run('java','-cp',str(ANDROID)+os.pathsep+str(BUILD/'tests'),'GamepadInputTest')
     jar = BUILD/'controls.jar'
     with zipfile.ZipFile(jar,'w',zipfile.ZIP_DEFLATED) as out:
         for path in classes.rglob('*.class'): out.write(path,path.relative_to(classes).as_posix())

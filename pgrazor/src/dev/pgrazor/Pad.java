@@ -121,6 +121,8 @@ public final class Pad {
     private String lastPosition = "";
     private boolean closed, lastEnabled, launcherSpoofing;
     private AlertDialog stopRouteDialog;
+    private final GamepadInput gamepad;
+    private final Window.Callback originalWindowCallback;
     public Pad(Activity host) {
         activity = host;
         parent = (FrameLayout)host.getWindow().getDecorView();
@@ -131,6 +133,7 @@ public final class Pad {
             public void applyTheme(){ Pad.this.applyTheme(); }
             public void releaseJoystick(boolean preserveWalk){ stick.release(preserveWalk); }
             public void setJoystickVisible(boolean visible){ stick.release(true); Control.setJoystickVisible(visible); refreshJoystickVisibility(); }
+            public void setGamepadEnabled(boolean enabled){ Control.setGamepadEnabled(enabled); if(!enabled){ gamepad.reset(); stick.setExternalInput(0,0,false); } }
             public void openMap(){ openWorldMap(); }
             public void editLocation(){ edit(); }
         });
@@ -225,7 +228,33 @@ public final class Pad {
             public void onSettings(){openSettings();}
             public void onHideOverlays(){confirmHideOverlays();}
         });
-        launcher.setOnClickListener(v->{if(quickMenu!=null)quickMenu.toggle();refreshJoystickVisibility();});draggable(launcher,launcher,true);
+        launcher.setOnClickListener(v->toggleQuickMenu());draggable(launcher,launcher,true);
+        gamepad=new GamepadInput(new GamepadInput.Host(){
+            public void onMove(double x, double y, boolean dash){stick.setExternalInput((float)x,(float)y,dash);}
+            public void setOverlaysHidden(boolean hidden){Pad.this.setOverlaysHidden(hidden);}
+            public boolean overlaysHidden(){return Control.overlaysHidden();}
+            public void cycleWalkSpeed(){double speed=Control.cycleWalkSpeed();showStickBanner(speed==0?"Walk paused (0 km/h)":String.format(Locale.US,"Walk %.1f km/h",speed));refresh();}
+            public void toggleQuickMenu(){Pad.this.toggleQuickMenu();}
+            public void toggleSettings(){if(settings.isVisible()){settings.hide();refresh();}else openSettings();}
+            public void toggleVgp(){Control.setVgpEnabled(!Control.vgpEnabled());showStickBanner("VGP "+(Control.vgpEnabled()?"ON":"OFF"));refresh();}
+            public void toggleVgpPokestopsOnly(){int opts=Control.vgpOptions(),next=(opts&3)==2?(opts|3):((opts&~1)|2);Control.setVgpOptions(next);showStickBanner((next&3)==2?"VGP: PokéStops only":"VGP: Pokémon + PokéStops");refresh();}
+            public void toggleAutoThrow(){Control.setAutoThrow(!Control.autoThrow());showStickBanner("Auto throw "+(Control.autoThrow()?"ON":"OFF"));refresh();}
+            public void openMap(){openWorldMap();}
+            public void toggleIdleWalking(){Control.setIdleWalking(!Control.idleWalking());showStickBanner("Idle walk "+(Control.idleWalking()?"ON":"OFF"));refresh();}
+            public void stopWalkOrCloseMenu(){
+                if(settings.isVisible()){settings.hide();refresh();}
+                else if(quickMenu!=null&&quickMenu.isShowing()){quickMenu.hide();refreshJoystickVisibility();}
+                else{boolean active=Control.engine.walking||stick.isHeld();stick.release(false);if(active)showStickBanner("Walk stopped");refresh();}
+            }
+        });
+        Window.Callback currentCallback=host.getWindow().getCallback();
+        if(currentCallback!=null && !(currentCallback instanceof GamepadWindowCallback)){
+            originalWindowCallback=currentCallback;
+            host.getWindow().setCallback(new GamepadWindowCallback(currentCallback));
+        }else{
+            originalWindowCallback=null;
+            overlays.setOnGenericMotionListener(gamepad);overlays.setOnKeyListener(gamepad);
+        }
 
         // Overlay status reads as telemetry: one monospace size, no per-tick font work.
         for(TextView pill:new TextView[]{vgpActivity,buddyEmotionStatus,gymAutomationStatus,automationStatus,catchChance,encounterBadge}){
@@ -235,6 +264,37 @@ public final class Pad {
         settings.hide();refreshJoystickVisibility();applyTheme();
         unhideWatcher=new ThreeFingerWatcher(host);parent.addView(unhideWatcher,new FrameLayout.LayoutParams(-1,-1));
         refresh();parent.post(this::applyMapScale); handler.post(tick);
+    }
+    private static boolean isMenuKey(int keyCode) {
+        return keyCode==KeyEvent.KEYCODE_BUTTON_START || keyCode==KeyEvent.KEYCODE_BUTTON_SELECT || keyCode==KeyEvent.KEYCODE_BUTTON_B;
+    }
+    /** Window callback wrapper that intercepts gamepad motion/key events before the host game sees them. */
+    private final class GamepadWindowCallback implements Window.Callback {
+        private final Window.Callback delegate;
+        GamepadWindowCallback(Window.Callback delegate){ this.delegate=delegate; }
+        public boolean dispatchKeyEvent(KeyEvent event){ if(event!=null && (!menuOpen() || isMenuKey(event.getKeyCode())) && gamepad.onKey(null,event.getKeyCode(),event)) return true; return delegate.dispatchKeyEvent(event); }
+        public boolean dispatchKeyShortcutEvent(KeyEvent event){ return delegate.dispatchKeyShortcutEvent(event); }
+        public boolean dispatchTouchEvent(MotionEvent event){ return delegate.dispatchTouchEvent(event); }
+        public boolean dispatchTrackballEvent(MotionEvent event){ return delegate.dispatchTrackballEvent(event); }
+        public boolean dispatchGenericMotionEvent(MotionEvent event){ if(event!=null && !menuOpen() && (event.getSource()&(InputDevice.SOURCE_GAMEPAD|InputDevice.SOURCE_JOYSTICK))!=0 && gamepad.onGenericMotion(null,event)) return true; return delegate.dispatchGenericMotionEvent(event); }
+        public boolean dispatchPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent event){ return delegate.dispatchPopulateAccessibilityEvent(event); }
+        public View onCreatePanelView(int featureId){ return delegate.onCreatePanelView(featureId); }
+        public boolean onCreatePanelMenu(int featureId, Menu menu){ return delegate.onCreatePanelMenu(featureId,menu); }
+        public boolean onPreparePanel(int featureId, View view, Menu menu){ return delegate.onPreparePanel(featureId,view,menu); }
+        public boolean onMenuOpened(int featureId, Menu menu){ return delegate.onMenuOpened(featureId,menu); }
+        public boolean onMenuItemSelected(int featureId, MenuItem item){ return delegate.onMenuItemSelected(featureId,item); }
+        public void onWindowAttributesChanged(WindowManager.LayoutParams attrs){ delegate.onWindowAttributesChanged(attrs); }
+        public void onContentChanged(){ delegate.onContentChanged(); }
+        public void onWindowFocusChanged(boolean hasFocus){ if(!hasFocus){ gamepad.reset(); stick.setExternalInput(0,0,false); } delegate.onWindowFocusChanged(hasFocus); }
+        public void onAttachedToWindow(){ delegate.onAttachedToWindow(); }
+        public void onDetachedFromWindow(){ delegate.onDetachedFromWindow(); }
+        public void onPanelClosed(int featureId, Menu menu){ delegate.onPanelClosed(featureId,menu); }
+        public boolean onSearchRequested(){ return delegate.onSearchRequested(); }
+        public boolean onSearchRequested(SearchEvent searchEvent){ return delegate.onSearchRequested(searchEvent); }
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback){ return delegate.onWindowStartingActionMode(callback); }
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type){ return delegate.onWindowStartingActionMode(callback,type); }
+        public void onActionModeStarted(ActionMode mode){ delegate.onActionModeStarted(mode); }
+        public void onActionModeFinished(ActionMode mode){ delegate.onActionModeFinished(mode); }
     }
     /** Decode a bundled map-icon once; returns null (never throws, never hits the network) if unavailable. */
     private Bitmap decodeMapIcon(String name){
@@ -339,15 +399,17 @@ public final class Pad {
         if(encounterBerry!=null)encounterBerry.applyUiScale(scale);
         if(quickMenu!=null)quickMenu.applyScale(scale);
     }
+    private boolean menuOpen(){
+        return settings.isVisible()||(quickMenu!=null&&quickMenu.isShowing());
+    }
     private boolean joystickAllowed(){
-        return !closed&&!overlaysHidden&&!settings.isVisible()
-            &&!(quickMenu!=null&&quickMenu.isShowing())&&Control.joystickOnMap();
+        return !closed&&!overlaysHidden&&!menuOpen()&&Control.joystickOnMap();
     }
     private void refreshJoystickVisibility(){
         boolean show=joystickAllowed();
-        // Release before hiding so a held drag cannot resume when the map returns.
-        // Do not stop an independent route or rewrite the saved joystick preference.
-        if(!show&&stick.isHeld())stick.release(true);
+        // Release before hiding so a held touch drag cannot resume when the map returns.
+        // External gamepad motion stays independent of on-screen joystick visibility.
+        if(!show&&stick.lockState.isHeld())stick.release(true);
         int visibility=show?View.VISIBLE:View.GONE;
         if(joystickOverlay.getVisibility()!=visibility)joystickOverlay.setVisibility(visibility);
     }
@@ -499,7 +561,7 @@ public final class Pad {
     private void setOverlaysHidden(boolean hidden){
         if(closed||overlaysHidden==hidden)return;
         overlaysHidden=hidden;Control.setOverlaysHidden(hidden);
-        if(hidden){stick.release(true);if(quickMenu!=null&&quickMenu.isShowing())quickMenu.hide();}
+        if(hidden){if(stick.lockState.isHeld())stick.release(true);if(quickMenu!=null&&quickMenu.isShowing())quickMenu.hide();}
         overlays.setVisibility(hidden?View.GONE:View.VISIBLE);
         Control.event("overlays",hidden?"hidden":"shown");
         if(!hidden){Toast.makeText(activity,"PGRazor overlay shown",Toast.LENGTH_SHORT).show();refresh();}
@@ -586,9 +648,16 @@ public final class Pad {
             } catch (IllegalArgumentException error) { Toast.makeText(activity,error.getMessage(),Toast.LENGTH_SHORT).show(); return false; }
         });
     }
+    private void toggleQuickMenu() {
+        if(quickMenu==null)return;
+        quickMenu.toggle();
+        if(quickMenu.isShowing()){gamepad.reset();stick.release(true);}
+        refreshJoystickVisibility();
+    }
     /** Opens the existing settings panel full screen; the game runtime is left untouched. */
     private void openSettings() {
         if(quickMenu!=null)quickMenu.hide();
+        gamepad.reset();
         stick.release(true);
         settings.show(); settings.applyInsets(parent.getRootWindowInsets());
         Control.event("settings-open", "Full-screen panel; runtime unaffected");
@@ -644,6 +713,11 @@ public final class Pad {
         if(blackScreen!=null){blackScreen.setOnClickListener(null);parent.removeView(blackScreen);blackScreen=null;blackHint=null;}
         ShundoSniper.setDark(false);  // leaving the game ends the black screen; it is not brought back on return
         settings.view().setOnApplyWindowInsetsListener(null);
+        gamepad.reset();
+        if(originalWindowCallback!=null && activity.getWindow().getCallback() instanceof GamepadWindowCallback){
+            activity.getWindow().setCallback(originalWindowCallback);
+        }
+        overlays.setOnGenericMotionListener(null);overlays.setOnKeyListener(null);
         stick.release();
         Control.event("panel-closed", "Runtime suspended on activity change; desiredEnabled=" + Control.desiredEnabled() + "; movement stopped");
     }
@@ -653,6 +727,7 @@ public final class Pad {
         float x, y;
         long cameraGesture=-1;
         boolean gestureCamera;
+        boolean externalHeld;
         final Runnable centerLockRunnable = () -> {
             if (lockState.onCenterTimerFired()) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -675,7 +750,7 @@ public final class Pad {
             updateDescription();
         }
 
-        boolean isHeld() { return lockState.isHeld(); }
+        boolean isHeld() { return lockState.isHeld() || externalHeld; }
 
         private void updateDescription() {
             setContentDescription(lockState.isLocked ? "Location joystick: locked, long-press lock icon to unlock" : "Location joystick: drag to move, release to stop");
@@ -686,6 +761,7 @@ public final class Pad {
             removeCallbacks(centerLockRunnable);
             removeCallbacks(unlockRunnable);
             lockState.release();
+            externalHeld = false;
             x = y = 0;
             cameraGesture = -1;
             updateDescription();
@@ -696,6 +772,44 @@ public final class Pad {
                 if (!preserveWalk || !Control.engine.walking) Control.engine.stop();
             }
             Control.saveState();
+            invalidate();
+        }
+
+        private boolean externalMoveAllowed() {
+            return !closed && !menuOpen() && Control.gamepadEnabled();
+        }
+
+        void setExternalInput(float extX, float extY, boolean dash) {
+            if (lockState.isHeld()) return;
+            boolean active = Math.hypot(extX, extY) > 0.01f;
+            if (!active) {
+                if (!externalHeld) return;
+                externalHeld = false;
+                x = y = 0;
+                cameraGesture = -1;
+                Control.engine.stopManualMotion();
+                Control.saveState();
+                invalidate();
+                return;
+            }
+            if (!externalMoveAllowed() || !Control.engine.enabled || !Control.canEnable()) return;
+            long now = SystemClock.elapsedRealtime();
+            boolean dashed = false;
+            if (!externalHeld) {
+                externalHeld = true;
+                gestureCamera = Control.cameraRelative();
+                cameraGesture = gestureCamera ? Control.beginCameraGesture() : -1;
+                if (dash && Control.dashDirection(cameraGesture, extX, -extY, now, 20.0)) {
+                    dashed = true;
+                    showStickBanner("Dash 20 m");
+                } else if (Control.engine.speedKmh == 0) {
+                    showStickBanner("Speed is 0 km/h");
+                }
+            }
+            x = extX;
+            y = extY;
+            applyMotion(now);
+            if (dashed) refresh();
             invalidate();
         }
 
@@ -720,15 +834,16 @@ public final class Pad {
         }
 
         void applyMotion(long now) {
-            if (!lockState.isHeld()) return;
-            if (!joystickAllowed() || !Control.engine.enabled || !Control.canEnable() || gestureCamera != Control.cameraRelative()) {
+            if (!isHeld()) return;
+            boolean allowed = lockState.isHeld() ? joystickAllowed() : externalMoveAllowed();
+            if (!allowed || !Control.engine.enabled || !Control.canEnable() || gestureCamera != Control.cameraRelative()) {
                 release(true);
                 return;
             }
             boolean wasWalking = Control.engine.walking;
             if (gestureCamera) {
                 if (!Control.applyCameraInput(cameraGesture, x, -y, now)) {
-                    if (lockState.isLocked) {
+                    if (lockState.isLocked || externalHeld) {
                         cameraGesture = Control.beginCameraGesture();
                         if (cameraGesture < 0 || !Control.applyCameraInput(cameraGesture, x, -y, now)) return;
                     } else {

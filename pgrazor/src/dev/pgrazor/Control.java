@@ -983,13 +983,32 @@ public final class Control {
             return cameraSteeringRequested() ? cameraHeading.beginGesture(SystemClock.elapsedRealtime()) : -1;
         }
     }
+    private static CameraSteering.Direction cameraDirectionLocked(long gesture, double right, double up, long now) {
+        CameraSteering.Direction direction=cameraHeading.direction(gesture,right,up,now);
+        return cameraSteeringRequested() && direction.valid ? direction : null;
+    }
     /** Heading validation and input assignment share a lock with asynchronous invalidation. */
     static boolean applyCameraInput(long gesture, double right, double up, long now) {
         synchronized (cameraHeading) {
-            CameraSteering.Direction direction=cameraHeading.direction(gesture,right,up,now);
-            if (!cameraSteeringRequested() || !direction.valid) { stopManualMotion(); return false; }
+            CameraSteering.Direction direction=cameraDirectionLocked(gesture,right,up,now);
+            if (direction==null) { stopManualMotion(); return false; }
             engine.input(direction.east,direction.north); return true;
         }
+    }
+    static boolean dashDirection(long gesture, double right, double up, long now, double meters) {
+        if (!foreground || !canEnable()) return false;
+        double east=right, north=up;
+        if (cameraRelative()) {
+            synchronized (cameraHeading) {
+                CameraSteering.Direction direction=cameraDirectionLocked(gesture,right,up,now);
+                if (direction==null) return false;
+                east=direction.east; north=direction.north;
+            }
+        }
+        gameRoutes.stop("Manual dash");
+        if (!engine.dashMeters(meters, east, north)) return false;
+        saveState();
+        return true;
     }
     static String cameraSteeringStatus() {
         synchronized (cameraHeading) {
@@ -1233,6 +1252,7 @@ public final class Control {
         saveState();
     }
     private static boolean darkTheme=true, joystickVisible=true;
+    private static volatile boolean gamepadEnabled=false;
     // Set false when the user ticks "Don't show this again" in the hide warning.
     private static volatile boolean hideOverlaysWarning=true;
     public static boolean hideOverlaysWarning(){return hideOverlaysWarning;}
@@ -1306,6 +1326,8 @@ public final class Control {
     }
     public static void setDarkTheme(boolean value){darkTheme=value;saveSettings();}
     public static void setJoystickVisible(boolean value){joystickVisible=value;saveSettings();}
+    public static boolean gamepadEnabled(){return gamepadEnabled;}
+    public static void setGamepadEnabled(boolean value){gamepadEnabled=value;saveSettings();}
     private static void loadSettings(Application app) {
         OneShotAutomation.reset();
         AutoRaid.reset();
@@ -1363,6 +1385,7 @@ public final class Control {
                 try{joystickRadius=Integer.parseInt(p.getProperty("joystickRadius",String.valueOf(JOYSTICK_RADIUS_DEFAULT)));}catch(NumberFormatException invalid){joystickRadius=JOYSTICK_RADIUS_DEFAULT;}
                 if(!validJoystickRadius(joystickRadius))joystickRadius=JOYSTICK_RADIUS_DEFAULT;
                 joystickVisible=Boolean.parseBoolean(p.getProperty("joystickVisible","true"));
+                gamepadEnabled=Boolean.parseBoolean(p.getProperty("gamepadEnabled","false"));
                 idleWalking=Boolean.parseBoolean(p.getProperty("idleWalking","false"));engine.setIdleWalking(idleWalking);
                 cooldownOverlay=Boolean.parseBoolean(p.getProperty("cooldownOverlay","false"));
                 skipTeleportConfirm=Boolean.parseBoolean(p.getProperty("skipTeleportConfirm","false"));
@@ -1535,6 +1558,7 @@ public final class Control {
         p.setProperty("hideOverlaysWarning",String.valueOf(hideOverlaysWarning));
         p.setProperty("joystickRadius",String.valueOf(joystickRadius));
         p.setProperty("joystickVisible",String.valueOf(joystickVisible));
+        p.setProperty("gamepadEnabled",String.valueOf(gamepadEnabled));
         p.setProperty("quickMenuHidden",String.valueOf(quickMenuHidden));
         p.setProperty("quickMenuOrder",quickMenuOrderText());
         p.setProperty("idleWalking",String.valueOf(idleWalking));
