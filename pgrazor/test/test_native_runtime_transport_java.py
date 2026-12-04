@@ -43,8 +43,9 @@ def control_shell():
     specs.append(('transferKeepIvConfig', '', 'String'))
     specs.append(('autoBoostConfig', '', 'String'))
     specs.append(('eggPreviewConfig', '', 'String'))
-    specs.append(('concealUsernameConfig', '', 'String'))
+    specs.append(('nearbyConfig', '', 'String'))
     specs.append(('pokemonDumpConfig', '', 'String'))
+    specs.append(('concealUsernameConfig', '', 'String'))
     methods = []
     for name, params, expected_result in specs:
         actual = re.search(r'public static\s+(?:synchronized\s+)?([\w\[\]]+)\s+' + name + r'\(([^)]*)\)', source)
@@ -80,6 +81,10 @@ def control_shell():
             body = 'reads++;return "B1|1|0";'
         elif name == 'eggPreviewConfig':
             body = 'reads++;return "E1|1";'
+        elif name == 'nearbyConfig':
+            body = 'reads++;return "Y1|9|1";'
+        elif name == 'pokemonDumpConfig':
+            body = 'reads++;return "D|42";'
         elif name == 'concealUsernameConfig':
             body = 'reads++;return "U2|1|Player42";'
         elif name == 'routeGiftConfig':

@@ -9,8 +9,8 @@ int main() {
   // 1. Config parsing (U1 legacy + U2 custom alphanumeric).
   const Config on = parse("U1|1");
   const Config off = parse("U1|0");
-  assert(on.valid && on.enabled && on.replacement == "noneofyourbusiness");
-  assert(off.valid && !off.enabled && off.replacement == "noneofyourbusiness");
+  assert(on.valid && on.enabled && on.replacement == "PGRazor");
+  assert(off.valid && !off.enabled && off.replacement == "PGRazor");
   const Config u2_on = parse("U2|1|Player42");
   const Config u2_off = parse("U2|0|Ash99");
   const Config u2_max = parse("U2|1|ABCDEFGHIJ1234567890abcd");
@@ -42,13 +42,13 @@ int main() {
   assert(replace_username_utf16(
       reinterpret_cast<const uint16_t*>(rich.data()), int32_t(rich.size()),
       reinterpret_cast<const uint16_t*>(name.data()), int32_t(name.size()), out, exact));
-  assert(!exact && out == u"<b>noneofyourbusiness</b>!");
+  assert(!exact && out == u"<b>PGRazor</b>!");
 
   const std::u16string dialogue = u"Welcome back, Ash! Ready to battle, Ash?";
   assert(replace_username_utf16(
       reinterpret_cast<const uint16_t*>(dialogue.data()), int32_t(dialogue.size()),
       reinterpret_cast<const uint16_t*>(name.data()), int32_t(name.size()), out, exact));
-  assert(!exact && out == u"Welcome back, noneofyourbusiness! Ready to battle, noneofyourbusiness?");
+  assert(!exact && out == u"Welcome back, PGRazor! Ready to battle, PGRazor?");
 
   // 4. Word boundaries do not corrupt unrelated words or superstring names.
   const std::u16string unrelated = u"Crashed! Flash vs Asher and Ash123";
@@ -57,7 +57,7 @@ int main() {
       reinterpret_cast<const uint16_t*>(name.data()), int32_t(name.size()), out, exact));
 
   // 5. Idempotency when the replacement literal itself is passed (including if trainer name == replacement).
-  const std::u16string rep = u"noneofyourbusiness";
+  const std::u16string rep = u"PGRazor";
   assert(!replace_username_utf16(
       reinterpret_cast<const uint16_t*>(rep.data()), int32_t(rep.size()),
       reinterpret_cast<const uint16_t*>(name.data()), int32_t(name.size()), out, exact));
@@ -78,7 +78,7 @@ int main() {
       reinterpret_cast<const uint16_t*>(greeting.data()), int32_t(greeting.size()),
       reinterpret_cast<const uint16_t*>(emoji_name.data()), int32_t(emoji_name.size()), out, exact));
   const std::string utf8 = utf16_to_utf8(out.data(), out.size());
-  assert(utf8 == "\xF0\x9F\x94\xA5 noneofyourbusiness!");
+  assert(utf8 == "\xF0\x9F\x94\xA5 PGRazor!");
 
   // 8. Custom alphanumeric replacement & idempotency when trainer name is substring of replacement.
   const std::u16string custom = u"Ash99";

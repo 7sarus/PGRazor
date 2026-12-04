@@ -54,7 +54,11 @@ public final class Control {
         engine.stop(); saveState();
         if(stateWriteFailed)throw new IOException("Location save did not finish");
     }
-    static void flushAccountWrites() throws IOException { flushSettings(2500); Cooldown.flush(); }
+    static void flushAccountWrites() throws IOException {
+        saveState();
+        if(stateWriteFailed)throw new IOException("Location save did not finish");
+        flushSettings(2500); Cooldown.flush();
+    }
     public static boolean adventureSyncDismissAllowed() {
         Application app=hostApplication;
         // Spoofing owns this policy. Real Android location grants do not enable Adventure Sync.
@@ -63,14 +67,28 @@ public final class Control {
     private static volatile boolean mapPoiOpen,autoWalkPlanning;
     private static volatile String mapPoiSnapshot="";
     private static volatile long mapPoiAt;
-    public static void setMapPoiOpen(boolean open){mapPoiOpen=open;if(!open&&!autoWalkPlanning){mapPoiSnapshot="";mapPoiAt=0;}}
-    public static void setAutoWalkPlanning(boolean open){autoWalkPlanning=open;if(!open&&!mapPoiOpen){mapPoiSnapshot="";mapPoiAt=0;}}
-    public static boolean mapPoiAllowed(){return (mapPoiOpen||autoWalkPlanning)&&hostLive();}
-    public static void setMapPoiSnapshot(String value){if((mapPoiOpen||autoWalkPlanning)&&value!=null&&value.length()<160000){mapPoiSnapshot=value;mapPoiAt=SystemClock.elapsedRealtime();}}
+    // Nearby (its list or overlay) leases the game's nearby places; the lease lapses 4 s after the last renewal.
+    private static volatile long mapPoiLeaseAt;
+    private static boolean mapPoiLeased(){long at=mapPoiLeaseAt;return at!=0&&SystemClock.elapsedRealtime()-at<4000;}
+    public static void leaseMapPoi(){mapPoiLeaseAt=SystemClock.elapsedRealtime();}
+    public static void setMapPoiOpen(boolean open){mapPoiOpen=open;if(!open&&!autoWalkPlanning&&!mapPoiLeased()){mapPoiSnapshot="";mapPoiAt=0;}}
+    public static void setAutoWalkPlanning(boolean open){autoWalkPlanning=open;if(!open&&!mapPoiOpen&&!mapPoiLeased()){mapPoiSnapshot="";mapPoiAt=0;}}
+    public static boolean mapPoiAllowed(){return (mapPoiOpen||autoWalkPlanning||mapPoiLeased())&&hostLive();}
+    public static void setMapPoiSnapshot(String value){if((mapPoiOpen||autoWalkPlanning||mapPoiLeased())&&value!=null&&value.length()<160000){mapPoiSnapshot=value;mapPoiAt=SystemClock.elapsedRealtime();}}
     public static String mapPoiSnapshot(){return SystemClock.elapsedRealtime()-mapPoiAt<10000?mapPoiSnapshot:"";}
+    // Nearby Pokemon: a read-only list of the wild Pokemon the game has loaded, read natively only while the
+    // Nearby view is open and the game is live. Slot 28, "Y1|<session>|<on>"; snapshots come back as
+    // "nearby" events, which are not logged.
+    static final NearbyController nearby = new NearbyController(new NearbyController.Clock(){
+        public long monotonicMs(){return SystemClock.elapsedRealtime();}
+        public long unixMs(){return System.currentTimeMillis();}
+    });
+    public static String nearbyConfig(){return nearby.config(hostLive());}
+    /** True while the game is up and usable; the Nearby overlay shows (and keeps feeds running) only then. */
+    static boolean nearbyLive(){return hostLive();}
     public static final MotionEngine engine = new MotionEngine();
     private static final GameRoutesController gameRoutes = new GameRoutesController(
-        engine, SystemClock::elapsedRealtime, System::currentTimeMillis);
+        engine, SystemClock::elapsedRealtime, System::currentTimeMillis, Control::mateoEnabled);
     private static volatile boolean gameRoutesPlanning;
     private static String gameRoutesLastStatus="";
     private static volatile String gameRoutesReadiness="Waiting for Route support";
@@ -681,8 +699,8 @@ public final class Control {
     public static void setAutoStarPiece(boolean on){autoStarPiece=on;saveSettings();event("auto-star-piece",on?"ON":"OFF");}
     public static String autoBoostConfig(){return "B1|"+(autoLuckyEgg?1:0)+"|"+(autoStarPiece?1:0);}
     // Conceal username (off by default): replaces the active account's trainer name in game UI text
-    // with "noneofyourbusiness" or a custom 1..24 alphanumeric name. Slot 27, "U2|enabled|name".
-    static final String CONCEAL_USERNAME_DEFAULT="noneofyourbusiness";
+    // with "PGRazor" or a custom 1..24 alphanumeric name. Slot 30, "U2|enabled|name".
+    static final String CONCEAL_USERNAME_DEFAULT="PGRazor";
     static final int CONCEAL_USERNAME_MAX_LEN=24;
     private static volatile boolean concealUsername;
     private static volatile String concealUsernameText=CONCEAL_USERNAME_DEFAULT;
@@ -755,8 +773,11 @@ public final class Control {
     private static volatile boolean routeGiftExchange;
     public static boolean routeGiftExchange(){return routeGiftExchange;}
     public static void setRouteGiftExchange(boolean on){routeGiftExchange=on;saveSettings();event("route-gift-setting",on?"ON":"OFF");}
+    /** True when Mateo gift exchange is active (explicit setting or EZ Button Dailies Daily Route). */
+    static boolean mateoEnabled(){return routeGiftExchange||EzDailies.routeRunning();}
     /** Raw setting for transport string slot 24 (native route_gift). */
-    public static String routeGiftConfig(){return "M1|"+(routeGiftExchange?1:0);}
+    // The pin flag follows Send & Open Gifts' "Pin postcards for Vivillon medal" choice.
+    public static String routeGiftConfig(){return "M1|"+(mateoEnabled()?1:0)+"|"+(GiftBatchSettings.pinPostcardsDefault()?1:0);}
     // Battery usage (each off by default): the native module draws the 3D view at a lower resolution, caps
     // the game at 20 fps, and turns off shadows, anti-aliasing and far detail, putting the game's own
     // values back when a setting is turned off.
@@ -1183,7 +1204,7 @@ public final class Control {
         StampRally.reset();
         GiftBatchSettings.reset();
         EzDailies.reset();
-        foreground = false; autoWalkPlanning=false;mapPoiOpen=false;mapPoiSnapshot="";mapPoiAt=0; mapTapEpoch++; invalidateQuickBallOutcome(); cameraSampleRequest.set(false); invalidateCameraHeading("App backgrounded");
+        foreground = false; autoWalkPlanning=false;mapPoiOpen=false;mapPoiLeaseAt=0;mapPoiSnapshot="";mapPoiAt=0; mapTapEpoch++; invalidateQuickBallOutcome(); cameraSampleRequest.set(false); invalidateCameraHeading("App backgrounded");
         // Losing the foreground switches VGP off, clears any target, and never auto-resumes.
         vgp.suspend();
         engine.pause(); saveState();
@@ -1226,7 +1247,7 @@ public final class Control {
     }
     private static void loadState(Application app) {
         synchronized (stateLock) {
-            stateFile = new AtomicFile(AccountProfiles.file(app, "pgrazor-location-state-v1.txt"));
+            stateFile = new AtomicFile(AccountProfiles.file(app, AccountProfiles.LOCATION_FILE));
             LocationState state = LocationState.defaults();
             String source = "defaults";
             StrictMode.ThreadPolicy policy = StrictMode.allowThreadDiskReads();
@@ -1359,10 +1380,12 @@ public final class Control {
             AutoRocket.read(new Properties());
             AutoMax.read(new Properties());
             EzDailies.read(new Properties());
+            GiftBatchSettings.read(new Properties());
             BuddyEmotionSettings.read(new Properties());
             ResearchSettings.read(new Properties());
             ShundoSniper.read(new Properties());
             ShinyScanner.read(new Properties());
+            PokemonDumpSettings.reset();
             try(FileInputStream in=settingsFile.openRead()) {
                 Properties p=new Properties(); p.load(in);
                 SmartCatchSettings.read(p);
@@ -1371,6 +1394,7 @@ public final class Control {
                 AutoRocket.read(p);
                 AutoMax.read(p);
                 EzDailies.read(p);
+                GiftBatchSettings.read(p);
                 BuddyEmotionSettings.read(p);
                 ResearchSettings.read(p);
                 ShundoSniper.read(p);
@@ -1549,6 +1573,7 @@ public final class Control {
         AutoRocket.write(p);
         AutoMax.write(p);
         EzDailies.write(p);
+        GiftBatchSettings.write(p);
         BuddyEmotionSettings.write(p);
         ResearchSettings.write(p);
         ShundoSniper.write(p);
@@ -1616,6 +1641,31 @@ public final class Control {
                                               error->event("settings-save-error",error.toString()));
         }
     }
+    /**
+     * Points this session's location state at another file, first writing the current coordinates there.
+     * Used when the main account is deleted while sync location is on: the account that becomes main
+     * keeps the spoofed location in use, and later checkpoints stop going to the deleted account's folder.
+     */
+    static void retargetState(File file) throws IOException {
+        synchronized(stateLock) {
+            if(stateFile==null)throw new IOException("Location state is not ready");
+            AtomicFile next=new AtomicFile(file);
+            String encoded=LocationState.capture(engine,desiredEnabled).encode();
+            FileOutputStream out=null;
+            StrictMode.ThreadPolicy policy=StrictMode.allowThreadDiskWrites();
+            try {
+                out=next.startWrite();
+                out.write(encoded.getBytes(StandardCharsets.UTF_8));
+                next.finishWrite(out); out=null;
+            } finally {
+                if(out!=null)next.failWrite(out);
+                StrictMode.setThreadPolicy(policy);
+            }
+            stateFile=next;
+            lastSaved=encoded;
+            stateWriteFailed=false;
+        }
+    }
     /** Blocks until queued settings writes are durable; IO failures reach the caller synchronously. */
     static void flushSettings(long timeoutMillis) throws IOException {
         SettingsWriter writer;
@@ -1664,6 +1714,8 @@ public final class Control {
     static String encounterClass(){return cooldownEncounter;}
     public static void event(String kind, String detail) {
         if("catch-record".equals(kind)){LiveShare.recordCatchJson(detail);return;}  // not logged: one per catch, sent on only when sharing
+        if("encounter-record".equals(kind)){LiveShare.recordEncounterJson(detail);return;}  // not logged: wild/scanned encounters, sent only when sharing
+        if("nearby".equals(kind)){nearby.accept(detail);return;}  // not logged: a snapshot every 1.5 s while Nearby is open
         if("joystick-menu".equals(kind)){
             long sampled=0;boolean clear=false;
             try{
@@ -1680,6 +1732,7 @@ public final class Control {
         if("auto-rocket".equals(kind))AutoRocket.publish(detail);
         if("auto-max".equals(kind))AutoMax.publish(detail);
         if("ez-dailies".equals(kind))EzDailies.publish(detail);
+        if("route-gift".equals(kind))gameRoutes.acceptRouteGiftEvent(detail);
         if("stamp-rally".equals(kind))StampRally.publish(detail);
         if("map-auto-throw".equals(kind)){
             try{org.json.JSONObject result=new org.json.JSONObject(detail);
@@ -1737,6 +1790,7 @@ public final class Control {
                 if("error".equals(phase))eggPreviewStatus=o.optString("message","");else if("ready".equals(phase))eggPreviewStatus="";}
             catch(Exception ignored){}
         }
+        if("pokemon-dump".equals(kind))PokemonDumpSettings.publish(detail);
         if("storage-iv".equals(kind)){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);storageIvStatus="error".equals(o.optString("phase"))?o.optString("message",""):"";}
             catch(Exception ignored){}

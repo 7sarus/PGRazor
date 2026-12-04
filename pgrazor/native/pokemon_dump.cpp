@@ -10,7 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <vector>
-// One-shot export of every owned Pokemon. Java arms a token in transport string slot 28 ("D|<token>");
+// One-shot export of every owned Pokemon. Java arms a token in transport string slot 29 ("D|<token>");
 // the next game tick reads the live bag once and streams bounded "pokemon-dump" chunks. Read-only.
 namespace {
 using namespace pgr_shared_meta;
@@ -18,7 +18,7 @@ using namespace pgr_shared_meta;
 struct Failure {const char *where;};
 void require(bool ok,const char *where){if(!ok)throw Failure{where};}
 
-constexpr int kSlot=28;
+constexpr int kSlot=29;
 constexpr size_t kChunkBytes=192*1024;  // fits multiple times inside even a 512 KiB queue budget
 constexpr uint64_t kChunkGapMs=150;
 PgrBootBinding boot{};const PgrSharedMetadataOutput *md=nullptr;

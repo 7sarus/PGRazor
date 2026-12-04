@@ -32,6 +32,36 @@
 - **Upstream v0.3.7:** Merged support for Pokémon GO `0.439.0`, Auto Rocket, Keep shadow/Dynamax/Gigantamax options, Global settings, Auto Lucky Egg and Auto Star Piece, Favorites actions, Skip teleport confirmation, and the standalone Catch preview switch.
 - **Build & packaging:** Adopted `v0.1.8-b.<commits>` versioning with monotonic `versionCode` mapping, targeted `arm64-v8a` only, removed the in-app updater, and updated community links to Telegram.
 
+## v0.3.12
+
+[Full release notes](docs/releases/v0.3.12.md)
+
+### New features
+
+- **Nearby:** A new entry under Feeds that combines the game's own map with other external feeds in one list, nearest first: wild Pokémon, raids, Team GO Rocket, Max Battles, gyms and PokéStops, with filters for each kind and a minimum IV.
+- **Export owned Pokémon:** A new button under Settings > Pokémon & Transfer > Tools saves your Pokémon storage to `pokemon-dump.json` and a PvPoke import file, `pokemon-pvpoke.csv`, in `Download/PGRazor/` on Android 10 and later (the app's own storage folder on older Android).
+- **Conceal username:** A new switch under Settings > Display & Performance > Interface replaces your trainer name on game screens with "PGRazor" or a name you choose (letters and digits, up to 24). It only changes what is shown; your account is untouched.
+
+### Improvements & fixes
+
+- **Campfire:** The non-root APK can now be installed alongside Niantic's Campfire app.
+- **Idle walking:** Opening Settings or a quick-menu window no longer stops idle walking.
+- **Send & Open Gifts:** "Pin postcards for Vivillon medal" and "Open even when item bag is full" are remembered as soon as you tick them, including after a restart. The Vivillon postcard checkbox is also available under Buddy, Eggs & Friends → Friend gifts.
+- **Mateo:** With "Pin postcards for Vivillon medal" on, the postcard in Mateo's gift is pinned for the Vivillon medal and then deleted, like friends' gifts. Mateo gift exchanges also run at Gym-ending Routes and during EZ Button Dailies' Daily Route without opening the Gym or PokéStop afterward, Route completion waits for Mateo's exchange and postcard pin/unpin to finish, and Auto-open incoming gifts no longer opens Mateo's gift before his postcard can be pinned.
+- **EZ Button Dailies:** Team Leader training automatically falls back to the next available league (Master → Ultra → Great) when a higher league is locked, and Shiny Scanner pauses while EZ Button Dailies runs so it does not interrupt the Daily Route.
+- **Joystick:** Quest and reward banners no longer hide the joystick, so it stays on the map while VGP catches and spins in the background.
+- **Performance:** PGRazor does much less work on each frame and more performance enhancements.
+- **Live map sharing:** Now also reports encountered wild, incense, and lure Pokémon (including Shiny Scanner, VGP+, and Shundo Sniper checks) in addition to catches, and updates the entry when caught.
+- **Accounts:** Added a **Sync location across accounts** checkbox under Global settings so every account you switch to shares the main account's spoofed location while keeping each account's own saved location for when it's turned off.
+- **Run log:** Saving a log now saves the run you were viewing, even if Android restarts the game while the file picker is open.
+- **LivePokeMap refresh pacing:** Shundo Sniper has a new **LivePokeMap refresh** setting (30 seconds to 10 minutes, 5 minutes by default, with slight timing variation). The LivePokeMap screen under Feeds no longer refreshes by itself while its **Global** radius is selected; tap Refresh instead. Shundo Sniper is not affected.
+- **Settings backup:** Exporting settings no longer fails with "Invalid radius" when the LivePokeMap feed is set to **Global**.
+
+### Contributors
+
+- Thanks to [@7sarus](https://github.com/7sarus) for the owned Pokémon export ([#34](https://github.com/jpitty03/PGRazor/pull/34)) and Conceal username ([#33](https://github.com/jpitty03/PGRazor/pull/33)).
+- Thanks to [@Fixuuu](https://github.com/Fixuuu) for LivePokeMap refresh pacing and the Global radius backup fix ([#17](https://github.com/jpitty03/PGRazor/pull/17)).
+
 ## v0.3.11
 
 [Full release notes](docs/releases/v0.3.11.md)

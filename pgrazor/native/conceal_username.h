@@ -7,17 +7,17 @@
 struct PgrSharedMetadataOutput;
 
 // Conceal username: while enabled, replaces the active account's trainer name in Unity text
-// setters and dialogue speech calls with "noneofyourbusiness" or a custom alphanumeric string,
+// setters and dialogue speech calls with "PGRazor" or a custom alphanumeric string,
 // without altering IPlayerService itself so account management and game requests keep working.
-// Settings ride transport string slot 27 ("U2|<0|1>|<alnum>" or legacy "U1|<0|1>"). Unity owner thread only.
+// Settings ride transport string slot 30 ("U2|<0|1>|<alnum>" or legacy "U1|<0|1>"). Unity owner thread only.
 void pgr_conceal_username_tick(uint64_t tid, const PgrSharedMetadataOutput *metadata);
 void pgr_conceal_username_stop(uint64_t tid);
 
 namespace pgr_conceal_username {
 
-inline constexpr const char *kReplacement = "noneofyourbusiness";
-inline constexpr const char16_t kReplacementUtf16[] = u"noneofyourbusiness";
-inline constexpr size_t kReplacementLen = 18;
+inline constexpr const char *kReplacement = "PGRazor";
+inline constexpr const char16_t kReplacementUtf16[] = u"PGRazor";
+inline constexpr size_t kReplacementLen = 7;
 inline constexpr size_t kMaxReplacementLen = 24;
 
 struct Config {
