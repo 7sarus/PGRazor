@@ -48,6 +48,13 @@ public final class ControlJoystickVisibilityTest {
         at(now+100);settle();
         Control.invalidateCameraHeading("test camera lost");check(!Control.joystickOnMap(),"Camera loss hides immediately");
         at(now+100);settle();
+        Control.configureCameraSteering(true);
+        flag("desiredEnabled",true);flag("backendReady",true);Control.engine.enabled=true;Control.engine.position(0,0);
+        Control.updateCameraHeadingAt(90,7,true,now);
+        long dashGesture=Control.beginCameraGesture();
+        check(Control.dashDirection(dashGesture,0,1,now,20.0),"Camera-relative dash succeeds");
+        check(Control.engine.longitude>0 && Math.abs(Control.engine.latitude)<1e-9,"Dash with yaw 90 moves east");
+        check(!Control.dashDirection(-1,0,1,now,20.0),"Invalid dash gesture rejected");
         flag("foreground",false);check(!Control.joystickOnMap(),"Background hides joystick");
         flag("foreground",true);flag("backendReady",false);check(!Control.joystickOnMap(),"Unavailable host hides joystick");
         check(Control.joystickVisible(),"Transient visibility never changes preference");

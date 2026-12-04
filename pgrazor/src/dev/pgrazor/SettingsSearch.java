@@ -139,6 +139,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Coordinates & speed", "Set the latitude, longitude and walking speed.");
         put(DESCRIPTIONS, "World map", "Pick a destination, walk route or nearby point on the map.");
         put(DESCRIPTIONS, "Show joystick", "Show the on-screen movement joystick.");
+        put(DESCRIPTIONS, "External gamepad", "Control movement, 20 m dash and shortcuts with a Bluetooth gamepad.");
         put(DESCRIPTIONS, "Joystick radius", "Resize the movement joystick disc from 32 dp to 96 dp.");
         put(DESCRIPTIONS, "Idle walking", "Walk in a circle when the joystick is idle. Speed 0 pauses it.");
         put(DESCRIPTIONS, "Game map tap", "Choose what a single or double tap on the game map does.");

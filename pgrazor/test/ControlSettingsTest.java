@@ -29,6 +29,8 @@ public final class ControlSettingsTest {
             Control.setThrowGrade(3); Control.setThrowCurve(true); Control.setMapTapMode(2);
             if(Control.joystickRadius()!=56)throw new AssertionError("Joystick radius must default to 56");
             Control.setJoystickRadius(76); Control.setJoystickRadius(10); Control.setJoystickRadius(120);
+            if(Control.gamepadEnabled())throw new AssertionError("External gamepad must default off");
+            Control.setGamepadEnabled(true);
             Control.setQuickBallReady(false,"Loading"); Control.setQuickSummaryReady(false,"Loading");
         }
         if(!Control.itemTransferEnabled()||!Control.itemRules().equals("1:100;101:0;")||!Control.itemLimits().equals("1:100;101:0;2:250;")||!Control.itemCatalog().contains("Poke Ball"))throw new AssertionError("Item limits not persisted");
@@ -60,6 +62,7 @@ public final class ControlSettingsTest {
         Control.setStorageIvFormat(2); Control.setStorageIvEnabled(false);
         if(!Control.autoLuckyEgg()||Control.autoStarPiece()||!Control.autoBoostConfig().equals("B1|1|0"))throw new AssertionError("Auto boost settings lost across process restart");
         if(Control.joystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
+        if(!Control.gamepadEnabled())throw new AssertionError("External gamepad setting lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");
         if(!Control.eggPreview()||!Control.eggPreviewConfig().equals("E1|1"))throw new AssertionError("Egg Preview setting lost across process restart");
         if(!Control.autoThrow()||!Control.autoThrowOnMap()||Control.catchChanceShown()||Control.catchPreview()||!Control.autoBall()||Control.autoBallTarget()!=85||!Control.catchChanceConfig().startsWith("C5|0|1|85|")&&!Control.catchChanceConfig().endsWith("|1"))throw new AssertionError("Catch chance settings lost across process restart");

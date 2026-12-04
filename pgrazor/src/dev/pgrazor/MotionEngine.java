@@ -170,6 +170,15 @@ public final class MotionEngine {
     public synchronized void stop() { resetIdle();clearRoute(); east = north = 0; }
     /** Camera invalidation stops manual velocity without cancelling a walk or its arrival ownership. */
     public synchronized void stopManualMotion() { east = north = 0; }
+    public synchronized boolean dashMeters(double meters, double dirEast, double dirNorth) {
+        if (!enabled || !Double.isFinite(meters) || meters <= 0 || meters > 100
+                || !Double.isFinite(dirEast) || !Double.isFinite(dirNorth)) return false;
+        if (Math.hypot(dirEast, dirNorth) <= 0.05) return false;
+        stop();
+        bearing = (Math.toDegrees(Math.atan2(dirEast, dirNorth)) + 360) % 360;
+        advance(meters / EARTH_RADIUS_METERS, bearing);
+        return true;
+    }
     public synchronized void pause() { enabled = false; stop(); }
     public synchronized double metersPerSecond() {
         if(idleWalkingActive())return idleSpeed();
@@ -198,7 +207,11 @@ public final class MotionEngine {
             return;
         }
         if (distance == 0) return;
-        double lat = Math.toRadians(latitude), lon = Math.toRadians(longitude), direction = Math.toRadians(bearing);
+        advance(distance, bearing);
+    }
+
+    private void advance(double distance, double directionDegrees) {
+        double lat = Math.toRadians(latitude), lon = Math.toRadians(longitude), direction = Math.toRadians(directionDegrees);
         double nextLat = Math.asin(Math.max(-1, Math.min(1,
             Math.sin(lat) * Math.cos(distance) + Math.cos(lat) * Math.sin(distance) * Math.cos(direction))));
         double nextLon = lon + Math.atan2(Math.sin(direction) * Math.sin(distance) * Math.cos(lat),

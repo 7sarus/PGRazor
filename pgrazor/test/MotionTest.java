@@ -170,6 +170,17 @@ public class MotionTest {
         longRoute[0][0]=70;
         check(imported.targetLatitude==1,"Imported route is copied");
         imported.stop();check(imported.routeProgress().total==0,"Long route cancels normally");
+
+        MotionEngine dash=new MotionEngine();dash.position(0,0);dash.speed(9.3);dash.enabled=true;
+        check(dash.dashMeters(20.0,0,1),"dash north returns true");
+        check(Math.abs(dash.latitude-0.000179864)<1e-8 && Math.abs(dash.longitude)<1e-12,"20m north displacement exact");
+        check(dash.speedKmh==9.3,"dash leaves speedKmh untouched");
+        double prevLat=dash.latitude;
+        dash.input(0,1);
+        check(dash.dashMeters(20.0,1,0) && dash.longitude>0 && Math.abs(dash.latitude-prevLat)<1e-9,"20m east displacement exact");
+        dash.step(1.0);check(dash.metersPerSecond()==0 && Math.abs(dash.latitude-prevLat)<1e-9,"dash clears prior velocity");
+        check(!dash.dashMeters(0,1,0) && !dash.dashMeters(200,1,0) && !dash.dashMeters(20,0,0),"invalid dash rejected");
+        dash.pause();check(!dash.dashMeters(20,0,1),"dash rejected when paused/disabled");
         System.out.println("PASS: joystick and walk regressions; multi-stop frame budget, turns, duplicates, ownership, progress, cancellation, dateline and atomic validation");
     }
 }
