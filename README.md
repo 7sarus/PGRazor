@@ -49,6 +49,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time |
 | --- | --- | --- | --- | --- |
+| `main` | [`f1dd0667`](https://github.com/7sarus/PGRazor/actions/runs/47350916914) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-04 14:09 UTC (19:39 IST) |
 | `main` | [`9493dc51`](https://github.com/7sarus/PGRazor/actions/runs/47170708100) | feat(readme): add CI run time (UTC and IST) to CI table | ✅ Success | 2026-12-03 18:10 UTC (23:40 IST) |
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46052180345) | docs(release): add release notes and changelog for v0.1.8-b.270 | ✅ Success |
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46050318806) | docs(release): add release notes and changelog for v0.1.8-b.270 | ❌ Failure |
@@ -56,7 +57,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`703641e1`](https://github.com/7sarus/PGRazor/actions/runs/45130677582) | feat(overlay): merge three-finger overlay toggle and hide warning into main | ✅ Success |
 | `main` | [`6a005089`](https://github.com/7sarus/PGRazor/actions/runs/45129889498) | build: make SDK build tools OS-agnostic and migrate CI/release runners to ubuntu-latest | ❌ Failure |
 | `main` | [`e27c0c43`](https://github.com/7sarus/PGRazor/actions/runs/45126002534) | Merge upstream/main into main (hundo-feed tool and ARM64 ART hook fix) | ✅ Success |
-| `testing` | [`934b529f`](https://github.com/7sarus/PGRazor/actions/runs/44876918770) | Rename release notes to v0.3.7-b.222 for the release tag check | ✅ Success |
 
 ## Repository layout
 
