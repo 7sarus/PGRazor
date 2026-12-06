@@ -54,17 +54,31 @@ class RootedInstallerShellTests(unittest.TestCase):
             checked = java()
             self.assertEqual(checked.returncode,0,checked.stderr)
             if not bash: self.skipTest('JVM state passed; POSIX shell unavailable')
-            commands = {name: java(name).stdout for name in ('on','off','preserve','probe')}
+            commands = {name: java(name).stdout for name in ('on','off','preserve','rearm','probe')}
+            commands['launch'] = java('launch', 'com.nianticlabs.pokemongo/com.nianticlabs.pokemongo.MainActivity').stdout
             folder = Path(work)
             live = folder / 'live'; pending = folder / 'pending'
             (live/'pgrazor').mkdir(parents=True)
             (live/'module.prop').write_text('version=v0.2.5-test\n')
             marker = live/'pgrazor/toggle-v1'; flag = live/'pgrazor/injection-off'
             stopped = folder/'stopped'
-            def run(name, fail_stop=False):
+            started_with_off = folder/'started_with_off'
+            def run(name, fail_stop=False, fail_start=False, soft_error=False):
                 script = commands[name].replace('/data/adb/modules_update/pgrazor','./pending').replace('/data/adb/modules/pgrazor','./live')
-                fake_am = 'am(){ return 1; }; ' if fail_stop else 'am(){ [ "$1" = force-stop ] && [ "$2" = com.nianticlabs.pokemongo ] && touch stopped; }; '
-                return subprocess.run([bash,'-c',fake_am+script],cwd=work,capture_output=True,text=True,timeout=10)
+                if fail_stop:
+                    am_fn = 'am(){ return 1; }; '
+                else:
+                    start_body = (
+                        'if [ -e ./live/pgrazor/injection-off ]; then touch started_with_off; fi; '
+                        + ('echo "Error: Activity class missing"; return 0; ' if soft_error
+                           else ('echo "launch failed"; return 1; ' if fail_start
+                                 else 'echo "Status: ok"; return 0; '))
+                    )
+                    am_fn = (
+                        'am(){ if [ "$1" = force-stop ] && [ "$2" = com.nianticlabs.pokemongo ]; then touch stopped; '
+                        'elif [ "$1" = start ]; then ' + start_body + 'fi; }; '
+                    )
+                return subprocess.run([bash,'-c',am_fn+script],cwd=work,capture_output=True,text=True,timeout=10)
             self.assertNotIn('MODTOGGLE=1',run('probe').stdout)
             self.assertNotEqual(run('off').returncode,0)
             self.assertFalse(flag.exists()); self.assertFalse(stopped.exists())
@@ -96,6 +110,31 @@ class RootedInstallerShellTests(unittest.TestCase):
             self.assertEqual(run('preserve').returncode,0)
             self.assertTrue((pending/'pgrazor/injection-off').is_file())
             self.assertFalse(stopped.exists())
+            # One-shot DEX launch clears injection-off during am start, then restores it even if am fails.
+            flag.touch(); (pending/'pgrazor/injection-off').touch()
+            launched = run('launch')
+            self.assertEqual(launched.returncode,0,launched.stdout+launched.stderr)
+            self.assertIn('PGRAZOR_LAUNCH_OK=1',launched.stdout)
+            self.assertTrue(stopped.is_file()); stopped.unlink()
+            self.assertFalse(started_with_off.exists())
+            self.assertTrue(flag.is_file())
+            self.assertTrue((pending/'pgrazor/injection-off').is_file())
+            for err_kw in ({'fail_start': True}, {'soft_error': True}):
+                flag.unlink(); (pending/'pgrazor/injection-off').unlink()
+                bad = run('launch', **err_kw)
+                self.assertNotEqual(bad.returncode,0)
+                self.assertNotIn('PGRAZOR_LAUNCH_OK=1',bad.stdout)
+                self.assertTrue(stopped.is_file()); stopped.unlink()
+                self.assertTrue(flag.is_file())
+                self.assertTrue((pending/'pgrazor/injection-off').is_file())
+            # Staged vanilla flag stays intact during launch, and rearm restores vanilla without force-stop.
+            flag.unlink(); (pending/'pgrazor/injection-off').unlink()
+            rearmed = run('rearm')
+            self.assertEqual(rearmed.returncode, 0, rearmed.stdout + rearmed.stderr)
+            self.assertIn('PGRAZOR_TOGGLE_OK=rearmed_off', rearmed.stdout)
+            self.assertFalse(stopped.exists())
+            self.assertTrue(flag.is_file())
+            self.assertTrue((pending/'pgrazor/injection-off').is_file())
 
 
 if __name__ == '__main__':

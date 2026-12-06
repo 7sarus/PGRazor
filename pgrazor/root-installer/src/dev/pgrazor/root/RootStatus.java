@@ -179,6 +179,7 @@ final class RootStatus {
 
     /** How long the bounded on/off switch (and the Off-preservation step after an update) may run. */
     private static final long TOGGLE_TIMEOUT = 20000;
+    private static final long LAUNCH_TIMEOUT = 30000;
 
     /**
      * Turns PGRazor injection on (remove the live {@code injection-off} flag) or off (create it) in
@@ -192,6 +193,25 @@ final class RootStatus {
         RootShell.Result result = RootShell.run(RootToggleCommand.command(on), TOGGLE_TIMEOUT);
         if (result.ok() && !RootToggleCommand.confirmed(on,result.output))
             return new RootShell.Result(true,false,1,result.output + "\nSwitch confirmation was missing.");
+        return result;
+    }
+
+    /** Clears {@code injection-off}, cold-starts the game with DEX, then re-arms vanilla. Off-main-thread. */
+    RootShell.Result launchWithDex(String component) {
+        if (!canToggle()) return new RootShell.Result(false,false,-1,"The installed module cannot be switched. Re-check its status.");
+        if (!RootToggleCommand.validComponent(component))
+            return new RootShell.Result(false,false,-1,"Invalid launcher component: " + component);
+        RootShell.Result result = RootShell.run(RootToggleCommand.launchWithDexCommand(component), LAUNCH_TIMEOUT);
+        if (result.timedOut) {
+            RootShell.Result rearm = RootShell.run(RootToggleCommand.rearmOffCommand(), TOGGLE_TIMEOUT);
+            String note = RootToggleCommand.hasLine(rearm.output, RootToggleCommand.OK_PREFIX + "=rearmed_off")
+                ? "Vanilla default was restored after the launch timeout."
+                : "WARNING: Launch timed out and vanilla default could not be confirmed.";
+            String combined = result.output + (rearm.output.isEmpty() ? "" : "\n" + rearm.output) + "\n" + note;
+            return new RootShell.Result(result.started, true, result.code, combined);
+        }
+        if (result.ok() && !RootToggleCommand.hasLine(result.output, RootToggleCommand.LAUNCH_OK))
+            return new RootShell.Result(true,false,1,result.output + "\nLaunch confirmation was missing.");
         return result;
     }
 
