@@ -141,11 +141,20 @@ public final class Pad {
         });
 
         stick = new Stick(host);
+        appliedJoystickRadius = Control.joystickRadius();
         int stickSize = stickSize();
         joystickOverlay = new LinearLayout(host); joystickOverlay.setOrientation(LinearLayout.VERTICAL);
         joystickOverlay.setClipChildren(false); joystickOverlay.setClipToPadding(false);
         TextView grip = text("•••", 10, SettingsUi.faint()); grip.setGravity(Gravity.CENTER); grip.setLetterSpacing(0.18f); joystickOverlay.addView(grip, new LinearLayout.LayoutParams(-1, dp(28)));
         joystickOverlay.addView(stick, new LinearLayout.LayoutParams(stickSize, stickSize)); draggable(grip, joystickOverlay, false);
+        joystickOverlay.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(closed||joystickOverlay.getVisibility()!=View.VISIBLE||parent.getWidth()==0)return;
+            if((r-l)!=(or-ol)||(b-t)!=(ob-ot)){
+                // Keep dragged visual position when Gravity.BOTTOM moves layout top on height change.
+                if(ol!=or&&ob!=ot&&joystickOverlay.getTranslationY()!=0f)joystickOverlay.setY(ot+joystickOverlay.getTranslationY());
+                fitAndClampJoystick(UiViewport.bounds(parent));
+            }
+        });
 
         // The settings panel is a full-screen modal; it consumes taps so the game behind it stays inert.
         parent.addView(settings.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -368,7 +377,23 @@ public final class Pad {
     }
 
     private int stickSize(){
-        return Math.max(1,Math.round(dp(184)*(Control.joystickRadius()/(float)Control.JOYSTICK_RADIUS_DEFAULT)));
+        return Math.max(1,Math.round(dp(184)*(Control.effectiveJoystickRadius()/(float)Control.JOYSTICK_RADIUS_DEFAULT)));
+    }
+    private static float joystickRequestedScale(float uiScale){
+        return Control.joystickScalesWithUi()?uiScale:1f;
+    }
+    private void fitAndClampJoystick(Rect safe){
+        if(joystickOverlay.getWidth()==0||joystickOverlay.getHeight()==0||safe.width()<=0||safe.height()<=0)return;
+        float fitted=UiViewportPolicy.fit(joystickRequestedScale(Control.uiScalePercent()/100f),joystickOverlay.getWidth(),joystickOverlay.getHeight(),safe.width(),safe.height());
+        joystickOverlay.setPivotX(0);joystickOverlay.setPivotY(0);
+        joystickOverlay.setScaleX(fitted);joystickOverlay.setScaleY(fitted);
+        joystickOverlay.setX(UiViewportPolicy.clamp(joystickOverlay.getX(),safe.left,safe.right,OverlayDrag.visualWidth(joystickOverlay)));
+        joystickOverlay.setY(UiViewportPolicy.clamp(joystickOverlay.getY(),safe.top,safe.bottom,OverlayDrag.visualHeight(joystickOverlay)));
+    }
+    private void scheduleJoystickClamp(){
+        if(joystickOverlay.getVisibility()==View.VISIBLE)joystickOverlay.post(()->{
+            if(!closed&&joystickOverlay.getVisibility()==View.VISIBLE&&parent.getWidth()>0)fitAndClampJoystick(UiViewport.bounds(parent));
+        });
     }
     private void applyJoystickSize(){
         int size=stickSize();
@@ -392,12 +417,13 @@ public final class Pad {
             if(view==null)continue;
             float x=view.getX(),y=view.getY();
             int oldWidth=OverlayDrag.visualWidth(view),oldHeight=OverlayDrag.visualHeight(view);
-            float fitted=UiViewportPolicy.fit(scale,view.getWidth(),view.getHeight(),safe.width(),safe.height());
+            float requested=view==joystickOverlay?joystickRequestedScale(scale):scale;
+            float fitted=UiViewportPolicy.fit(requested,view.getWidth(),view.getHeight(),safe.width(),safe.height());
             view.setPivotX(0);view.setPivotY(0);view.setScaleX(fitted);view.setScaleY(fitted);
             view.setX(UiViewportPolicy.resizePosition(x,previousSafe.left,previousSafe.right,oldWidth,safe.left,safe.right,OverlayDrag.visualWidth(view)));
             view.setY(UiViewportPolicy.resizePosition(y,previousSafe.top,previousSafe.bottom,oldHeight,safe.top,safe.bottom,OverlayDrag.visualHeight(view)));
         }
-        if(radiusChanged)joystickOverlay.post(()->{appliedWindowWidth=0;applyMapScale();});
+        if(radiusChanged)scheduleJoystickClamp();
         if(cooldownDrag!=null)cooldownDrag.refreshBounds();if(localTimeDrag!=null)localTimeDrag.refreshBounds();if(vgpDrag!=null)vgpDrag.refreshBounds();
         if(transferDrag!=null)transferDrag.refreshBounds();
         if(gameRoutesDrag!=null)gameRoutesDrag.refreshBounds();
@@ -417,7 +443,10 @@ public final class Pad {
         // External gamepad motion stays independent of on-screen joystick visibility.
         if(!show&&stick.lockState.isHeld())stick.release(true);
         int visibility=show?View.VISIBLE:View.GONE;
-        if(joystickOverlay.getVisibility()!=visibility)joystickOverlay.setVisibility(visibility);
+        if(joystickOverlay.getVisibility()!=visibility){
+            joystickOverlay.setVisibility(visibility);
+            if(show)scheduleJoystickClamp();
+        }
     }
     private void refresh() {
         refreshJoystickVisibility();
@@ -875,7 +904,7 @@ public final class Pad {
 
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(dp(1.8f));
+            paint.setStrokeWidth(Math.max(1f, size * 0.12f));
             float shackleW = size * 0.44f;
             float shackleH = size * 0.44f;
             float shackleTop = ly - size * 0.50f;
@@ -889,13 +918,16 @@ public final class Pad {
             float bodyW = size * 0.62f;
             float bodyH = size * 0.44f;
             RectF body = new RectF(lx - bodyW / 2f, bodyTop, lx + bodyW / 2f, bodyTop + bodyH);
-            canvas.drawRoundRect(body, dp(2.5f), dp(2.5f), paint);
+            float corner = size * (2.5f / 15f);
+            canvas.drawRoundRect(body, corner, corner, paint);
 
-            paint.setColor(holeColor);
-            canvas.drawCircle(lx, ly + size * 0.08f, dp(1.6f), paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1.3f));
-            canvas.drawLine(lx, ly + size * 0.08f, lx, ly + size * 0.20f, paint);
+            if (size >= dp(7f)) {
+                paint.setColor(holeColor);
+                canvas.drawCircle(lx, ly + size * 0.08f, size * (1.6f / 15f), paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, size * (1.3f / 15f)));
+                canvas.drawLine(lx, ly + size * 0.08f, lx, ly + size * 0.20f, paint);
+            }
 
             paint.setStyle(prevStyle);
             paint.setStrokeWidth(prevWidth);
@@ -905,7 +937,7 @@ public final class Pad {
             float cx=getWidth()/2f, cy=getHeight()/2f, radius=discRadius(cx, cy), unit=radius/56f;
             // A translucent instrument disc: the game stays visible through it, the chrome stays legible.
             paint.setStyle(Paint.Style.FILL);paint.setColor((surface()&0x00ffffff)|0xcc000000);canvas.drawCircle(cx,cy,radius,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,dp(1)));paint.setColor(SettingsUi.border());canvas.drawCircle(cx,cy,radius,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1f,unit));paint.setColor(SettingsUi.border());canvas.drawCircle(cx,cy,radius,paint);
             paint.setColor((muted()&0x00ffffff)|0x99000000);
             canvas.drawLine(cx-radius+10f*unit,cy,cx+radius-10f*unit,cy,paint); canvas.drawLine(cx,cy-radius+10f*unit,cx,cy+radius-10f*unit,paint);
             int knobColor = Control.engine.enabled ? accent() : SettingsUi.faint();
@@ -917,7 +949,7 @@ public final class Pad {
                 drawLockIcon(canvas, kx, ky, 15f*unit, contrast, knobColor, true);
                 if (lockState.unlockHolding) {
                     paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(dp(2.5f));
+                    paint.setStrokeWidth(Math.max(1f, 2.5f*unit));
                     paint.setColor(ink());
                     canvas.drawCircle(kx, ky, 24f*unit, paint);
                     paint.setStyle(Paint.Style.FILL);
@@ -925,7 +957,7 @@ public final class Pad {
             } else if (lockState.centerArmed) {
                 drawLockIcon(canvas, kx, ky, 15f*unit, contrast, knobColor, false);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(2f));
+                paint.setStrokeWidth(Math.max(1f, 2f*unit));
                 paint.setColor(contrast);
                 canvas.drawCircle(kx, ky, 23f*unit, paint);
                 paint.setStyle(Paint.Style.FILL);

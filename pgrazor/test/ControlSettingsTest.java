@@ -27,8 +27,10 @@ public final class ControlSettingsTest {
             Control.setQuickBallEnabled(true); Control.setQuickSummaryEnabled(true);
             Control.setIvCatchEnabled(false); Control.setIvOwnedEnabled(true); Control.setStorageIvMode(3); Control.setStorageIvFormat(2); Control.setStorageIvEnabled(false); Control.setIvOwnedMode(3); Control.setIvCatchMode(1); Control.setIvCatchMode(0); Control.setCatchChanceShown(false); if(!Control.catchPreview())throw new AssertionError("Catch preview must default on"); Control.setCatchPreview(false); if(Control.autoLuckyEgg()||Control.autoStarPiece()||!Control.autoBoostConfig().equals("B1|0|0"))throw new AssertionError("Auto boosts must default off"); Control.setAutoLuckyEgg(true); if(Control.eggPreview()||!Control.eggPreviewConfig().equals("E1|0"))throw new AssertionError("Egg Preview must default off"); Control.setEggPreview(true); if(Control.concealUsername()||!Control.concealUsernameText().equals("PGRazor")||!Control.concealUsernameConfig().equals("U2|0|PGRazor"))throw new AssertionError("Conceal username must default off"); Control.setConcealUsername(true); Control.setConcealUsernameText("Player42"); Control.setConcealUsernameText(""); Control.setConcealUsernameText("bad name"); Control.setConcealUsernameText("bad|name"); Control.setConcealUsernameText("1234567890123456789012345"); Control.setAutoBall(true); Control.setAutoThrow(true); Control.setAutoThrowOnMap(true); Control.setAutoBallTarget(85); Control.setPvpKeep(0,false); Control.setPvpKeep(2,true); Control.setPvpRank(1,25);
             Control.setThrowGrade(3); Control.setThrowCurve(true); Control.setMapTapMode(2);
-            if(Control.joystickRadius()!=56)throw new AssertionError("Joystick radius must default to 56");
-            Control.setJoystickRadius(76); Control.setJoystickRadius(10); Control.setJoystickRadius(120);
+            if(Control.joystickRadius()!=0||!Control.joystickScalesWithUi()||Control.effectiveJoystickRadius()!=56)throw new AssertionError("Joystick radius must default to UI scale (56 dp)");
+            Control.setJoystickRadius(32); if(Control.joystickRadius()!=32||Control.joystickScalesWithUi())throw new AssertionError("Minimum joystick radius 32 dp rejected");
+            Control.setJoystickRadius(96); if(Control.joystickRadius()!=96||Control.joystickScalesWithUi())throw new AssertionError("Maximum joystick radius 96 dp rejected");
+            Control.setJoystickRadius(76); Control.setJoystickRadius(10); Control.setJoystickRadius(31); Control.setJoystickRadius(97); Control.setJoystickRadius(120); Control.setJoystickRadius(-1);
             if(Control.gamepadEnabled())throw new AssertionError("External gamepad must default off");
             Control.setGamepadEnabled(true);
             Control.setQuickBallReady(false,"Loading"); Control.setQuickSummaryReady(false,"Loading");
@@ -61,7 +63,7 @@ public final class ControlSettingsTest {
         if(!Control.storageIvConfig().equals("S2|3|1|3"))throw new AssertionError("Showing overlays did not restore native storage IV transport");
         Control.setStorageIvFormat(2); Control.setStorageIvEnabled(false);
         if(!Control.autoLuckyEgg()||Control.autoStarPiece()||!Control.autoBoostConfig().equals("B1|1|0"))throw new AssertionError("Auto boost settings lost across process restart");
-        if(Control.joystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
+        if(Control.joystickRadius()!=76||Control.joystickScalesWithUi()||Control.effectiveJoystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
         if(!Control.gamepadEnabled())throw new AssertionError("External gamepad setting lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");
         if(!Control.eggPreview()||!Control.eggPreviewConfig().equals("E1|1"))throw new AssertionError("Egg Preview setting lost across process restart");
