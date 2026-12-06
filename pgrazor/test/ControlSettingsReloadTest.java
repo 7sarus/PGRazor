@@ -81,6 +81,23 @@ public final class ControlSettingsReloadTest {
             if(Control.joystickRadius()!=0||!Control.joystickScalesWithUi()||Control.effectiveJoystickRadius()!=56)
                 throw new AssertionError("Bad joystick radius did not fall back to default: "+badRadius);
         }
+        // Importing an old single-trigger backup on top of current settings must convert the old limit and activate it.
+        java.util.Properties oldTrigger=new java.util.Properties();
+        oldTrigger.setProperty("vgpTriggerEnabled","true");
+        oldTrigger.setProperty("vgpTriggerMetric","1");
+        oldTrigger.setProperty("vgpTriggerWindow","0");
+        oldTrigger.setProperty("vgpTriggerOff","300");
+        oldTrigger.setProperty("vgpTriggerOn","200");
+        Control.importSettings(app,oldTrigger,9.3); Control.flushSettings(5000);
+        load.invoke(null,app);
+        java.util.Properties afterTrigger=Control.exportSettings();
+        if(!"true".equals(afterTrigger.getProperty("vgpTriggerEnabled"))
+            || !"true".equals(afterTrigger.getProperty("vgpTriggerCatchesHourEnabled"))
+            || !"300".equals(afterTrigger.getProperty("vgpTriggerCatchesHourOff"))
+            || !"200".equals(afterTrigger.getProperty("vgpTriggerCatchesHourOn"))
+            || !"false".equals(afterTrigger.getProperty("vgpTriggerEncountersDayEnabled"))
+            || afterTrigger.containsKey("vgpTriggerMetric"))
+            throw new AssertionError("Old VGP+ trigger backup did not migrate on import: "+afterTrigger);
         Control.setDarkTheme(false); Control.flushSettings(5000);
         Field writer=Control.class.getDeclaredField("settingsWriter"); writer.setAccessible(true);
         Object original=writer.get(null);
