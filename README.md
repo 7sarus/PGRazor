@@ -49,6 +49,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time |
 | --- | --- | --- | --- | --- |
+| `pr/walk-via-roads` | [`8ccfbb84`](https://github.com/7sarus/PGRazor/actions/runs/47676002515) | docs: add walk via roads changelog and feature guide notes | ❌ Failure | 2026-12-06 16:55 UTC (22:25 IST) |
 | `main` | [`19a6e70f`](https://github.com/7sarus/PGRazor/actions/runs/47648350024) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-06 12:16 UTC (17:46 IST) |
 | `pr/joystick-size` | [`946a42bf`](https://github.com/7sarus/PGRazor/actions/runs/47646385044) | fix(joystick): scale with UI by default, clamp bounds, and scale lock icon | ✅ Success | 2026-12-06 11:55 UTC (17:25 IST) |
 | `main` | [`f1dd0667`](https://github.com/7sarus/PGRazor/actions/runs/47350916914) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-04 14:09 UTC (19:39 IST) |
@@ -56,7 +57,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46052180345) | docs(release): add release notes and changelog for v0.1.8-b.270 | ✅ Success |
 | `main` | [`6ff0d945`](https://github.com/7sarus/PGRazor/actions/runs/46050318806) | docs(release): add release notes and changelog for v0.1.8-b.270 | ❌ Failure |
 | `main` | [`caa214ca`](https://github.com/7sarus/PGRazor/actions/runs/45131031448) | docs(release): add release notes for v0.3.7-b.235 | ✅ Success |
-| `main` | [`703641e1`](https://github.com/7sarus/PGRazor/actions/runs/45130677582) | feat(overlay): merge three-finger overlay toggle and hide warning into main | ✅ Success |
 
 ## Repository layout
 
