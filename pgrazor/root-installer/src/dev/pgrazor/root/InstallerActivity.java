@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.service.quicksettings.TileService;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -184,6 +185,7 @@ public final class InstallerActivity extends Activity {
                     }
                 }
                 setBusy(false);
+                notifyTile();
             });
         }, "pgrazor-root-detect").start();
     }
@@ -366,6 +368,10 @@ public final class InstallerActivity extends Activity {
         if (out.exists() && !out.delete()) throw new IOException("Cannot replace " + out);
         if (!temp.renameTo(out)) throw new IOException("Cannot stage " + out);
         return out;
+    }
+
+    private void notifyTile() {
+        TileService.requestListeningState(this, new ComponentName(this, PGRazorTileService.class));
     }
 
     private boolean canLaunchVanilla() {

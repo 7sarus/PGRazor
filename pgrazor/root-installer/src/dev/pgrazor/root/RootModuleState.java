@@ -82,6 +82,18 @@ final class RootModuleState {
         return installed && !disabled && !removalPending && !injectionOff && !rebootNeeded;
     }
 
+    /** Quick Settings tile state: 0 = unavailable, 1 = inactive (Off), 2 = active (On). */
+    static int tileState(boolean canToggle, boolean injectionOff) {
+        return !canToggle ? 0 : (injectionOff ? 1 : 2);
+    }
+
+    static String tileSubtitle(boolean rooted, boolean installed, boolean canToggle, boolean injectionOff) {
+        if (!rooted) return "No root";
+        if (!installed) return "Not installed";
+        if (!canToggle) return "Unavailable";
+        return injectionOff ? "Off" : "On";
+    }
+
     private static String label(boolean rooted, boolean installed, String version, boolean toggleSupported,
                                 boolean injectionOff, boolean disabled, boolean removalPending,
                                 boolean updatePending) {

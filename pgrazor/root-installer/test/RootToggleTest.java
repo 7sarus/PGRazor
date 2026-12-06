@@ -59,6 +59,11 @@ public final class RootToggleTest {
         check(!RootToggleCommand.validComponent("com.nianticlabs.pokemongo/com.nianticlabs.pokemongo.MainActivity; id"));
         check(!RootToggleCommand.validComponent(null));
         check(RootToggleCommand.hasLine(RootToggleCommand.LAUNCH_OK, RootToggleCommand.LAUNCH_OK));
+        check(RootModuleState.tileState(false, false) == 0 && "No root".equals(RootModuleState.tileSubtitle(false, false, false, false)));
+        check(RootModuleState.tileState(false, true) == 0 && "Not installed".equals(RootModuleState.tileSubtitle(true, false, false, false)));
+        check(RootModuleState.tileState(false, false) == 0 && "Unavailable".equals(RootModuleState.tileSubtitle(true, true, false, false)));
+        check(RootModuleState.tileState(true, true) == 1 && "Off".equals(RootModuleState.tileSubtitle(true, true, true, true)));
+        check(RootModuleState.tileState(true, false) == 2 && "On".equals(RootModuleState.tileSubtitle(true, true, true, false)));
         System.out.println("PASS root toggle state");
     }
 }
