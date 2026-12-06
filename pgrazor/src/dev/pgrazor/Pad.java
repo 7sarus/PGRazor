@@ -252,7 +252,7 @@ public final class Pad {
             public void cycleWalkSpeed(){double speed=Control.cycleWalkSpeed();showStickBanner(speed==0?"Walk paused (0 km/h)":String.format(Locale.US,"Walk %.1f km/h",speed));refresh();}
             public void toggleQuickMenu(){Pad.this.toggleQuickMenu();}
             public void toggleSettings(){if(settings.isVisible()){settings.hide();refresh();}else openSettings();}
-            public void toggleVgp(){Pad.this.toggleVgp();}
+            public void toggleVgp(){Control.setVgpEnabled(!Control.vgpEnabled());showStickBanner("VGP "+(Control.vgpEnabled()?"ON":"OFF"));refresh();}
             public void toggleVgpPokestopsOnly(){Pad.this.toggleVgpPokestopsOnly();}
             public void toggleAutoThrow(){Control.setAutoThrow(!Control.autoThrow());showStickBanner("Auto throw "+(Control.autoThrow()?"ON":"OFF"));refresh();}
             public void openMap(){openWorldMap();}
@@ -480,14 +480,27 @@ public final class Pad {
         if(shundoOverlay!=null){shundoOverlay.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));if(shundoDrag!=null)shundoDrag.refreshBounds();}
         if(nearbyOverlay!=null){nearbyOverlay.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));if(nearbyDrag!=null)nearbyDrag.refreshBounds();}
         if(gymAutomationStatus!=null){gymAutomationStatus.setVisibility(gymFeedOverlay.getVisibility());setTextIfChanged(gymAutomationStatus,GymAutomationSettings.overlayStatus());gymFeedDrag.refreshBounds();}
-        if(vgpToggle!=null){boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly();vgpToggle.setVisibility(Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setDescriptionIfChanged(vgpToggle,"Virtual Go Plus "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+Control.vgpStatus());
-            int look=(on?1:0)|(SettingsUi.dark()?2:0)|(stops?4:0);if(look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.invalidate();}}
+        boolean vgpVisible=Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing());
+        if(!vgpVisible){
+            if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.GONE)vgpToggle.setVisibility(View.GONE);
+            if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
+        }else{
+            boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly();String status=Control.vgpStatus();
+            int look=(on?1:0)|(SettingsUi.dark()?2:0)|(stops?4:0);
+            if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.VISIBLE)vgpToggle.setVisibility(View.VISIBLE);
+            if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.VISIBLE)vgpActivity.setVisibility(View.VISIBLE);
+            if(look!=vgpToggleLook||!android.text.TextUtils.equals(lastVgpStatus,status)){
+                lastVgpStatus=status;
+                if(vgpToggle!=null)setDescriptionIfChanged(vgpToggle,"Virtual Go Plus "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+status);
+                if(vgpActivity!=null)setTextIfChanged(vgpActivity,"VGP"+(stops?" (Stops)":"")+"  |  "+status);
+            }
+            if(vgpToggle!=null&&look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.invalidate();}
+        }
 
         // Pair the status line with the toggle so the cooldown shutoff reason is visible even when VGP is off.
         if(buddyEmotionStatus!=null){buddyEmotionStatus.setVisibility(BuddyEmotionSettings.overlayEnabled()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(buddyEmotionStatus,BuddyEmotionSettings.status());}
         if(catchChance!=null){catchChance.setVisibility(CatchChance.visible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(catchChance,CatchChance.text());}
         if(automationStatus!=null){automationStatus.setVisibility((OneShotAutomation.overlayVisible()||EzDailies.running()||AutoRaid.running()||AutoRocket.running()||AutoMax.running()||StampRally.running())&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(automationStatus,EzDailies.running()?"Dailies | "+EzDailies.status():AutoRaid.running()?"Auto-Raid | "+AutoRaid.status():AutoRocket.running()?"Auto Rocket | "+AutoRocket.status():AutoMax.running()?"Auto Max | "+AutoMax.status():StampRally.running()?"PokéStop Tour | "+StampRally.status():OneShotAutomation.overlayStatus());automationDrag.refreshBounds();}
-        if(vgpActivity!=null){vgpActivity.setVisibility(Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(vgpActivity,"VGP"+(Control.vgpPokestopsOnly()?" (Stops)":"")+"  |  "+Control.vgpStatus());}
         if(mapCatchBadge!=null)mapCatchBadge.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())&&!Control.catchScreenVisible());
         if(vgpMarker!=null){boolean show=Control.vgpTargetVisible()&&!settings.isVisible();vgpMarker.setVisibility(show?View.VISIBLE:View.GONE);if(show){vgpMarker.setX(Control.vgpTargetX()*parent.getWidth()-dp(19)*vgpMarker.getScaleX());vgpMarker.setY(Control.vgpTargetY()*parent.getHeight()-dp(36)-dp(46)*vgpMarker.getScaleY());vgpMarker.invalidate();}}
         if(transferToggle!=null){transferToggle.setVisibility(Control.transferOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setDescriptionIfChanged(transferToggle,transferToggleDescription());
@@ -510,6 +523,7 @@ public final class Pad {
     }
     // The toggles' drawn state; they are redrawn only when it changes, not on every 100 ms tick.
     private int vgpToggleLook=-1,transferToggleLook=-1;
+    private String lastVgpStatus;
     private static void setDescriptionIfChanged(View view,CharSequence value){
         if(!android.text.TextUtils.equals(view.getContentDescription(),value))view.setContentDescription(value);
     }
@@ -723,7 +737,6 @@ public final class Pad {
             Control.event("map-tap-applied",String.format(Locale.US,"mode=%d lat=%.7f lon=%.7f",mode,lat,lon));return true;
         });
     }
-    private void toggleVgp(){Control.setVgpEnabled(!Control.vgpEnabled());showStickBanner("VGP "+(Control.vgpEnabled()?"ON":"OFF"));refresh();}
     private void toggleVgpPokestopsOnly(){boolean stopsOnly=Control.toggleVgpPokestopsOnly();showStickBanner(stopsOnly?"VGP: PokéStops only":"VGP: Pokémon + PokéStops");refresh();}
     void releaseJoystick() { stick.release(); }
     void walkViaRoads(double lat, double lon, int mode, int epoch) {

@@ -75,7 +75,23 @@ public final class OverlayDragTest {
         drag.hold();
         check(handle.delayed == null, "hold clears timer");
 
-        // 5. Non-opt-in OverlayDrag never schedules long press even if view reports isLongClickable.
+        // 5. Multi-touch pointer down cancels long-press timer and suppresses click on up.
+        drag.onTouch(handle, event(MotionEvent.ACTION_DOWN, 160, 260));
+        check(handle.delayed != null, "timer scheduled before pointer down");
+        drag.onTouch(handle, event(MotionEvent.ACTION_POINTER_DOWN, 200, 260));
+        check(handle.delayed == null, "pointer down clears long-press timer");
+        drag.onTouch(handle, event(MotionEvent.ACTION_UP, 160, 260));
+        check(handle.clicks == 1 && handle.longClicks == 1, "pointer down suppresses click and long press");
+
+        // 6. Declined performLongClick() keeps tap clickable on ACTION_UP.
+        handle.longClickResult = false;
+        drag.onTouch(handle, event(MotionEvent.ACTION_DOWN, 160, 260));
+        handle.fireDelayed();
+        check(handle.longClicks == 2 && handle.pressed, "declined long click leaves view pressed");
+        drag.onTouch(handle, event(MotionEvent.ACTION_UP, 160, 260));
+        check(handle.clicks == 2, "declined long click still triggers click on up");
+
+        // 7. Non-opt-in OverlayDrag never schedules long press even if view reports isLongClickable.
         View other = new View(ctx);
         other.width = 54;
         other.height = 54;
