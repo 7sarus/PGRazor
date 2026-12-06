@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- **Walk via roads:** Added road-following walk option to World Map (Follow roads checkbox) and Game map tap modes 4/5, using OSRM foot/bike/driving with NoSegment snapping, rate-limit cooldowns, route caching, long-leg bisection and decimation. Falls back to a straight line when no road route is found.
+
+### Improvements & fixes
+
+- **Shundo Sniper:** A spawn listed with its encounter ID is now checked about 2 seconds after the teleport instead of about 30, and one that already despawned is skipped at once. Spawns with an ID go first. Spawns listed without one still wait for the map. The time between teleports has a new 10 seconds choice, which is the default on a new install.
+- **Shundo Sniper access:** Shundo Sniper is now for members of the PGRazor Discord server. Sign in with Discord from its dialog; the sign-in opens Discord's own page in your browser.
+
 ## v1.0.0-b.319
 
 [Full release notes](docs/releases/v1.0.0-b.319.md)
