@@ -283,6 +283,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Pokémon stats IV display", "iv overlay stats screen");
         put(SYNONYMS, "Storage list IV display", "iv overlay storage list");
         put(SYNONYMS, "VGP overlay", "go plus virtual vgp button");
+        put(SYNONYMS, "VGP status overlay", "banner hide status pill virtual go plus");
         put(SYNONYMS, "Quick spin", "pokestop spin stop");
         put(SYNONYMS, "Auto Lucky Egg", "xp boost double xp egg");
         put(SYNONYMS, "Auto Star Piece", "stardust boost dust");
