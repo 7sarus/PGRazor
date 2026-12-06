@@ -33,6 +33,8 @@ public final class ControlSettingsTest {
             Control.setJoystickRadius(76); Control.setJoystickRadius(10); Control.setJoystickRadius(31); Control.setJoystickRadius(97); Control.setJoystickRadius(120); Control.setJoystickRadius(-1);
             if(Control.gamepadEnabled())throw new AssertionError("External gamepad must default off");
             Control.setGamepadEnabled(true);
+            if(!Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay must default on");
+            Control.setVgpStatusOverlay(false);
             Control.setQuickBallReady(false,"Loading"); Control.setQuickSummaryReady(false,"Loading");
         }
         if(!Control.itemTransferEnabled()||!Control.itemRules().equals("1:100;101:0;")||!Control.itemLimits().equals("1:100;101:0;2:250;")||!Control.itemCatalog().contains("Poke Ball"))throw new AssertionError("Item limits not persisted");
@@ -65,6 +67,7 @@ public final class ControlSettingsTest {
         if(!Control.autoLuckyEgg()||Control.autoStarPiece()||!Control.autoBoostConfig().equals("B1|1|0"))throw new AssertionError("Auto boost settings lost across process restart");
         if(Control.joystickRadius()!=76||Control.joystickScalesWithUi()||Control.effectiveJoystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
         if(!Control.gamepadEnabled())throw new AssertionError("External gamepad setting lost across process restart");
+        if(Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay hide state lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");
         if(!Control.eggPreview()||!Control.eggPreviewConfig().equals("E1|1"))throw new AssertionError("Egg Preview setting lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");

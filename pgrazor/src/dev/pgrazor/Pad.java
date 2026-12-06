@@ -185,6 +185,7 @@ public final class Pad {
 
         vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{toggleVgpPokestopsOnly();return true;});
         vgpActivity=text("VGP",12,ink());vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        vgpActivity.setClickable(true);vgpActivity.setContentDescription("VGP status; tap to hide");vgpActivity.setOnClickListener(v->{Control.setVgpStatusOverlay(false);refresh();});
         FrameLayout.LayoutParams vgpLayout=new FrameLayout.LayoutParams(dp(220),-2,Gravity.TOP|Gravity.LEFT);vgpLayout.leftMargin=dp(12);vgpLayout.topMargin=dp(216);overlays.addView(vgpActivity,vgpLayout);vgpActivity.setVisibility(View.GONE);
         buddyEmotionStatus=text("EP: waiting",12,ink());buddyEmotionStatus.setPadding(dp(10),dp(6),dp(10),dp(6));buddyEmotionStatus.setMaxLines(3);
         FrameLayout.LayoutParams buddyEpLayout=new FrameLayout.LayoutParams(dp(240),-2,Gravity.TOP|Gravity.LEFT);buddyEpLayout.leftMargin=dp(12);buddyEpLayout.topMargin=dp(265);overlays.addView(buddyEmotionStatus,buddyEpLayout);buddyEmotionStatus.setVisibility(View.GONE);
@@ -485,16 +486,24 @@ public final class Pad {
             if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.GONE)vgpToggle.setVisibility(View.GONE);
             if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
         }else{
-            boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly();String status=Control.vgpStatus();
+            boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly(),showStatus=Control.vgpStatusOverlay();String status=Control.vgpStatus();
             int look=(on?1:0)|(SettingsUi.dark()?2:0)|(stops?4:0);
+            boolean statusChanged=look!=vgpToggleLook||!android.text.TextUtils.equals(lastVgpStatus,status);
             if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.VISIBLE)vgpToggle.setVisibility(View.VISIBLE);
-            if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.VISIBLE)vgpActivity.setVisibility(View.VISIBLE);
-            if(look!=vgpToggleLook||!android.text.TextUtils.equals(lastVgpStatus,status)){
+            if(statusChanged){
                 lastVgpStatus=status;
                 if(vgpToggle!=null)setDescriptionIfChanged(vgpToggle,"Virtual Go Plus "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+status);
-                if(vgpActivity!=null)setTextIfChanged(vgpActivity,"VGP"+(stops?" (Stops)":"")+"  |  "+status);
             }
             if(vgpToggle!=null&&look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.invalidate();}
+            if(vgpActivity!=null){
+                if(!showStatus){
+                    if(vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
+                }else{
+                    boolean becameVisible=vgpActivity.getVisibility()!=View.VISIBLE;
+                    if(becameVisible)vgpActivity.setVisibility(View.VISIBLE);
+                    if(statusChanged||becameVisible)setTextIfChanged(vgpActivity,"VGP"+(stops?" (Stops)":"")+"  |  "+status);
+                }
+            }
         }
 
         // Pair the status line with the toggle so the cooldown shutoff reason is visible even when VGP is off.
