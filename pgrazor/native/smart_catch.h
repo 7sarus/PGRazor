@@ -64,6 +64,7 @@ static_assert(sizeof(void *) == 8, "SmartCatch native ABI requires LP64");
 enum PgrSmartInfo {
   PGR_SMART_BINDING_VERSION = 2,
   PGR_SMART_MAX_SPECIES     = 200,   // candy-species cap (mirrors SmartCatchSettings.java)
+  PGR_SMART_MAX_BERRIES     = 3,     // ordered standard-berry list cap (mirrors BerryPriority.java)
   PGR_SMART_CONFIG_MAX      = 4096,  // transport index-7 byte ceiling (fail closed above)
   PGR_SMART_MAX_LEASE_MS    = 2500,  // residual foreground lease ceiling (matches VGP siblings)
   PGR_SMART_SENDRPC_ARITY   = 5,     // SendRpc<Req,Out>(rpcId, request, 0, 10000, 0)
@@ -110,7 +111,9 @@ enum PgrSmartStatus {
 
 // Parsed Smart Catcher settings (transport index 7). Format, exactly as emitted by
 // SmartCatchSettings.config():
-//   "9;enabled;ball;berry;premium;highCp;highLevel;grade;curve;autoBall;autoTarget;<candy ids>;<catch ids>;variety;mightySafari;speed;shinyOnly;backgroundOnly;premiumIv"
+//   "10;enabled;ball;<berry ids>;premium;highCp;highLevel;grade;curve;autoBall;autoTarget;<candy ids>;<catch ids>;variety;mightySafari;speed;shinyOnly;backgroundOnly;premiumIv"
+// <berry ids> is an ordered, comma-separated list of up to three unique berries (empty is Off).
+// Versions 1-9 have one berry number (0 is Off) in place of the list.
 // Version 9 separates high-IV premium catching; versions 1-8 use premium for both conditions.
 // Version 7 omits backgroundOnly (defaults off); version 6 also omits shinyOnly.
 // Version 5 omits speed (defaults to normal); version 4 also omits mightySafari (defaults off).
@@ -121,7 +124,8 @@ enum PgrSmartStatus {
 struct PgrSmartSettings {
   int32_t  enabled;        // 0/1
   int32_t  ball;           // 1..3 (default 1)
-  int32_t  berry;          // 0 or {701,703,705,706,708} (default 0 == Off)
+  uint32_t berry_count;    // standard berries in berries[] (0 == Off)
+  int32_t  berries[PGR_SMART_MAX_BERRIES];  // ordered, unique {701,703,705,706,708}; the first in stock is fed
   int32_t  premium;        // 0/1 (shiny -> Ultra + Golden Razz; also IV>=90% in versions 1-8)
   int32_t  high_cp;        // 0..10000
   int32_t  high_level;     // 0..50
@@ -135,7 +139,7 @@ struct PgrSmartSettings {
   int32_t  catch_species[PGR_SMART_MAX_SPECIES];  // ascending, de-duplicated National Dex ids (1..2000)
   int32_t  variety;        // throw variety (version 4): 0 off, 1 Excellent & Great, 2 + Nice, 3 + a plain throw
   int32_t  mighty_safari;  // version 5: prefer owned, offered Safari Balls for Mighty Pokemon only
-  int32_t  speed;          // version 6: catch pacing, 0 normal, 1 fast, 2 fastest
+  int32_t  speed;          // version 6: catch pacing, 0 normal, 1 fast, 2 fastest, 3 slow, 4 slowest
   int32_t  shiny_only;     // version 7: encounter as usual, but only a shiny is thrown at
   int32_t  background_only;// version 8: only a Pokemon with a background is thrown at
   int32_t  premium_iv;     // version 9: IV>=90% -> Ultra + Golden Razz, independent of shiny
@@ -143,9 +147,9 @@ struct PgrSmartSettings {
 
 // Pacing for a catch speed (out-of-range values pace as normal). The throw wait is base plus a
 // jitter in [0, jitter); rescan is the delay before the next map scan once a catch has resolved.
-static inline uint64_t pgr_smart_throw_base_ms(int speed) { return speed == 2 ? 500 : speed == 1 ? 800 : 1200; }
-static inline uint64_t pgr_smart_throw_jitter_ms(int speed) { return speed == 2 ? 201 : speed == 1 ? 401 : 601; }
-static inline uint64_t pgr_smart_rescan_ms(int speed) { return speed == 2 ? 1000 : speed == 1 ? 1500 : 2500; }
+static inline uint64_t pgr_smart_throw_base_ms(int speed) { return speed == 4 ? 4200 : speed == 3 ? 2400 : speed == 2 ? 500 : speed == 1 ? 800 : 1200; }
+static inline uint64_t pgr_smart_throw_jitter_ms(int speed) { return speed == 4 ? 1601 : speed == 3 ? 1201 : speed == 2 ? 201 : speed == 1 ? 401 : 601; }
+static inline uint64_t pgr_smart_rescan_ms(int speed) { return speed == 4 ? 6000 : speed == 3 ? 4000 : speed == 2 ? 1000 : speed == 1 ? 1500 : 2500; }
 
 // "Catch only shinies" / "Catch only backgrounds": with neither on everything is wanted; with one or
 // both on, a Pokemon is wanted when it matches any switched-on one.
@@ -281,6 +285,13 @@ int pgr_smart_variety_grade(int variety, uint32_t random);
 // the DESIRED ball/berry/grade/curve (stock is applied later by plan()). enabled follows settings.enabled.
 void pgr_smart_decide(const PgrSmartSettings *s, bool shiny, int iv_sum, bool iv_valid, int cp,
                       int level_half, int species_id, PgrSmartDecision *out);
+
+// The berry a rule asks for: Golden Razz for a premium target, Pinap for a candy species, else 0 (the
+// standard berry list applies). Same precedence as pgr_smart_decide().
+int pgr_smart_rule_berry(const PgrSmartSettings *s, bool shiny, int iv_sum, bool iv_valid, int species_id);
+
+// The first standard berry with stock, or 0. stock[i] is the count of s->berries[i].
+int pgr_smart_standard_berry(const PgrSmartSettings *s, const int stock[PGR_SMART_MAX_BERRIES]);
 
 // ----- RUNTIME helpers (owner thread only, after bind) ------------------------------
 

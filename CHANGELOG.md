@@ -32,6 +32,51 @@
 - **Upstream v0.3.7:** Merged support for Pokémon GO `0.439.0`, Auto Rocket, Keep shadow/Dynamax/Gigantamax options, Global settings, Auto Lucky Egg and Auto Star Piece, Favorites actions, Skip teleport confirmation, and the standalone Catch preview switch.
 - **Build & packaging:** Adopted `v0.1.8-b.<commits>` versioning with monotonic `versionCode` mapping, targeted `arm64-v8a` only, removed the in-app updater, and updated community links to Telegram.
 
+## v0.3.14
+
+[Full release notes](docs/releases/v0.3.14.md)
+
+### Improvements & fixes
+
+- **Location spoofing off:** VGP+ now works on your real location, and the catching, battle, healing and gym features are no longer switched off with it.
+- **Accounts:** With global settings on, every account now uses the main account's Favorites.
+- **EZ Button Dailies:** Team Leader training waits longer for the battle to load on slower phones, and the Daily Route waits for the map before it starts walking.
+- **Battle until defeated:** Better logging and minor improvements.
+- **Send & Open Gifts:** Doesn't fail if you've reach the max sent/received gifts.
+- **VGP+ standard berry:** Choose up to 3 berries in order, as in Berry priority. VGP+ uses the first one you have in stock. Premium and Candy rules still pick their own berry.
+
+### Contributors
+
+- Thanks to [@luisleineweber](https://github.com/luisleineweber) for the three-berry VGP+ standard berry list ([#27](https://github.com/jpitty03/PGRazor/pull/27)).
+
+## v0.3.13
+
+[Full release notes](docs/releases/v0.3.13.md)
+
+### New features
+
+- **Proximity pocket mode:** A new switch under Settings > Display & Performance > Battery usage. When the proximity sensor is covered (in a pocket or face down), the screen goes black and dims while the game and automation keep running. Uncover the sensor or tap the screen to bring it back.
+
+### Improvements & fixes
+
+- Updated to latest game version (0.441.0)
+- **Skip Cutscenes:** Added more skips
+- **Quick menu:** Two new entries, Send & Open Gifts and an Only shinies switch for the VGP+ "Catch only shinies" option. Hide either one under Settings > Quick menu entries.
+- **VGP+ Catch speed:** Two slower choices, Slow (about 3 s) and Slowest (about 5 s), to spread the daily catch limit over more time.
+- **Daily Incense Session:** A 30-minute session option for events that double the Daily Adventure Incense.
+- **Hotspots:** Added Ronton on Kiritimati (UTC+14).
+- **EZ Button Dailies:** Free Mega Evolution now skips Megas already at Max Level, since evolving them again only restarts their rest timer.
+- **EZ Button Dailies:** The Team Leader training battle no longer slows the game to a crawl while it fights.
+- **Daily Incense Session:** A single unreadable settings read no longer ends the session with "Incense observer settings unavailable"; it now stops only if the settings stay unreadable for 3 seconds.
+- **IV line on the Pokémon details screen:** It is refreshed after a power-up, and its draw order is set every time the screen opens, so it is no longer left behind the 3D model when the screen is opened from the Pokédex.
+- **Mateo gift exchange:** The search for Mateo now runs only while you are following a Route and for 3 minutes after it ends, instead of all the time the setting is on.
+- **Export owned Pokémon:** `pokemon-dump.json` now also lists each Pokémon's ID, shiny, lucky, purified, form, costume, gender, size, catch and trade time, favorite, and whether it defends a gym. If the game does not provide one of these details, it is written as `null` and the export message names it. The PvPoke CSV is unchanged.
+
+### Contributors
+
+- Thanks to [@voidfrz](https://github.com/voidfrz) for Proximity pocket mode ([#38](https://github.com/jpitty03/PGRazor/pull/38)).
+- Thanks to [@luisleineweber](https://github.com/luisleineweber) for the extra owned Pokémon export details ([#39](https://github.com/jpitty03/PGRazor/pull/39)).
+
 ## v0.3.12
 
 [Full release notes](docs/releases/v0.3.12.md)

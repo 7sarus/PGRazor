@@ -46,21 +46,21 @@ public final class AutomationPanel {
         task(ui, body, holder, recolor, "auto-dailies.png", false, "EZ Button Dailies", "Runs your daily tasks in one go",
             EzDailies.running(), () -> EzDailiesDialog.show(activity));
         category(ui, body, "Catching", recolor);
-        task(ui, body, holder, recolor, "auto-shundo.png", true, "Shundo Sniper", "Experimental · teleports to 100% IV spawns and catches the shiny ones",
+        task(ui, body, holder, recolor, "auto-shundo.png", true, "Shundo Sniper*", "Experimental · teleports to 100% IV spawns and catches the shiny ones",
             ShundoSniper.active(), () -> ShundoSniper.show(activity));
         task(ui, body, holder, recolor, "auto-shiny-scan.png", true, "Shiny Scanner", "Experimental · checks wild Pokémon within 80 m for shinies",
             ShinyScanner.enabled(), () -> ShinyScanner.show(activity));
         category(ui, body, "Battles", recolor);
-        task(ui, body, holder, recolor, "auto-raid.png", false, "Auto-Raid", "Joins nearby raids of the tiers and bosses you pick",
+        task(ui, body, holder, recolor, "auto-raid.png", false, "Auto-Raid*", "Joins nearby raids of the tiers and bosses you pick",
             AutoRaid.running(), () -> AutoRaidDialog.show(activity));
-        task(ui, body, holder, recolor, "auto-rocket.png", false, "Auto Rocket", "Battles Team GO Rocket at nearby PokéStops",
+        task(ui, body, holder, recolor, "auto-rocket.png", false, "Auto Rocket*", "Battles Team GO Rocket at nearby PokéStops",
             AutoRocket.running(), () -> AutoRocketDialog.show(activity));
-        task(ui, body, holder, recolor, "auto-max.png", false, "Auto Max", "Joins Max Battles at nearby Power Spots",
+        task(ui, body, holder, recolor, "auto-max.png", false, "Auto Max*", "Joins Max Battles at nearby Power Spots",
             AutoMax.running(), () -> AutoMaxDialog.show(activity));
         category(ui, body, "Exploring", recolor);
-        task(ui, body, holder, recolor, "auto-tour.png", false, "PokéStop Tour", "Visits a GPX list of PokéStops to stamp or spin them",
+        task(ui, body, holder, recolor, "auto-tour.png", false, "PokéStop Tour*", "Visits a GPX list of PokéStops to stamp or spin them",
             StampRally.running(), () -> StampRallyDialog.show(activity));
-        task(ui, body, holder, recolor, "auto-incense.png", false, "Daily Incense Session", "Walks a straight line while Daily Adventure Incense is active",
+        task(ui, body, holder, recolor, "auto-incense.png", false, "Daily Incense Session*", "Walks a straight line while Daily Adventure Incense is active",
             OneShotAutomation.incenseRunning(), () -> showIncense(activity));
         category(ui, body, "Gyms, Friends & Pokémon", recolor);
         task(ui, body, holder, recolor, "auto-gym-feed.png", false, "Remote Gym Feeding", "Feeds the gyms you defend with surplus berries",
@@ -90,7 +90,10 @@ public final class AutomationPanel {
 
     /** One task row: icon tile, name, a line about it (or "Running"), chevron; tapping opens its dialog. */
     private static void task(Context ui, LinearLayout body, AlertDialog[] holder, java.util.List<Runnable> recolor, String icon, boolean tint,
-                             String name, String about, boolean running, Runnable open) {
+                             String label, String about, boolean running, Runnable open) {
+        // A trailing * marks a task that walks or teleports: it is shown switched off while Location spoofing is off.
+        final boolean travel = label.endsWith("*"); final String name = travel ? label.substring(0, label.length() - 1) : label;
+        final boolean off = travel && !running && !Control.desiredEnabled();
         LinearLayout row = new LinearLayout(ui); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(MapTheme.dp(ui, 60)); row.setPadding(MapTheme.dp(ui, 10), MapTheme.dp(ui, 8), MapTheme.dp(ui, 8), MapTheme.dp(ui, 8));
         row.setClickable(true); row.setFocusable(true); row.setContentDescription(name);
@@ -109,7 +112,7 @@ public final class AutomationPanel {
         row.addView(tile, new LinearLayout.LayoutParams(MapTheme.dp(ui, 40), MapTheme.dp(ui, 40)));
         LinearLayout texts = new LinearLayout(ui); texts.setOrientation(LinearLayout.VERTICAL); texts.setPadding(MapTheme.dp(ui, 12), 0, 0, 0);
         TextView title = new TextView(ui); title.setText(name); title.setTextSize(15); title.setTypeface(SettingsUi.medium()); texts.addView(title);
-        TextView line = new TextView(ui); line.setText(running ? "Running" : about); line.setTextSize(12); line.setMaxLines(2);
+        TextView line = new TextView(ui); line.setText(running ? "Running" : off ? "Needs Location spoofing" : about); line.setTextSize(12); line.setMaxLines(2);
         line.setEllipsize(android.text.TextUtils.TruncateAt.END); texts.addView(line);
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(new SettingsUi.Chevron(ui), new LinearLayout.LayoutParams(MapTheme.dp(ui, 24), MapTheme.dp(ui, 24)));
@@ -120,6 +123,7 @@ public final class AutomationPanel {
             tile.setBackground(SettingsUi.rounded(ui, SettingsUi.accentSoft(), 10));
             line.setTextColor(running ? SettingsUi.accent() : SettingsUi.muted());
         });
+        if (off) { row.setAlpha(0.45f); row.setOnClickListener(v -> Toast.makeText(ui, Control.NEEDS_SPOOFING, Toast.LENGTH_SHORT).show()); return; }
         row.setOnClickListener(v -> { if (holder[0] != null) holder[0].dismiss(); open.run(); });
     }
 
@@ -142,13 +146,14 @@ public final class AutomationPanel {
         int pad = MapTheme.dp(ui, 16); body.setPadding(pad, pad, pad, pad);
         TextView description = new TextView(ui);
         description.setText("Activate Daily Adventure Incense in the game first. This steers a straight line at 10.5 km/h "
-            + "for up to 15 minutes. Stop any time. "
+            + "for up to 15 minutes, or 30 when an event doubles the incense. Stop any time. "
             + "Galarian birds open automatically for you to handle. Walking and VGP stop. Move the joystick to resume idle walking.");
         body.addView(description);
         TextView headingLabel = new TextView(ui); headingLabel.setText("Heading (0–359°)"); body.addView(headingLabel);
         EditText headingInput = new EditText(ui); headingInput.setSingleLine(true);
         headingInput.setInputType(InputType.TYPE_CLASS_NUMBER); headingInput.setText(defaultHeading());
         body.addView(headingInput);
+        CheckBox longSession = new CheckBox(ui); longSession.setText("30-minute session"); body.addView(longSession);
         TextView status = new TextView(ui); status.setText(OneShotAutomation.incenseStatus()); body.addView(status);
         Button start = new Button(ui); start.setAllCaps(false); start.setText("Start session"); body.addView(start);
         Button stop = new Button(ui); stop.setAllCaps(false); stop.setText("Stop session"); body.addView(stop);
@@ -158,7 +163,7 @@ public final class AutomationPanel {
         Handler handler = new Handler(Looper.getMainLooper());
         Runnable update = () -> {
             boolean running = OneShotAutomation.incenseRunning();
-            SettingsUi.enabled(headingInput, !running);
+            SettingsUi.enabled(headingInput, !running); longSession.setEnabled(!running);
             start.setEnabled(!running); stop.setEnabled(running||OneShotAutomation.idleBlocked());
             status.setText(OneShotAutomation.incenseStatus());
         };
@@ -167,7 +172,7 @@ public final class AutomationPanel {
             int heading;
             try { heading = parseHeading(headingInput.getText().toString()); }
             catch (IllegalArgumentException invalid) { headingInput.setError(invalid.getMessage()); return; }
-            try { OneShotAutomation.startIncense(heading); }
+            try { OneShotAutomation.startIncense(heading, longSession.isChecked() ? 30 : 15); }
             catch (IllegalArgumentException | IllegalStateException refused) { toast(activity, refused.getMessage()); }
             update.run();
         });

@@ -31,6 +31,10 @@ public class SettingsBackupRulesTest {
         SettingsBackupRules.validate(gifts);
         gifts.getJSONObject("settings").put("giftBatchPinPostcards","1");rejects(gifts);
 
+        JSONObject pocket=valid();pocket.getJSONObject("settings").put("proximityPocketMode","true");SettingsBackupRules.validate(pocket);
+        pocket.getJSONObject("settings").put("proximityPocketMode","false");SettingsBackupRules.validate(pocket);
+        pocket.getJSONObject("settings").put("proximityPocketMode","yes");rejects(pocket);
+
         JSONObject trigger=valid();trigger.getJSONObject("settings").put("vgpTriggerEnabled","true").put("vgpTriggerMetric","2").put("vgpTriggerWindow","0").put("vgpTriggerOff","100000").put("vgpTriggerOn","0");
         SettingsBackupRules.validate(trigger);
         trigger.getJSONObject("settings").put("vgpTriggerEnabled","1");rejects(trigger);
@@ -70,10 +74,10 @@ public class SettingsBackupRulesTest {
         if(taps.doubleTap(40,-70,1000,1,300)||!taps.doubleTap(40.00001,-70,1200,1,300)||taps.doubleTap(40,-70,1300,1,300))throw new AssertionError("Tap pair/triple handling");
         if(taps.doubleTap(41,-70,1400,1,300)||taps.doubleTap(41,-70,1500,2,300)||taps.doubleTap(41,-70,1900,2,300))throw new AssertionError("Distant, expired, or old-generation tap paired");
         JSONObject tapSetting=valid();tapSetting.getJSONObject("settings").put("mapTap","3");SettingsBackupRules.validate(tapSetting);
-        JSONObject quickMenu=valid();quickMenu.getJSONObject("settings").put("quickMenuHidden","32767");SettingsBackupRules.validate(quickMenu);
-        quickMenu.getJSONObject("settings").put("quickMenuHidden","32768");rejects(quickMenu);
-        for(String order:new String[]{"","14,0,1","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);SettingsBackupRules.validate(ordered);}
-        for(String order:new String[]{"0,0","15","-1","1,","x","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,0"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);rejects(ordered);}
+        JSONObject quickMenu=valid();quickMenu.getJSONObject("settings").put("quickMenuHidden","131071");SettingsBackupRules.validate(quickMenu);
+        quickMenu.getJSONObject("settings").put("quickMenuHidden","131072");rejects(quickMenu);
+        for(String order:new String[]{"","14,0,1","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14","16,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);SettingsBackupRules.validate(ordered);}
+        for(String order:new String[]{"0,0","17","-1","1,","x","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,0"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);rejects(ordered);}
         JSONObject premium=valid();premium.getJSONObject("settings").put("smartCatchPremium","false").put("smartCatchPremiumIv","true");SettingsBackupRules.validate(premium);
         premium.getJSONObject("settings").put("smartCatchPremiumIv","yes");rejects(premium);
         tapSetting.getJSONObject("settings").put("mapTap","4");rejects(tapSetting);
@@ -90,6 +94,10 @@ public class SettingsBackupRulesTest {
         JSONObject berries=valid();berries.getJSONObject("settings").put("berryPriority",choices);SettingsBackupRules.validate(berries);
         berries.getJSONObject("settings").put("berryPriority","");SettingsBackupRules.validate(berries);
         for(String bad:new String[]{"701,701","701,703,705,706","702","701,","701, 703","0"}){berries.getJSONObject("settings").put("berryPriority",bad);rejects(berries);}
+        JSONObject vgpBerries=valid();
+        for(String good:new String[]{"708,701,706","","706","0"}){vgpBerries.getJSONObject("settings").put("smartCatchBerry",good);SettingsBackupRules.validate(vgpBerries);}
+        for(String bad:new String[]{"707","701,701","701,703,705,706","701,"}){vgpBerries.getJSONObject("settings").put("smartCatchBerry",bad);rejects(vgpBerries);}
+        if(!BerryPriority.select("706,708",701,BerryPriority::validVgpId).equals("706,708,701"))throw new AssertionError("VGP+ berry order lost");
         rejects(valid().put("version",1.5));rejects(valid().put("speedKmh",99));
         JSONObject v=valid();v.getJSONObject("settings").put("vgpEnabled","true");rejects(v);
         v=valid();v.getJSONObject("preferences").put("pgrazor-livefeed-session",new JSONObject().put("token","secret"));rejects(v);

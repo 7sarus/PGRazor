@@ -145,6 +145,8 @@ Permission permission(){
  p.valid=true;p.allowed=ready==1;return p;
 }
 
+// A kept result of a Unity scene search (see found_list).
+struct Found {Root list;uint64_t ms=0;};
 enum Wait {NONE,BUY,STATS,PET,FEED,CHECK_PHOTO,SNAPSHOT,PHOTOBOMB,MEGA_EVOLVE,RAID_PASS,QUEST};
 struct Session {
  Command command;bool active=false,canceled=false;std::string account;
@@ -159,7 +161,8 @@ struct Session {
  // STAMP
  std::string quest_template;
  // LEADER
- int lstage=0,hub_tries=0,submits=0,taps=0,charged=0;uint64_t lstage_ms=0,last_tap=0,fast_ms=0,charge_ms=0,status_ms=0,league_ms=0,flow_ms=0;bool stuck_logged=false,charge_check=false;
+ int lstage=0,hub_tries=0,submits=0,taps=0,charged=0;uint64_t lstage_ms=0,last_tap=0,fast_ms=0,charge_ms=0,status_ms=0,league_ms=0,flow_ms=0,flow_cost=0,flow_polls=0;bool stuck_logged=false,charge_check=false;
+ Found found_gui,found_resolve,found_shield,found_displays;bool searched=false;
  Root charge_display;void *shield_modal_seen=nullptr;int shields=0;std::string leader,league,last_league,seen;std::vector<std::string> tried_leagues;
 };
 Session session;
@@ -395,7 +398,7 @@ void mega_step(){
  const int n=list_count(all.get());require(n>=0&&n<=30000,"Pokemon storage size");
  Root array(fn<void*(*)(void*,uintptr_t)>(exp("array_new"))(pokemon_class,uintptr_t(n)));require(bool(array),"storage copy");
  int zero=0;void *copy[]={array.get(),&zero};call(all.get(),"CopyTo",2,copy);
- std::vector<Mega> megas;std::vector<int> forms;std::string active;
+ std::vector<Mega> megas;std::vector<int> forms;std::string active;int maxed=0;
  void *cost_m=method(klass(costs.get()),"CalculateMegaEnergyCost",2);
  void *cooldown_m=nullptr;{void *iter=nullptr;while(void *m=fn<void*(*)(void*,void**)>(exp("class_get_methods"))(klass(costs.get()),&iter)){
   if(std::strcmp(fn<const char*(*)(void*)>(exp("method_get_name"))(m),"IsTempEvoOnCooldown")==0&&fn<unsigned(*)(void*)>(boot.meta.method_get_param_count)(m)==2){cooldown_m=m;break;}}}
@@ -414,12 +417,14 @@ void mega_step(){
    m.rested_ms=get<int64_t>(p,"get_MsSinceLastMegaEvo");
    void *ca[]={p,branch};void *boxed=invoke(cost_m,costs.get(),ca);m.cost=boxed?unbox<int32_t>(boxed):-1;
    void *oa[]={p,&form};m.cooldown=unbox<bool>(invoke(cooldown_m,costs.get(),oa));
+   try{void *la[]={&form};m.level=unbox<int32_t>(call(p,"GetMegaLevelForForm",1,la));}catch(const Failure&){m.level=0;}
+   if(free_mega(Mega{m.id,m.species,m.form,m.rested_ms,m.cost,0,m.cooldown,m.deployed,m.active,m.before})&&!free_mega(m))++maxed;
    bool tried=false;for(uint64_t t:session.mega_tried)tried=tried||t==m.id;
    if(!tried)megas.push_back(m);
   }
  }
  if(!session.mega_scanned){
-  std::string list;for(auto &c:megas)if(list.size()<1200)list+=species_name(c.species)+" form "+std::to_string(c.form)+" cost "+std::to_string(c.cost)+(c.cooldown?" cooldown":"")+(c.deployed?" deployed":"")+" rested "+std::to_string(c.rested_ms/3600000)+"h; ";
+  std::string list;for(auto &c:megas)if(list.size()<1200)list+=species_name(c.species)+" form "+std::to_string(c.form)+" level "+std::to_string(c.level)+" cost "+std::to_string(c.cost)+(c.cooldown?" cooldown":"")+(c.deployed?" deployed":"")+" rested "+std::to_string(c.rested_ms/3600000)+"h; ";
   diag("mega candidates: "+list+(active.empty()?"":"active: "+active));
   session.mega_scanned=true;session.replaced=active;
  }
@@ -427,7 +432,7 @@ void mega_step(){
  // ends the one before it and the last one stays Mega Evolved.
  const int pick=session.mega_tried.size()<20?pick_mega(megas):-1;
  if(pick<0){
-  if(session.mega_done.empty()&&session.mega_failed.empty()){finish("skipped",megas.empty()&&session.mega_tried.empty()?"No Pokémon has Mega Evolved before":active.empty()?"No rested Mega is free yet":active+" is Mega Evolved and no other rested Mega is free");return;}
+  if(session.mega_done.empty()&&session.mega_failed.empty()){finish("skipped",megas.empty()&&session.mega_tried.empty()?"No Pokémon has Mega Evolved before":maxed?"Every free rested Mega is already at Max Level":active.empty()?"No rested Mega is free yet":active+" is Mega Evolved and no other rested Mega is free");return;}
   std::string text;
   for(auto &d:session.mega_done)text+=(text.empty()?"Mega Evolved ":", ")+d;
   if(!session.mega_done.empty()&&!session.replaced.empty())text+=" ("+session.replaced+"'s Mega ended)";
@@ -565,6 +570,33 @@ Root screen(void *k,bool opening_too=false){
  for(size_t i=0;i<n&&i<16;++i){void *o=element(arr.get(),i);if(!o||!alive(o))continue;const int32_t s=gui_state(o);if(s==2||(opening_too&&s==1))return Root(o);}
  return Root();
 }
+// The battle runs this step every frame and one scene search costs about 10 ms, which held the battle
+// near 11 fps when four ran per frame. The found list is kept instead: its objects are re-read every
+// frame (cheap), and the scene is searched again only after held_ms, or empty_ms while the list holds
+// nothing live, and never more than once per frame.
+void *found_list(Found &f,void *k,bool inactive_too,uint64_t now,uint64_t empty_ms,uint64_t held_ms){
+ void *list=f.list.get();bool any=false;const size_t n=list?array_length(list):0;
+ for(size_t i=0;i<n&&i<16&&!any;++i){void *o=element(list,i);any=o&&alive(o);}
+ if(session.searched||(list&&now-f.ms<(any?held_ms:empty_ms)))return list;
+ session.searched=true;f.ms=now;
+ Root type=type_object(k);
+ if(inactive_too){
+  static void *find=nullptr;if(!find)find=method(cls("UnityEngine","Resources"),"FindObjectsOfTypeAll",1);
+  void *args[]={type.get()};f.list=Root(invoke(find,nullptr,args));
+ }else if(void *fast=pgr_scene_find_all_method()){
+  int32_t unsorted=0;void *args[]={type.get(),&unsorted};f.list=Root(invoke(fast,nullptr,args));
+ }else{
+  static void *find=nullptr;if(!find)find=method(cls("UnityEngine","Object"),"FindObjectsOfType",1);
+  void *args[]={type.get()};f.list=Root(invoke(find,nullptr,args));
+ }
+ return f.list.get();
+}
+// screen(), from a kept list.
+Root found_screen(Found &f,void *k,bool opening_too,uint64_t now,uint64_t empty_ms,uint64_t held_ms){
+ void *list=found_list(f,k,true,now,empty_ms,held_ms);const size_t n=list?array_length(list):0;
+ for(size_t i=0;i<n&&i<16;++i){void *o=element(list,i);if(!o||!alive(o))continue;const int32_t s=gui_state(o);if(s==2||(opening_too&&s==1))return Root(o);}
+ return Root();
+}
 std::string component_text(void *component){
  try{
   Root go(call(component,"get_gameObject"));if(!go)return {};
@@ -616,7 +648,7 @@ void fight(void *gui,uint64_t now){
  }
  // The game asks "Use a Protect Shield?" before the opponent's charged attack lands: use one.
  if(void *shield_m=h(H_RK_SHIELD_M)){
-  Root modal=screen(cls("Niantic.Holoholo.Combat.InputChallenge","ShieldModalGuiController"));
+  Root modal=found_screen(session.found_shield,cls("Niantic.Holoholo.Combat.InputChallenge","ShieldModalGuiController"),false,now,500,1500);
   if(!modal)session.shield_modal_seen=nullptr;  // the same screen object comes back for the next prompt
   else if(modal.get()!=session.shield_modal_seen){
    session.shield_modal_seen=modal.get();
@@ -626,9 +658,10 @@ void fight(void *gui,uint64_t now){
  }
  if(blocked)return;
  if(now-session.charge_ms>=1500){
-  Root displays=objects_of(cls("Niantic.Holoholo.VNext","ChargeAttackDisplayVNext"));const size_t n=array_length(displays.get());
+  void *displays=found_list(session.found_displays,cls("Niantic.Holoholo.VNext","ChargeAttackDisplayVNext"),false,now,500,1000);
+  const size_t n=displays?array_length(displays):0;
   for(size_t i=0;i<n&&i<8;++i){
-   void *c=element(displays.get(),i);if(!c||!alive(c))continue;
+   void *c=element(displays,i);if(!c||!alive(c)||!active_in_hierarchy(c))continue;
    if(!unbox<bool>(invoke(charged_m,c))||!unbox<bool>(invoke(visible_m,c)))continue;
    // Its button must take taps right now (as Auto Rocket checks), else the press does nothing.
    void *button=nullptr;fn<void(*)(void*,void*,void*)>(boot.runtime.field_get_value)(c,button_f,&button);
@@ -715,10 +748,13 @@ void leader_step(){
   ++session.hub_tries;session.last_tap=now;diag("SpawnCombatHub "+std::to_string(opened));status("running","Opening the Battle screen");
   return;
  }
- if(session.lstage==L_FLOW){
-  if(session.flow_ms&&now-session.flow_ms<250)return;
-  session.flow_ms=now;
- }
+ // Each poll below runs several whole-scene searches on the game's main thread. On a slow phone they
+ // took so long that polling four times a second starved the battle's own loading (28 s to start
+ // against 6-7 s by hand). The next poll therefore waits at least four times as long as this one
+ // took, which keeps the searches under a fifth of the main thread whatever the phone.
+ struct FlowPace{bool on;uint64_t t;~FlowPace(){if(!on)return;const uint64_t end=clock_ms(),cost=end>t?end-t:0;++session.flow_polls;if(cost>session.flow_cost)session.flow_cost=cost;session.flow_ms=end+(cost*4>250?(cost*4<3000?cost*4:3000):250);}};
+ if(session.lstage==L_FLOW&&now<session.flow_ms)return;
+ FlowPace pace{session.lstage==L_FLOW,now};
  std::string heading;
  if(session.lstage!=L_BATTLE&&blocking_dialog(heading)){diag("dialog closed: "+heading);finish("error","Stopped: "+(heading.empty()?std::string("the game showed a dialog"):heading));return;}
  if(session.lstage==L_PICK){
@@ -732,7 +768,7 @@ void leader_step(){
   return;
  }
  if(session.lstage==L_FLOW){
-  if(screen(cls("Niantic.Holoholo.Combat.UI","CombatVNextGuiController"))){status("running","Battling "+session.leader);leader_stage(L_BATTLE,now);return;}
+  if(screen(cls("Niantic.Holoholo.Combat.UI","CombatVNextGuiController"))){diag("battle started after "+std::to_string(now-session.lstage_ms)+" ms; "+std::to_string(session.flow_polls)+" polls, slowest "+std::to_string(session.flow_cost)+" ms");status("running","Battling "+session.leader);leader_stage(L_BATTLE,now);return;}
   if(now-session.lstage_ms>90000){diag("stuck; open screens: "+open_screens());finish("error","The training battle did not start ("+session.seen+")");return;}
   if(!session.stuck_logged&&now-session.lstage_ms>20000){session.stuck_logged=true;diag("still starting ("+session.seen+"); open screens: "+open_screens());}
   if(press_conversation()){if(session.seen.size()<200)session.seen+="talk ";return;}
@@ -742,7 +778,8 @@ void leader_step(){
    check_permission();call(s.get(),"PressChallenge");session.last_tap=now;session.seen+="challenge ";return;
   }
   if(Root w=live(cls("Niantic.Holoholo.Combat.PokemonPartyState","CombatPokemonPartyWidget"))){
-   if(session.submits>=3){if(now-session.last_tap>15000)finish("error","The battle party could not start; heal or revive your Pokémon");return;}
+   // A slow phone keeps the party screen up while the battle loads (24 s seen on a Galaxy A04s), so wait well past that.
+   if(session.submits>=3){if(now-session.last_tap>45000)finish("error","The battle party could not start; heal or revive your Pokémon");return;}
    check_permission();call(w.get(),"SubmitButtonPressed");++session.submits;session.last_tap=now;session.seen+="party ";return;
   }
   if((!session.league_ms||now-session.league_ms>3500)&&live(cls("Niantic.Holoholo.Combat.LeagueState","CombatLeagueWidget"))){
@@ -760,12 +797,13 @@ void leader_step(){
   return;
  }
  if(session.lstage==L_BATTLE){
-  if(screen(cls("Niantic.Holoholo.Combat.Resolution","CombatResolveGuiController"),true)){
+  session.searched=false;
+  if(found_screen(session.found_resolve,cls("Niantic.Holoholo.Combat.Resolution","CombatResolveGuiController"),true,now,1000,1000)){
    diag("battle over: "+std::to_string(session.taps)+" fast taps, "+std::to_string(session.charged)+" charged attacks, "+std::to_string(session.shields)+" shields");
    status("running","Battle over");leader_stage(L_RESOLVE,now);return;
   }
   if(now-session.lstage_ms>420000){finish("error","The training battle took too long");return;}
-  Root gui=screen(cls("Niantic.Holoholo.Combat.UI","CombatVNextGuiController"));
+  Root gui=found_screen(session.found_gui,cls("Niantic.Holoholo.Combat.UI","CombatVNextGuiController"),false,now,250,3000);
   if(gui)fight(gui.get(),now);
   if(now-session.status_ms>=20000){session.status_ms=now;status("running","Battling "+session.leader);}
   return;

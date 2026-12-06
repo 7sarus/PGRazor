@@ -87,6 +87,7 @@ static Box   g_box;
 static Data g_inv[512] = { {&c_data, 101, 50, 1}, {&c_data, 202, 5, 1} };
 static int32_t g_list_count = 2;
 static int g_list_calls = 0, g_get_calls = 0, g_quantity_calls = 0;
+static int32_t g_list_context = -1;  // the InventoryGuiContext the hooked list target last received
 static int32_t g_quantity_ids[4096]{};
 
 // ---- fake il2cpp primitives ------------------------------------------------------
@@ -128,8 +129,8 @@ static void field_get(void *o, void *f, void *out) {
 // Real hooked targets (NOP-padded so Dobby has room). call_* go through the trampoline.
 #define PGR_NOP8() asm volatile("nop; nop; nop; nop; nop; nop; nop; nop;")
 __attribute__((noinline)) void target_init(void *self, void *method) { PGR_NOP8(); (void)self; (void)method; }
-__attribute__((noinline)) void *target_list(void *self, void *p0, int32_t p1, void *p2, void *p3, void *p4, void *method) {
-    PGR_NOP8(); (void)self; (void)p0; (void)p1; (void)p2; (void)p3; (void)p4; (void)method; return &g_list;
+__attribute__((noinline)) void *target_list(void *self, void *p0, int32_t p1, void *p2, void *p3, void *p4, int32_t context, void *method) {
+    PGR_NOP8(); (void)self; (void)p0; (void)p1; (void)p2; (void)p3; (void)p4; (void)method; g_list_context = context; return &g_list;
 }
 __attribute__((noinline)) void *target_recycle(void *self, void *data, int32_t count, void *expiry, void *method) {
     PGR_NOP8(); ++g_recycle_calls; g_last_recycle_id = data ? static_cast<Data*>(data)->id : 0;
@@ -143,7 +144,7 @@ __attribute__((noinline)) void target_result(void *self, void *resp, void *metho
 }
 __attribute__((noinline)) void target_error(void *self, void *str, void *method) { PGR_NOP8(); (void)self; (void)str; (void)method; }
 void  (*volatile call_init)(void *, void *) = &target_init;
-void *(*volatile call_list)(void *, void *, int32_t, void *, void *, void *, void *) = &target_list;
+void *(*volatile call_list)(void *, void *, int32_t, void *, void *, void *, int32_t, void *) = &target_list;
 void *(*volatile call_recycle)(void *, void *, int32_t, void *, void *) = &target_recycle;
 void  (*volatile call_result)(void *, void *, void *) = &target_result;
 void  (*volatile call_error)(void *, void *, void *) = &target_error;
@@ -168,7 +169,8 @@ static void *runtime_invoke(void *method, void *obj, void **params, void **exc) 
         void *p0 = params ? params[0] : nullptr, *p2 = params ? params[2] : nullptr,
              *p3 = params ? params[3] : nullptr, *p4 = params ? params[4] : nullptr;
         int32_t p1 = params ? *static_cast<int32_t *>(params[1]) : 0;
-        return call_list(obj, p0, p1, p2, p3, p4, &m_list);  // re-enter the hooked list target
+        int32_t context = params && params[5] ? *static_cast<int32_t *>(params[5]) : -1;
+        return call_list(obj, p0, p1, p2, p3, p4, context, &m_list);  // re-enter the hooked list target
     }
     if (method == &m_count)    { g_box.klass = &c_int; g_box.v.i = g_list_count; return &g_box; }
     if (method == &m_get) {
@@ -470,19 +472,20 @@ static int scenario(int which) {
         r = make_rules(true, 2); g_sync_result = true;
         g_api->tick(&r, 1, 2500, tid); pump_events();
         if (g_list_calls != 1 || g_recycle_calls != 1) return 3;
+        if (g_list_context != 1) return 5;                 // our own listing passes MainMenu
         return 0;
     }
-    case 18: { // berry overlay reads five quantities, retains other rows, publishes changes only
+    case 18: { // berry overlay reads six quantities, retains other rows, publishes changes only
         auto r = make_rules(false, 1);
         g_api->tick(&r, 3, 2500, tid);
         const auto serial = snap().catalog_serial;
         g_api->tick(&r, 3, 2500, tid);
         if (snap().catalog_serial != serial || g_list_calls != 2) return 1;
         g_api->tick(&r, 5, 2500, tid);
-        if (g_quantity_calls != 5 || g_list_calls != 2 || g_get_calls != 4 || snap().catalog_count != 7) return 2;
+        if (g_quantity_calls != 6 || g_list_calls != 2 || g_get_calls != 4 || snap().catalog_count != 8) return 2;
         const auto berries = snap().catalog_serial;
         g_api->tick(&r, 5, 2500, tid);
-        if (g_quantity_calls != 10 || snap().catalog_serial != berries) return 3;
+        if (g_quantity_calls != 12 || snap().catalog_serial != berries) return 3;
         g_api->tick(&r, 2, 2500, tid); // mode bit alone must not bypass cadence
         if (g_list_calls != 2) return 4;
         g_api->clear(tid);
@@ -642,11 +645,11 @@ static int scenario(int which) {
     case 32: { // explicit berry overlay remains fresh with automatic selected/no-rule cleanup
         auto r=make_rules(true,1);if(which==32)r.count=0;g_current=8;
         g_api->tick(&r,5,2500,tid);
-        const int expected=which==32?5:6;const int berry_ids[]={701,703,705,706,707};
+        const int expected=which==32?6:7;const int berry_ids[]={701,703,705,706,707,708};
         if(g_quantity_calls!=expected||g_list_calls||g_get_calls||g_recycle_calls)return 1;
-        for(int i=0;i<5;++i)if(g_quantity_ids[i]!=berry_ids[i])return 2;
-        if(which==31&&g_quantity_ids[5]!=101)return 3;
-        if(snap().catalog_count!=5||!snap().catalog_serial)return 4;
+        for(int i=0;i<6;++i)if(g_quantity_ids[i]!=berry_ids[i])return 2;
+        if(which==31&&g_quantity_ids[6]!=101)return 3;
+        if(snap().catalog_count!=6||!snap().catalog_serial)return 4;
         // An ordinary forced cleanup does not repeat the explicitly requested overlay reads.
         g_api->tick(&r,1,2500,tid);
         if(g_quantity_calls!=expected+(which==31?1:0)||g_list_calls||g_get_calls)return 5;

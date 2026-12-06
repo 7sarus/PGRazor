@@ -78,7 +78,7 @@ final class SettingsPanel {
     private Switch skipTeleportSwitch;
     private Switch idleWalkSwitch, locationSwitch, vgpSwitch, joystickSwitch, cooldownSwitch, localTimeSwitch, encounterCounterSwitch, encounterOverlaySwitch, spawnSwitch, autoTransferSwitch,
         quickSpinSwitch, berrySwitch, quickSummarySwitch, catchPreviewSwitch, luckyEggSwitch, starPieceSwitch, curveSwitch, alwaysHitSwitch, arSwitch, transferOverlaySwitch, catchChanceSwitch, autoBallSwitch, autoThrowSwitch, autoThrowMapSwitch, skipCutscenesSwitch, friendEggSwitch, concealUsernameSwitch, routeGiftSwitch,
-        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch, gamepadSwitch;
+        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch, proximityPocketSwitch, gamepadSwitch;
     private Button autoBallTarget, berryPriority;
     // Transfer keep-IV cutoff: a slider and a number field that mirror each other.
     private LinearLayout transferKeepIvRow;
@@ -115,7 +115,7 @@ final class SettingsPanel {
     private Runnable buddyRefresh=()->{},smartRefresh=()->{};
     // Groups gated by backend readiness (catch-summary support, ball-animation support), refreshed without
     // recreation, and the per-page notes shown while some of them are hidden.
-    private final java.util.List<View> summaryGated=new java.util.ArrayList<>(), ballGated=new java.util.ArrayList<>();
+    private final java.util.List<View> summaryGated=new java.util.ArrayList<>(), ballGated=new java.util.ArrayList<>(), spoofGated=new java.util.ArrayList<>();
     private final java.util.List<TextView> summaryNotes=new java.util.ArrayList<>(), ballNotes=new java.util.ArrayList<>();
     private LinearLayout cameraRoot, interactionRoot;
     private final java.util.List<TextView> groupHeads=new java.util.ArrayList<>();
@@ -167,6 +167,14 @@ final class SettingsPanel {
         return rows;
     }
     private LinearLayout plain(LinearLayout owner){LinearLayout v=new LinearLayout(activity);v.setOrientation(LinearLayout.VERTICAL);owner.addView(v);return v;}
+    /** Stops what cannot run on the device location, before spoofing is switched off. */
+    private void stopTravelAutomation(){
+        AutoRaid.stop();AutoRocket.stop();AutoMax.stop();StampRally.stop();
+        if(OneShotAutomation.incenseRunning())OneShotAutomation.stopIncense();
+        if(ShundoSniper.active())ShundoSniper.setEnabled(activity,false);
+    }
+    /** A launcher for something that walks or teleports: switched off while Location spoofing is off. */
+    private Button travel(LinearLayout owner,String label,Runnable action){Button b=launch(owner,label,action);spoofGated.add(b);return b;}
     private Button launch(LinearLayout owner,String label,Runnable action){Button b=button(label);owner.addView(b);b.setOnClickListener(v->action.run());return b;}
 
     /** A collapsible card. Its header is the whole hit target, so opening it never needs a second tap target. */
@@ -415,9 +423,9 @@ final class SettingsPanel {
         LinearLayout loc = page(MenuIcon.TELEPORT, "Location & Map");
         LinearLayout core = group(loc, "Location & movement");
         locationSwitch=switchRow(core,"Location spoofing");locationSwitch.setChecked(Control.desiredEnabled());
-        locationSwitch.setOnCheckedChangeListener((v,checked)->{if(checked==Control.desiredEnabled())return;host.releaseJoystick(true);Control.setLocationSpoofing(checked);host.refresh();});
+        locationSwitch.setOnCheckedChangeListener((v,checked)->{if(checked==Control.desiredEnabled())return;host.releaseJoystick(true);if(!checked)stopTravelAutomation();Control.setLocationSpoofing(checked);host.refresh();});
         steeringStatus = caption(core, "Joystick follows the camera");
-        launch(core, "Coordinates & speed", host::editLocation);
+        travel(core, "Coordinates & speed", host::editLocation);
         launch(core, "World map", host::openMap);
         joystickSwitch = switchRow(core, "Show joystick"); joystickSwitch.setChecked(Control.joystickVisible());
         joystickSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.joystickVisible())return; host.setJoystickVisible(checked); });
@@ -448,6 +456,8 @@ final class SettingsPanel {
         idleWalkSwitch = switchRow(core, "Idle walking");idleWalkSwitch.setChecked(Control.idleWalking());
         idleWalkSwitch.setOnCheckedChangeListener((v,checked)->{if(checked!=Control.idleWalking())Control.setIdleWalking(checked);});
         caption(core, "When idle, start walking in a circle. Speed 0 pauses it.");
+        spoofGated.add(joystickSwitch); spoofGated.add(idleWalkSwitch);
+        caption(core, "With Location spoofing off the game uses your real position: walking, teleporting, Routes and the travelling automations are switched off. VGP+, catching, battle and gift features keep working.");
 
         LinearLayout map = group(loc, "Game map");
         mapTap = button("Game map tap: Do nothing"); map.addView(mapTap);
@@ -716,7 +726,7 @@ final class SettingsPanel {
             box.setOnClickListener(v->Control.setRocketOptions(box.isChecked()?Control.rocketOptionsSetting()|bit:Control.rocketOptionsSetting()&~bit));}
         caption(rocketC, "While any of these is on, the next Pokémon is picked automatically when one faints.");
         rocketStatus = caption(rocketC, "");
-        launch(rocketC, "Auto Rocket", () -> AutoRocketDialog.show(activity));
+        travel(rocketC, "Auto Rocket", () -> AutoRocketDialog.show(activity));
 
         LinearLayout gymC = group(battleC, "Gyms");
         launch(gymC, "Gym Slotter & Berry Feeder", () -> GymAutomationSettings.show(activity));
@@ -732,7 +742,7 @@ final class SettingsPanel {
         battleChoice(raidC,0,"Auto quick attack");
         battleChoice(raidC,1,"Auto charged attack");
         battleChoice(raidC,7,"Auto dodge");
-        launch(raidC, "Auto-Raid", () -> AutoRaidDialog.show(activity));
+        travel(raidC, "Auto-Raid", () -> AutoRaidDialog.show(activity));
 
         LinearLayout maxC = group(battleC, "Dynamax");
         battleChoice(maxC,4,"Auto quick attack");
@@ -740,7 +750,7 @@ final class SettingsPanel {
         battleChoice(maxC,6,"Auto Max attack");
         battleChoice(maxC,9,"Auto dodge");
         caption(maxC,"Automatically moves toward nearby Max energy orbs during battle while PGRazor is active.");
-        launch(maxC, "Auto Max", () -> AutoMaxDialog.show(activity));
+        travel(maxC, "Auto Max", () -> AutoMaxDialog.show(activity));
         battleStatus = caption(battleC, "");
     }
 
@@ -838,13 +848,13 @@ final class SettingsPanel {
         LinearLayout page = page(MenuIcon.AUTOMATION, "Automation");
         LinearLayout tasks = group(page, "One-shot tasks");
         caption(tasks, "Each task runs when you start it.");
-        launch(tasks, "Shundo Sniper (Experimental)", () -> ShundoSniper.show(activity));
+        travel(tasks, "Shundo Sniper (Experimental)", () -> ShundoSniper.show(activity));
         launch(tasks, "Shiny Scanner (Experimental)", () -> ShinyScanner.show(activity));
-        launch(tasks, "Auto-Raid", () -> AutoRaidDialog.show(activity));
-        launch(tasks, "Auto Rocket", () -> AutoRocketDialog.show(activity));
-        launch(tasks, "Auto Max", () -> AutoMaxDialog.show(activity));
-        launch(tasks, "PokéStop Tour", () -> StampRallyDialog.show(activity));
-        launch(tasks, "Daily Incense Session", () -> AutomationPanel.showIncense(activity));
+        travel(tasks, "Auto-Raid", () -> AutoRaidDialog.show(activity));
+        travel(tasks, "Auto Rocket", () -> AutoRocketDialog.show(activity));
+        travel(tasks, "Auto Max", () -> AutoMaxDialog.show(activity));
+        travel(tasks, "PokéStop Tour", () -> StampRallyDialog.show(activity));
+        travel(tasks, "Daily Incense Session", () -> AutomationPanel.showIncense(activity));
         launch(tasks, "Remote Gym Feeding", () -> AutomationPanel.showRemoteFeed(activity));
         launch(tasks, "Send & Open Gifts", () -> GiftBatchDialog.show(activity));
         launch(tasks, "Mass Evolve", () -> BatchEvolutionSettings.show(activity));
@@ -888,6 +898,9 @@ final class SettingsPanel {
         batteryQualitySwitch = switchRow(battery, "Low graphics quality"); batteryQualitySwitch.setChecked(Control.batteryLowQuality());
         batteryQualitySwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryLowQuality())Control.setBatteryLowQuality(checked); });
         caption(battery, "Turns off shadows, fog, water reflections, grass in encounters, HDR and anti-aliasing, and shows less far detail.");
+        proximityPocketSwitch = switchRow(battery, "Proximity pocket mode"); proximityPocketSwitch.setChecked(Control.proximityPocketMode());
+        proximityPocketSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.proximityPocketMode()){ Control.setProximityPocketMode(checked); host.refresh(); } });
+        caption(battery, "Turn screen off when covered by your pocket while keeping the game and automation running.");
 
         LinearLayout menu = group(page,"Quick menu entries");
         caption(menu,"Choose which entries appear, and drag the handle to change their order. This does not turn features on or off. Settings stays visible at the bottom.");
@@ -1271,7 +1284,7 @@ final class SettingsPanel {
         if(concealUsernameValue!=null)concealUsernameValue.setEnabled(Control.concealUsername());
         if(concealUsernameHint!=null)set(concealUsernameHint,"Replaces your trainer name on game screens with "+Control.concealUsernameText()+".");
         routeGiftSwitch.setChecked(Control.routeGiftExchange());
-        batteryResSwitch.setChecked(Control.batteryLowRes());batteryFpsSwitch.setChecked(Control.batteryFps20());batteryQualitySwitch.setChecked(Control.batteryLowQuality());
+        batteryResSwitch.setChecked(Control.batteryLowRes());batteryFpsSwitch.setChecked(Control.batteryFps20());batteryQualitySwitch.setChecked(Control.batteryLowQuality());proximityPocketSwitch.setChecked(Control.proximityPocketMode());
         status(cutsceneStatus,Control.cutsceneSkipStatus());
         refreshHealing();
         refreshSmartBattle();
@@ -1298,6 +1311,7 @@ final class SettingsPanel {
         SettingsUi.enabled((View)joystickSwitch.getParent(),Control.desiredEnabled());
         if(joystickRadiusRow!=null)SettingsUi.enabled(joystickRadiusRow,Control.desiredEnabled()&&Control.joystickVisible());
         SettingsUi.enabled(mapTap,Control.desiredEnabled()&&Control.quickBallConfigured());
+        for(View v:spoofGated)SettingsUi.enabled(v,Control.desiredEnabled());
     }
 
     private void refreshLocationStatus() {

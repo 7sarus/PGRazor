@@ -186,7 +186,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "VGP+ auto ball", "Pick a ball by catch chance for VGP+.");
         put(DESCRIPTIONS, "VGP+ auto ball target", "Catch chance target used by VGP+ auto ball.");
         put(DESCRIPTIONS, "Standard ball", "Ball used by VGP+ when auto ball is off.");
-        put(DESCRIPTIONS, "Standard berry", "Berry used by VGP+ when automatic berries are on.");
+        put(DESCRIPTIONS, "Standard berry", "Up to 3 berries in order; VGP+ uses the first one in stock.");
         put(DESCRIPTIONS, "High CP threshold", "Use the premium ball and berry above this CP.");
         put(DESCRIPTIONS, "High level threshold", "Use the premium ball and berry above this level.");
         put(DESCRIPTIONS, "Curveball", "Curve VGP+ throws.");
@@ -235,7 +235,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Reserve per berry", "Keep this many of each berry before feeding.");
         put(DESCRIPTIONS, "Shundo Sniper (Experimental)", "Teleport to nearby spawns looking for a shundo.");
         put(DESCRIPTIONS, "Shiny Scanner (Experimental)", "Check nearby wild Pokémon for shinies without catching.");
-        put(DESCRIPTIONS, "Daily Incense Session", "Walk a 15-minute incense session at 10.5 km/h.");
+        put(DESCRIPTIONS, "Daily Incense Session", "Walk a 15- or 30-minute incense session at 10.5 km/h.");
         put(DESCRIPTIONS, "Research", "Auto-claim, delete and catch field research.");
         put(DESCRIPTIONS, "Halloween 2026", "Event preferences for Halloween 2026.");
         put(DESCRIPTIONS, "Go Wild November 2026", "Event preferences for GO Wild Area 2026.");
@@ -298,6 +298,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Limit to 20 FPS", "fps frames battery performance");
         put(SYNONYMS, "Lower resolution", "resolution battery performance graphics");
         put(SYNONYMS, "Low graphics quality", "graphics quality battery performance shadows");
+        put(SYNONYMS, "Proximity pocket mode", "pocket proximity sensor screen off blackout battery");
         put(SYNONYMS, "Export / import settings", "backup restore settings");
         put(SYNONYMS, "Run log / export", "log txt diagnostics export");
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
