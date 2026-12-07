@@ -5,27 +5,11 @@
 ### New features
 
 - **Root installer launch controls and Quick Settings tile:** Added **Launch Pokémon GO** and **Launch PGRazor** buttons (open the game directly in the matching mode or ask before switching PGRazor on or off), a **PGRazor** Quick Settings toggle tile (with monochrome icon and confirmation before closing a running game), colorized status rows, and a bordered scrollable log box.
-- **VGP status overlay:** The status line under the VGP button can now be turned off in Settings > Go Plus, Stops & Items > Virtual Go Plus. It still appears while VGP+ is paused, for example by a cooldown or an auto-off limit.
 - **Walk via roads:** Added a **Follow roads** option to the World Map and road-walking options to **Game map tap** so walking paths follow real streets. Falls back to a straight line if no road route is found.
-- **Joystick size:** Set the joystick from 32 to 96 dp, or let it follow the UI scale.
 
 ### Improvements & fixes
 
 - **Virtual Go Plus overlay:** Long-pressing the VGP overlay button switches between PokéStops only and both Pokémon and PokéStops, while tapping still turns VGP on or off. The button and status pill show `STOPS`, `OFF·S`, and `(Stops)` when PokéStops-only mode is active.
-- **Joystick:** A redesigned transparent instrument disc — hairline rim, faint travel ring, four cardinal ticks and a translucent accent knob — so it stays readable without hiding the game.
-- **Shundo Sniper:** Sniping speed is now ~90% faster when a spawn has an encounter id. Falls back to map wait if not.
-- **Shundo Sniper access:** Shundo Sniper is now only for members of the PGRazor Discord server to prevent abuse of feeds. Sign in with Discord from its dialog.
-- **Shundo Sniper sign-in:** Signing in now shares your Discord name with the PGRazor live map.
-- **Shundo Sniper distance limit:** Set a max distance from where the sniper started.
-- **Game map tap catch:** Map catches now count toward cooldown, and quick taps after a catch are no longer blocked for ~20 seconds.
-- **VGP+ catches and spins at the same time:** Stops are spun during catches, 1 second apart (was 2.5).
-- **VGP+ auto off/on triggers:** Separate limits for encounters, catches and stops over 1 hour, 24 hours or 7 days.
-- **VGP+ legendaries:** New option to use an Ultra Ball + Golden Razz on legendary, mythical and Ultra Beast Pokémon.
-- **Transfer catches:** New quick menu toggle for transfer on catch.
-- **Auto-transfer by level:** Keep catches at or above a chosen level.
-- **Evolve first candy limit:** Skip evolutions that cost more than a set amount of candy.
-- **Settings backup:** Now includes Always Hit, research automation and overlay positions.
-- **Research task list:** Tasks keep their description instead of showing an internal name.
 
 ## v1.0.0-b.319
 
@@ -58,6 +42,39 @@
 - **Upstream v0.3.8:** Fixed Catch on map and Incense bird guard for game `0.439.0`, routed Auto throw catches through transfer rules, raised the incubator limit, and improved Auto Rocket VGP+ walking, leader prompts, and unspinnable stops ([notes](docs/releases/v0.3.8.md)).
 - **Upstream v0.3.7:** Merged support for Pokémon GO `0.439.0`, Auto Rocket, Keep shadow/Dynamax/Gigantamax options, Global settings, Auto Lucky Egg and Auto Star Piece, Favorites actions, Skip teleport confirmation, and the standalone Catch preview switch.
 - **Build & packaging:** Adopted `v0.1.8-b.<commits>` versioning with monotonic `versionCode` mapping, targeted `arm64-v8a` only, removed the in-app updater, and updated community links to Telegram.
+
+## v0.3.15
+
+[Full release notes](docs/releases/v0.3.15.md)
+
+### New features
+
+- **VGP status overlay:** The status line under the VGP button can now be turned off.
+- **Joystick size:** Set the joystick from 32 to 96 dp, or let it follow the UI scale.
+
+### Improvements & fixes
+
+- **Joystick:** Redesigned as a see-through disc that doesn't hide the game.
+- **Root installer:** Green/red status rows and a scrollable log box.
+- **Shundo Sniper:** Sniping speed is now ~90% faster when a spawn has an encounter id. Falls back to map wait if not.
+- **Shundo Sniper access:** Shundo Sniper is now only for members of the PGRazor Discord server to prevent abuse of feeds. Sign in with Discord from its dialog.
+- **Shundo Sniper sign-in:** Signing in now shares your Discord name with the PGRazor live map.
+- **Shundo Sniper distance limit:** Set a max distance from where the sniper started.
+- **Game map tap catch:** Map catches now count toward cooldown, and quick taps after a catch are no longer blocked for ~20 seconds.
+- **VGP+ catches and spins at the same time:** Stops are spun during catches, 1 second apart (was 2.5).
+- **VGP+ auto off/on triggers:** Separate limits for encounters, catches and stops over 1 hour, 24 hours or 7 days.
+- **VGP+ legendaries:** New option to use an Ultra Ball + Golden Razz on legendary, mythical and Ultra Beast Pokémon.
+- **Transfer catches:** New quick menu toggle for transfer on catch.
+- **Auto-transfer by level:** Keep catches at or above a chosen level.
+- **Evolve first candy limit:** Skip evolutions that cost more than a set amount of candy.
+- **Settings backup:** Now includes Always Hit, research automation and overlay positions.
+- **Research task list:** Tasks keep their description instead of showing an internal name.
+
+### Contributors
+
+- Thanks to [@7sarus](https://github.com/7sarus) for the VGP status overlay switch ([#46](https://github.com/jpitty03/PGRazor/pull/46)), joystick size ([#32](https://github.com/jpitty03/PGRazor/pull/32)) and the Root installer status and log ([#54](https://github.com/jpitty03/PGRazor/pull/54)).
+- Thanks to [@dhanush-c-c](https://github.com/dhanush-c-c) for the joystick redesign ([#48](https://github.com/jpitty03/PGRazor/pull/48)).
+- Thanks to [@voidfrz](https://github.com/voidfrz) for the VGP+ auto off/on triggers ([#37](https://github.com/jpitty03/PGRazor/pull/37)).
 
 ## v0.3.14
 
