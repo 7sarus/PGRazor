@@ -4,7 +4,6 @@ package dev.pgrazor.root;
 final class RootToggleCommand {
     private RootToggleCommand() {}
     static final String OK_PREFIX = "PGRAZOR_TOGGLE_OK";
-    static final String LAUNCH_OK = "PGRAZOR_LAUNCH_OK=1";
     private static final String PATHS = "L=/data/adb/modules/pgrazor\nU=/data/adb/modules_update/pgrazor\nF=pgrazor/injection-off\n"
         + "fail(){ echo PGRAZOR_TOGGLE_FAIL=$1; exit 1; }\n";
     private static final String GUARD = PATHS
@@ -15,10 +14,6 @@ final class RootToggleCommand {
         + "if [ -d \"$U\" ]; then [ -d \"$U/pgrazor\" ] || fail staged_payload_missing; fi\n";
     static final String LIVE_INJECTION_PROBE =
         "if [ -f /data/adb/modules/pgrazor/pgrazor/injection-off ]; then echo MODOFF=1; else echo MODOFF=0; fi";
-
-    static boolean validComponent(String component) {
-        return component != null && component.matches("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+");
-    }
 
     private static String writeFlags(boolean on, String suffix) {
         String action = on ? "rm -f" : "touch";
@@ -36,28 +31,6 @@ final class RootToggleCommand {
             + "echo " + OK_PREFIX + (on ? "=on\n" : "=off\n");
     }
 
-    /** Re-arms {@code injection-off} without stopping the game (recovery when a launch times out). */
-    static String rearmOffCommand() {
-        return GUARD
-            + writeFlags(false, "")
-            + "echo " + OK_PREFIX + "=rearmed_off\n";
-    }
-
-    /** Clears live {@code injection-off} for one launch, starts the game, then re-arms vanilla. */
-    static String launchWithDexCommand(String component) {
-        if (!validComponent(component)) throw new IllegalArgumentException("Invalid component: " + component);
-        return GUARD
-            + "am force-stop com.nianticlabs.pokemongo || fail force_stop\n"
-            + "rm -f \"$L/$F\" || fail clear_live\n"
-            + "[ ! -e \"$L/$F\" ] || fail verify_clear_live\n"
-            + "out=$(am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n '" + component + "' 2>&1)\n"
-            + "rc=$?\n"
-            + "[ -z \"$out\" ] || printf '%s\\n' \"$out\"\n"
-            + writeFlags(false, "_rearm")
-            + "[ $rc -eq 0 ] || fail launch\n"
-            + "case \"$out\" in *Error:*) fail launch;; esac\n"
-            + "echo " + LAUNCH_OK + "\n";
-    }
     static String preserveOffCommand() {
         return PATHS
             + "[ -d \"$U/pgrazor\" ] || fail no_staged_payload\n"

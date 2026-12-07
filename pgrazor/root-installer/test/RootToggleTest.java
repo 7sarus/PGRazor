@@ -12,9 +12,7 @@ public final class RootToggleTest {
                 case "on": System.out.print(RootToggleCommand.command(true)); return;
                 case "off": System.out.print(RootToggleCommand.command(false)); return;
                 case "preserve": System.out.print(RootToggleCommand.preserveOffCommand()); return;
-                case "rearm": System.out.print(RootToggleCommand.rearmOffCommand()); return;
                 case "probe": System.out.print(RootModuleState.PROBE); return;
-                case "launch": System.out.print(RootToggleCommand.launchWithDexCommand(args[1])); return;
                 default: throw new AssertionError("Unknown command");
             }
         }
@@ -55,10 +53,6 @@ public final class RootToggleTest {
         check(!RootToggleCommand.confirmed(false,"not PGRAZOR_TOGGLE_OK=off"));
         check(RootToggleCommand.injectionOffFromProbe("MODOFF=1\n"));
         check(!RootToggleCommand.injectionOffFromProbe("MODOFF=10\n"));
-        check(RootToggleCommand.validComponent("com.nianticlabs.pokemongo/com.nianticlabs.pokemongo.MainActivity"));
-        check(!RootToggleCommand.validComponent("com.nianticlabs.pokemongo/com.nianticlabs.pokemongo.MainActivity; id"));
-        check(!RootToggleCommand.validComponent(null));
-        check(RootToggleCommand.hasLine(RootToggleCommand.LAUNCH_OK, RootToggleCommand.LAUNCH_OK));
         check(RootModuleState.tileState(false, false) == 0 && "No root".equals(RootModuleState.tileSubtitle(false, false, false, false)));
         check(RootModuleState.tileState(false, true) == 0 && "Not installed".equals(RootModuleState.tileSubtitle(true, false, false, false)));
         check(RootModuleState.tileState(false, false) == 0 && "Unavailable".equals(RootModuleState.tileSubtitle(true, true, false, false)));

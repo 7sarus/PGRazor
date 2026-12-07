@@ -101,8 +101,8 @@ public final class InstallerActivity extends Activity {
         screen.addView(actions);
         LinearLayout launches = new LinearLayout(this);
         launches.setOrientation(LinearLayout.HORIZONTAL);
-        launchButton = addButton(launches, "Launch Pok\u00e9mon GO", v -> launchVanilla());
-        launchPGRazorButton = addButton(launches, "Launch PGRazor", v -> launchPGRazor());
+        launchButton = addButton(launches, "Launch Pok\u00e9mon GO", v -> launchGame(false));
+        launchPGRazorButton = addButton(launches, "Launch PGRazor", v -> launchGame(true));
         launchButton.setEnabled(false);
         launchPGRazorButton.setEnabled(false);
         screen.addView(launches);
@@ -262,9 +262,14 @@ public final class InstallerActivity extends Activity {
             handler.post(() -> {
                 if (!result.output.isEmpty()) log(result.output);
                 if (result.ok()) {
-                    if (launchAfter != null) openGame(launchAfter, "PGRazor off — launched Pok\u00e9mon GO vanilla.");
-                    else log("PGRazor is " + (on ? "on" : "off (module stays installed)")
-                        + ". Open Pok\u00e9mon GO when ready.");
+                    if (launchAfter != null) {
+                        openGame(launchAfter, on
+                            ? "PGRazor is on \u2014 launched Pok\u00e9mon GO."
+                            : "PGRazor is off \u2014 launched Pok\u00e9mon GO (vanilla).");
+                    } else {
+                        log("PGRazor is " + (on ? "on" : "off (module stays installed)")
+                            + ". Open Pok\u00e9mon GO when ready.");
+                    }
                 } else {
                     log(result.timedOut ? "Switch result is unknown; re-checking the module state."
                         : "Could not confirm the change. See the output above.");
@@ -275,51 +280,39 @@ public final class InstallerActivity extends Activity {
         }, "pgrazor-root-toggle").start();
     }
 
-    private void launchPGRazor() {
-        if (busy || status == null || !status.gameInstalled || !status.canToggle()) return;
-        Intent launch = gameLaunchIntent();
-        ComponentName component = launch == null ? null : launch.getComponent();
-        String targetComponent = component == null ? null : component.getPackageName() + "/" + component.getClassName();
-        if (!RootToggleCommand.validComponent(targetComponent)) {
-            if (launch != null) log("Could not resolve Pok\u00e9mon GO launcher component.");
+    private void launchGame(boolean wantPGRazor) {
+        if (busy || status == null || !status.gameInstalled) return;
+        if (wantPGRazor && !canLaunchPGRazor()) return;
+        Intent launch = getPackageManager().getLaunchIntentForPackage(InstallerConfig.GAME_PACKAGE);
+        if (launch == null) {
+            log("Could not launch Pok\u00e9mon GO (no launcher activity found).");
             return;
         }
-        final RootStatus target = status;
-        setBusy(true);
-        log("Launching Pok\u00e9mon GO with PGRazor…");
-        new Thread(() -> {
-            RootShell.Result result = target.launchWithDex(targetComponent);
-            handler.post(() -> {
-                if (!result.output.isEmpty()) log(result.output);
-                if (result.ok()) {
-                    log("Launched Pok\u00e9mon GO with PGRazor (vanilla kept for normal launches).");
-                } else {
-                    log(result.timedOut ? "Launch result is unknown; re-checking the module state."
-                        : "Could not launch Pok\u00e9mon GO with PGRazor. See the output above.");
-                }
-                setBusy(false);
-                refresh();
-            });
-        }, "pgrazor-root-launch").start();
-    }
-
-    private void launchVanilla() {
-        if (busy || status == null || !status.gameInstalled) return;
-        Intent launch = gameLaunchIntent();
-        if (launch == null) return;
-        if (status.canToggle()) {
-            setInjection(false, launch);
-        } else {
-            boolean verifiedVanilla = status.rooted && !status.moduleInstalled() && !status.rebootNeeded;
-            openGame(launch, verifiedVanilla ? "Launched Pok\u00e9mon GO (vanilla)."
-                : "Launched Pok\u00e9mon GO (could not confirm vanilla).");
+        if (wantPGRazor) {
+            if (!status.injectionOff) {
+                openGame(launch, "Launched Pok\u00e9mon GO with PGRazor.");
+                return;
+            }
+            confirmSwitchAndLaunch(true, launch);
+            return;
         }
+        if (status.canToggle() && !status.injectionOff) {
+            confirmSwitchAndLaunch(false, launch);
+            return;
+        }
+        boolean verifiedVanilla = status.rooted && (!status.moduleInstalled() || (status.canToggle() && status.injectionOff)) && !status.rebootNeeded;
+        openGame(launch, verifiedVanilla ? "Launched Pok\u00e9mon GO (vanilla)." : "Launched Pok\u00e9mon GO.");
     }
 
-    private Intent gameLaunchIntent() {
-        Intent launch = getPackageManager().getLaunchIntentForPackage(InstallerConfig.GAME_PACKAGE);
-        if (launch == null) log("Could not launch Pok\u00e9mon GO (no launcher activity found).");
-        return launch;
+    private void confirmSwitchAndLaunch(boolean turnOn, Intent launch) {
+        new AlertDialog.Builder(this)
+            .setTitle(turnOn ? "Turn PGRazor on?" : "Turn PGRazor off?")
+            .setMessage(turnOn
+                ? "Pok\u00e9mon GO will close and reopen with PGRazor. PGRazor stays on until you turn it off."
+                : "Pok\u00e9mon GO will close and reopen without PGRazor. PGRazor stays off until you turn it back on.")
+            .setPositiveButton(turnOn ? "Turn on & launch" : "Turn off & launch", (dialog, which) -> setInjection(turnOn, launch))
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void openGame(Intent launch, String successLog) {
@@ -374,12 +367,8 @@ public final class InstallerActivity extends Activity {
         TileService.requestListeningState(this, new ComponentName(this, PGRazorTileService.class));
     }
 
-    private boolean canLaunchVanilla() {
-        return !busy && status != null && status.gameInstalled;
-    }
-
     private boolean canLaunchPGRazor() {
-        return canLaunchVanilla() && status.canToggle();
+        return !busy && status != null && status.gameInstalled && (status.moduleActive() || status.canToggle());
     }
 
     private void setBusy(boolean value) {
@@ -388,7 +377,7 @@ public final class InstallerActivity extends Activity {
         installButton.setEnabled(!value && status != null && status.canInstall());
         toggleButton.setEnabled(!value && status != null && status.canToggle());
         rebootButton.setEnabled(!value && status != null && status.rooted);
-        launchButton.setEnabled(canLaunchVanilla());
+        launchButton.setEnabled(!value && status != null && status.gameInstalled);
         launchPGRazorButton.setEnabled(canLaunchPGRazor());
     }
 
