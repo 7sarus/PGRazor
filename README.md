@@ -49,14 +49,14 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time |
 | --- | --- | --- | --- | --- |
-| `pr/walk-via-roads` | [`bda74e49`](https://github.com/7sarus/PGRazor/actions/runs/47676248668) | Merge upstream/main into feature/walk-via-roads | ❌ Failure | 2026-12-06 16:58 UTC (22:28 IST) |
-| `pr/walk-via-roads` | [`bda74e49`](https://github.com/7sarus/PGRazor/actions/runs/47676248623) | Merge upstream/main into feature/walk-via-roads | ✅ Success | 2026-12-06 16:58 UTC (22:28 IST) |
-| `pr/walk-via-roads` | [`8ccfbb84`](https://github.com/7sarus/PGRazor/actions/runs/47676002573) | docs: add walk via roads changelog and feature guide notes | ❌ Failure | 2026-12-06 16:55 UTC (22:25 IST) |
-| `pr/walk-via-roads` | [`8ccfbb84`](https://github.com/7sarus/PGRazor/actions/runs/47676002515) | docs: add walk via roads changelog and feature guide notes | ❌ Failure | 2026-12-06 16:55 UTC (22:25 IST) |
-| `main` | [`19a6e70f`](https://github.com/7sarus/PGRazor/actions/runs/47648350024) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-06 12:16 UTC (17:46 IST) |
-| `pr/joystick-size` | [`946a42bf`](https://github.com/7sarus/PGRazor/actions/runs/47646385044) | fix(joystick): scale with UI by default, clamp bounds, and scale lock icon | ✅ Success | 2026-12-06 11:55 UTC (17:25 IST) |
-| `main` | [`f1dd0667`](https://github.com/7sarus/PGRazor/actions/runs/47350916914) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-04 14:09 UTC (19:39 IST) |
-| `main` | [`9493dc51`](https://github.com/7sarus/PGRazor/actions/runs/47170708100) | feat(readme): add CI run time (UTC and IST) to CI table | ✅ Success | 2026-12-03 18:10 UTC (23:40 IST) |
+| `pr/walk-via-roads` | [`4c426982`](https://github.com/7sarus/PGRazor/actions/runs/47827988878) | fix(walk): cap distance, pace OSRM calls, fail bisection cleanly, abort cancel, and add privacy notice | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
+| `pr/root-status-log` | [`0c452d1f`](https://github.com/7sarus/PGRazor/actions/runs/47827991595) | docs: document Root installer status rows and scrollable log box | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
+| `pr/root-qs-tile` | [`3ec6863e`](https://github.com/7sarus/PGRazor/actions/runs/47827991309) | feat(root-installer): add PGRazor Quick Settings tile with state cache and stop prompt | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
+| `pr/vgp-status-toggle` | [`baa023aa`](https://github.com/7sarus/PGRazor/actions/runs/47695319545) | docs: document VGP status pill visibility toggle | ✅ Success | 2026-12-06 20:04 UTC (01:34 IST) |
+| `pr/root-launch-pogo` | [`742e3145`](https://github.com/7sarus/PGRazor/actions/runs/47693978790) | docs: document root installer launch controls and Quick Settings tile | ✅ Success | 2026-12-06 19:51 UTC (01:21 IST) |
+| `pr/vgp-overlay-long-press` | [`62655a22`](https://github.com/7sarus/PGRazor/actions/runs/47680762672) | docs: document VGP overlay long-press mode toggle | ✅ Success | 2026-12-06 17:42 UTC (23:12 IST) |
+| `pr/walk-via-roads` | [`1d68df39`](https://github.com/7sarus/PGRazor/actions/runs/47676539609) | Merge remote-tracking branch 'origin/main' into feature/walk-via-roads | ✅ Success | 2026-12-06 17:01 UTC (22:31 IST) |
+| `pr/walk-via-roads` | [`1d68df39`](https://github.com/7sarus/PGRazor/actions/runs/47676539633) | Merge remote-tracking branch 'origin/main' into feature/walk-via-roads | ❌ Failure | 2026-12-06 17:01 UTC (22:31 IST) |
 
 ## Repository layout
 
