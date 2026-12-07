@@ -49,6 +49,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time |
 | --- | --- | --- | --- | --- |
+| `pr/walk-via-roads` | [`4c426982`](https://github.com/7sarus/PGRazor/actions/runs/47827988878) | fix(walk): cap distance, pace OSRM calls, fail bisection cleanly, abort cancel, and add privacy notice | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
 | `pr/root-status-log` | [`0c452d1f`](https://github.com/7sarus/PGRazor/actions/runs/47827991595) | docs: document Root installer status rows and scrollable log box | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
 | `pr/root-qs-tile` | [`3ec6863e`](https://github.com/7sarus/PGRazor/actions/runs/47827991309) | feat(root-installer): add PGRazor Quick Settings tile with state cache and stop prompt | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
 | `pr/vgp-status-toggle` | [`baa023aa`](https://github.com/7sarus/PGRazor/actions/runs/47695319545) | docs: document VGP status pill visibility toggle | ✅ Success | 2026-12-06 20:04 UTC (01:34 IST) |
@@ -56,7 +57,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `pr/vgp-overlay-long-press` | [`62655a22`](https://github.com/7sarus/PGRazor/actions/runs/47680762672) | docs: document VGP overlay long-press mode toggle | ✅ Success | 2026-12-06 17:42 UTC (23:12 IST) |
 | `pr/walk-via-roads` | [`1d68df39`](https://github.com/7sarus/PGRazor/actions/runs/47676539609) | Merge remote-tracking branch 'origin/main' into feature/walk-via-roads | ✅ Success | 2026-12-06 17:01 UTC (22:31 IST) |
 | `pr/walk-via-roads` | [`1d68df39`](https://github.com/7sarus/PGRazor/actions/runs/47676539633) | Merge remote-tracking branch 'origin/main' into feature/walk-via-roads | ❌ Failure | 2026-12-06 17:01 UTC (22:31 IST) |
-| `pr/walk-via-roads` | [`bda74e49`](https://github.com/7sarus/PGRazor/actions/runs/47676248668) | Merge upstream/main into feature/walk-via-roads | ❌ Failure | 2026-12-06 16:58 UTC (22:28 IST) |
 
 ## Repository layout
 
