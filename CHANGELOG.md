@@ -5,7 +5,7 @@
 ### New features
 
 - **Root installer launch controls and Quick Settings tile:** Added **Launch Pokémon GO** (vanilla) and **Launch PGRazor** (one-shot DEX injection that keeps normal home-screen launches vanilla) to `PGRazor-Root.apk`, a **PGRazor** Quick Settings toggle tile with monochrome icon, colorized status rows, and a bordered scrollable log box.
-- **Walk via roads:** Added road-following walk option to World Map (Follow roads checkbox) and Game map tap modes 4/5, using OSRM foot/bike/driving with NoSegment snapping, rate-limit cooldowns, route caching, long-leg bisection and decimation. Falls back to a straight line when no road route is found.
+- **Walk via roads:** Added a **Follow roads** option to the World Map and road-walking options to **Game map tap** so walking paths follow real streets. Falls back to a straight line if no road route is found.
 
 ### Improvements & fixes
 
