@@ -14,14 +14,14 @@ const HOME_TITLE = 'PGRazor — smoother Pokémon GO sessions';
 const HOME_DESCRIPTION =
   'PGRazor is a compact, open-source Android interface for Pokémon GO: location controls, catching helpers, and optional automation. One APK for ARM64 Android phones and the MuMu emulator, no root required.';
 
-// Query-string routing for a static GitHub Pages build (base /PGRazor/):
+// Query-string routing for a static build (base /PGRazor/):
 //   ?guide=all  → the feature-guide index
 //   ?guide=<id> → one feature guide
 //   (no query)  → the marketing homepage
 // Each guide link is an ordinary <a> that changes the query, so the browser
 // does a full load of the same index.html. Reload, deep links, sharing, and the
-// back button all work without a client-side router, which keeps the static
-// Pages deploy dependency-free.
+// back button all work without a client-side router, keeping the static build
+// dependency-free.
 function readRoute() {
   if (typeof window === 'undefined') return { view: 'home' };
   const guide = new URLSearchParams(window.location.search).get('guide');

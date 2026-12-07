@@ -22,15 +22,9 @@ npm test
 
 The browser checks use the production preview server. Generated output, installed dependencies, and test receipts are ignored.
 
-## Publishing
-
-The `Website` workflow builds and checks pull requests. Changes to `website/` or the workflow on `main` also deploy to GitHub Pages. Repository Pages must use **GitHub Actions** as its source. Only the deployment job receives Pages write and OIDC permissions. It cannot publish APK releases or send release announcements.
-
-The Vite base path is `/PGRazor/`. Keep image links base-aware when adding screenshots. Download buttons point to GitHub's `/releases/latest` so publishing an APK does not require a website edit.
-
 ## Feature guides and routing
 
-The site has three views selected by a query string, so the static GitHub Pages deploy needs no client-side router and every link survives reload, sharing, and the back button:
+The site has three views selected by a query string, so the static build needs no client-side router and every link survives reload, sharing, and the back button:
 
 - no query — the marketing homepage (`Hero`, `Features`, `Cooldown`, `GetStarted`).
 - `?guide=all` — the feature-guide index (`GuideIndex`): the guides grouped by `category` with a text filter.

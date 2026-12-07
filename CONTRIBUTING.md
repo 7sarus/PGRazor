@@ -1,6 +1,6 @@
 # Contributing
 
-For the React showcase and its independent GitHub Pages workflow, see [website development](website/README.md). Website pushes publish the site, not an APK release.
+For the React showcase, see [website development](website/README.md).
 
 ## Pull-request expectations
 
