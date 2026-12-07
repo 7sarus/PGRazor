@@ -5,9 +5,12 @@
 ### New features
 
 - **Root installer launch controls and Quick Settings tile:** Added **Launch Pokémon GO** and **Launch PGRazor** buttons (open the game directly in the matching mode or ask before switching PGRazor on or off), a **PGRazor** Quick Settings toggle tile (with monochrome icon and confirmation before closing a running game), colorized status rows, and a bordered scrollable log box.
+- **VGP status overlay:** The status line under the VGP button can be turned off in Settings > Go Plus, Stops & Items > Virtual Go Plus. It still appears while VGP+ is paused, for example by a cooldown or an auto-off limit.
 - **Walk via roads:** Added a **Follow roads** option to the World Map and road-walking options to **Game map tap** so walking paths follow real streets. Falls back to a straight line if no road route is found.
 
 ### Improvements & fixes
+
+- **Virtual Go Plus overlay:** Long-pressing the VGP overlay button switches between PokéStops only and both Pokémon and PokéStops, while tapping still turns VGP on or off. The button and status pill show `STOPS`, `OFF·S`, and `(Stops)` when PokéStops-only mode is active.
 
 - **Shundo Sniper:** A spawn listed with its encounter ID is now checked about 2 seconds after the teleport instead of about 30, and one that already despawned is skipped at once. Spawns with an ID go first. Spawns listed without one still wait for the map. The time between teleports has a new 10 seconds choice, which is the default on a new install.
 - **Shundo Sniper access:** Shundo Sniper is now for members of the PGRazor Discord server. Sign in with Discord from its dialog; the sign-in opens Discord's own page in your browser.

@@ -256,6 +256,8 @@ public final class Control {
     public static boolean toggleVgpPokestopsOnly(){int opts=vgpOptions,next=(opts&3)==2?(opts|3):((opts&~1)|2);setVgpOptions(next);return (next&3)==2;}
     public static void setVgpReady(boolean ready,String status){vgpReady=ready;vgp.setStatus(status);}
     public static void setVgpStatus(String status){vgp.setStatus(status);}
+    /** True while VGP+ is refused, paused or held for a reason the player needs to see. */
+    public static boolean vgpStatusNeedsAttention(){return vgp.hasGuardReason()||(vgpEnabled&&!SmartCatchSettings.vgpHeldStatus().isEmpty());}
     /** A guard reason (cooldown pause/refusal), or the VGP+ auto off trigger's reason, is shown in place of a generic native status. */
     public static String vgpStatus(){String held=vgpEnabled?SmartCatchSettings.vgpHeldStatus():"";return held.isEmpty()?vgp.status():held;}
     /**

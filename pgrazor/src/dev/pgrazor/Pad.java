@@ -70,11 +70,9 @@ public final class Pad {
     private void showStickBanner(String message) {
         if (stickBanner == null || closed) return;
         handler.removeCallbacks(hideStickBanner);
-        boolean hint = message.indexOf('\n') >= 0;
-        stickBanner.setTextSize(hint ? 15 : 24);
         stickBanner.setText(message);
         stickBanner.setVisibility(View.VISIBLE);
-        handler.postDelayed(hideStickBanner, hint ? 3500 : 1800);
+        handler.postDelayed(hideStickBanner, 1800);
     }
 
     private int dp(float x){return SettingsUi.dp(activity,x);}
@@ -188,7 +186,6 @@ public final class Pad {
 
         vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{toggleVgpPokestopsOnly();return true;});
         vgpActivity=text("VGP",12,ink());vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        vgpActivity.setContentDescription("VGP status; tap to hide");vgpActivity.setOnClickListener(v->{Control.setVgpStatusOverlay(false);showStickBanner("VGP status hidden\nRe-enable in Settings > Go Plus, Stops & Items > VGP status overlay");refresh();});
         FrameLayout.LayoutParams vgpLayout=new FrameLayout.LayoutParams(dp(220),-2,Gravity.TOP|Gravity.LEFT);vgpLayout.leftMargin=dp(12);vgpLayout.topMargin=dp(216);overlays.addView(vgpActivity,vgpLayout);vgpActivity.setVisibility(View.GONE);
         buddyEmotionStatus=text("EP: waiting",12,ink());buddyEmotionStatus.setPadding(dp(10),dp(6),dp(10),dp(6));buddyEmotionStatus.setMaxLines(3);
         FrameLayout.LayoutParams buddyEpLayout=new FrameLayout.LayoutParams(dp(240),-2,Gravity.TOP|Gravity.LEFT);buddyEpLayout.leftMargin=dp(12);buddyEpLayout.topMargin=dp(265);overlays.addView(buddyEmotionStatus,buddyEpLayout);buddyEmotionStatus.setVisibility(View.GONE);
@@ -499,7 +496,7 @@ public final class Pad {
             }
             if(vgpToggle!=null&&look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.invalidate();}
             if(vgpActivity!=null){
-                if(!showStatus){
+                if(!showStatus&&!Control.vgpStatusNeedsAttention()){
                     if(vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
                 }else{
                     boolean becameVisible=vgpActivity.getVisibility()!=View.VISIBLE;
