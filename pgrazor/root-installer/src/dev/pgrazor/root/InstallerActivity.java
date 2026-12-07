@@ -185,6 +185,7 @@ public final class InstallerActivity extends Activity {
                     }
                 }
                 setBusy(false);
+                RootTileCache.save(InstallerActivity.this, detected);
                 notifyTile();
             });
         }, "pgrazor-root-detect").start();
@@ -262,6 +263,9 @@ public final class InstallerActivity extends Activity {
             handler.post(() -> {
                 if (!result.output.isEmpty()) log(result.output);
                 if (result.ok()) {
+                    target.injectionOff = !on;
+                    RootTileCache.save(InstallerActivity.this, target);
+                    notifyTile();
                     if (launchAfter != null) {
                         openGame(launchAfter, on
                             ? "PGRazor is on \u2014 launched Pok\u00e9mon GO."

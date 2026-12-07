@@ -51,7 +51,7 @@ manager before `customize.sh` runs, so the live module is the single source of t
   game package so its version/signature are visible on Android 11+. `versionCode`/`versionName` are
   overwritten per build.
 - `src/dev/pgrazor/root/InstallerActivity.java` — programmatic installer UI with colorized status rows, scrollable log box, and launch controls.
-- `src/dev/pgrazor/root/PGRazorTileService.java` & `res/drawable/ic_qs_pgrazor.xml` — Quick Settings tile and monochrome vector icon for toggling PGRazor On/Off.
+- `src/dev/pgrazor/root/PGRazorTileService.java`, `RootTileCache.java`, & `res/drawable/ic_qs_pgrazor.xml` — Quick Settings tile, boot-scoped state cache, and monochrome vector icon for toggling PGRazor On/Off.
 - `src/dev/pgrazor/root/RootStatus.java` — detection, honest status, install, and reboot.
 - `src/dev/pgrazor/root/RootModuleState.java` & `src/dev/pgrazor/root/RootToggleCommand.java` — pure module/tile state parsing and bounded toggle shell scripts.
 - `src/dev/pgrazor/root/RestartActivity.java` ? foreground account-switch restart, with an OS-verified calling-package check and no root commands.

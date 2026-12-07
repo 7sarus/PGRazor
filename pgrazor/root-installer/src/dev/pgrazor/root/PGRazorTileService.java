@@ -1,5 +1,6 @@
 package dev.pgrazor.root;
 
+import android.app.AlertDialog;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Handler;
@@ -45,11 +46,18 @@ public final class PGRazorTileService extends TileService {
     }
 
     private void refreshTile(boolean requireListening) {
-        if (toggling.get() || worker.isShutdown()) return;
+        if (toggling.get()) return;
+        RootTileCache.Snapshot cached = RootTileCache.load(this);
+        if (cached.valid) {
+            applyValues(cached.rooted, cached.installed, cached.canToggle, cached.injectionOff);
+            return;
+        }
+        if (worker.isShutdown()) return;
         try {
             worker.execute(() -> {
                 if ((requireListening && !listening) || toggling.get()) return;
                 RootStatus detected = RootStatus.detect(this);
+                RootTileCache.save(this, detected);
                 handler.post(() -> {
                     if ((!requireListening || listening) && !toggling.get()) applyStatus(detected);
                 });
@@ -59,24 +67,27 @@ public final class PGRazorTileService extends TileService {
 
     private void startToggle() {
         if (worker.isShutdown() || !toggling.compareAndSet(false, true)) return;
-        Tile tile = getQsTile();
-        if (tile != null && Build.VERSION.SDK_INT >= 29) {
-            tile.setSubtitle("Switching\u2026");
-            tile.updateTile();
-        }
+        setSwitchingSubtitle();
         try {
             worker.execute(() -> {
                 try {
                     RootStatus current = RootStatus.detect(this);
-                    if (current.canToggle()) {
-                        boolean turnOn = current.injectionOff;
-                        if (current.setInjection(turnOn).ok()) {
-                            current.injectionOff = !turnOn;
-                        } else {
-                            current = RootStatus.detect(this);
-                        }
+                    RootTileCache.save(this, current);
+                    if (!current.canToggle()) {
+                        final RootStatus resolved = current;
+                        handler.post(() -> applyStatus(resolved));
+                        return;
                     }
-                    final RootStatus resolved = current;
+                    boolean turnOn = current.injectionOff;
+                    if (!turnOn && current.gameRunning) {
+                        final RootStatus resolved = current;
+                        handler.post(() -> {
+                            applyStatus(resolved);
+                            confirmTurnOff(resolved);
+                        });
+                        return;
+                    }
+                    RootStatus resolved = runToggle(current, turnOn);
                     handler.post(() -> applyStatus(resolved));
                 } finally {
                     toggling.set(false);
@@ -87,7 +98,61 @@ public final class PGRazorTileService extends TileService {
         }
     }
 
+    private void confirmTurnOff(RootStatus target) {
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Turn PGRazor off?")
+                .setMessage("Pok\u00e9mon GO is running and will be closed. Turn PGRazor off?")
+                .setPositiveButton("Turn off", (d, w) -> performConfirmedToggle(target, false))
+                .setNegativeButton("Cancel", null)
+                .create();
+            showDialog(dialog);
+        } catch (RuntimeException ignored) {
+            applyStatus(target);
+        }
+    }
+
+    private void performConfirmedToggle(RootStatus target, boolean turnOn) {
+        if (worker.isShutdown() || !toggling.compareAndSet(false, true)) return;
+        setSwitchingSubtitle();
+        try {
+            worker.execute(() -> {
+                try {
+                    RootStatus resolved = runToggle(target, turnOn);
+                    handler.post(() -> applyStatus(resolved));
+                } finally {
+                    toggling.set(false);
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            toggling.set(false);
+        }
+    }
+
+    private RootStatus runToggle(RootStatus current, boolean turnOn) {
+        RootStatus resolved = current;
+        if (current.setInjection(turnOn).ok()) {
+            resolved.injectionOff = !turnOn;
+        } else {
+            resolved = RootStatus.detect(this);
+        }
+        RootTileCache.save(this, resolved);
+        return resolved;
+    }
+
+    private void setSwitchingSubtitle() {
+        Tile tile = getQsTile();
+        if (tile != null && Build.VERSION.SDK_INT >= 29) {
+            tile.setSubtitle("Switching\u2026");
+            tile.updateTile();
+        }
+    }
+
     private void applyStatus(RootStatus status) {
+        applyValues(status.rooted, status.moduleInstalled(), status.canToggle(), status.injectionOff);
+    }
+
+    private void applyValues(boolean rooted, boolean installed, boolean canToggle, boolean injectionOff) {
         Tile tile = getQsTile();
         if (tile == null) return;
         tile.setLabel("PGRazor");
@@ -95,12 +160,11 @@ public final class PGRazorTileService extends TileService {
             int iconId = getResources().getIdentifier("ic_qs_pgrazor", "drawable", getPackageName());
             if (iconId != 0) tile.setIcon(Icon.createWithResource(this, iconId));
         }
-        int resolvedState = RootModuleState.tileState(status.canToggle(), status.injectionOff);
+        int resolvedState = RootModuleState.tileState(canToggle, injectionOff);
         tile.setState(resolvedState == 2 ? Tile.STATE_ACTIVE
             : (resolvedState == 1 ? Tile.STATE_INACTIVE : Tile.STATE_UNAVAILABLE));
         if (Build.VERSION.SDK_INT >= 29) {
-            tile.setSubtitle(RootModuleState.tileSubtitle(
-                status.rooted, status.moduleInstalled(), status.canToggle(), status.injectionOff));
+            tile.setSubtitle(RootModuleState.tileSubtitle(rooted, installed, canToggle, injectionOff));
         }
         tile.updateTile();
     }
