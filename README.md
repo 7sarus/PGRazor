@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time |
 | --- | --- | --- | --- | --- |
+| `main` | [`2f51daac`](https://github.com/7sarus/PGRazor/actions/runs/47891138473) | fix(vgp): backport PR #46 status pill attention guard and PR #44 docs | ✅ Success | 2026-12-07 18:29 UTC (23:59 IST) |
 | `main` | [`99d08b73`](https://github.com/7sarus/PGRazor/actions/runs/47878680301) | docs: remove remaining GitHub Pages website deployment references | ✅ Success | 2026-12-07 17:25 UTC (22:55 IST) |
 | `main` | [`45569101`](https://github.com/7sarus/PGRazor/actions/runs/47876746277) | ci: remove GitHub Pages deployment workflow | ✅ Success | 2026-12-07 17:16 UTC (22:46 IST) |
 | `main` | [`8327733a`](https://github.com/7sarus/PGRazor/actions/runs/47862931282) | docs(readme): credit upstream PGRazor origin and add project links | ✅ Success | 2026-12-07 16:09 UTC (21:39 IST) |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `pr/root-status-log` | [`0c452d1f`](https://github.com/7sarus/PGRazor/actions/runs/47827991595) | docs: document Root installer status rows and scrollable log box | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
 | `pr/root-qs-tile` | [`3ec6863e`](https://github.com/7sarus/PGRazor/actions/runs/47827991309) | feat(root-installer): add PGRazor Quick Settings tile with state cache and stop prompt | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) |
 | `pr/vgp-status-toggle` | [`baa023aa`](https://github.com/7sarus/PGRazor/actions/runs/47695319545) | docs: document VGP status pill visibility toggle | ✅ Success | 2026-12-06 20:04 UTC (01:34 IST) |
-| `pr/root-launch-pogo` | [`742e3145`](https://github.com/7sarus/PGRazor/actions/runs/47693978790) | docs: document root installer launch controls and Quick Settings tile | ✅ Success | 2026-12-06 19:51 UTC (01:21 IST) |
 
 ## Repository layout
 
