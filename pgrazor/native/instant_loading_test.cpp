@@ -107,6 +107,13 @@ int main() {
     assert(!t.poll(true, true, true, 35.6782, 139.6503, 10000));
     assert(t.pending);
     assert(t.poll(true, true, true, 35.6782, 139.6503, 11000));
+    t.record_attempt(11000, 3000, true);
+
+    // Skipping poll during a transient stale snapshot preserves was_enabled so recovery
+    // does not fire an unsolicited refresh unless coordinates jumped.
+    assert(!t.poll(true, true, true, 35.6782, 139.6503, 15000));
+    assert(!t.pending);
+    assert(t.poll(true, true, true, 35.6805, 139.6503, 16000));
   }
 
   std::puts("instant_loading_test: PASS");

@@ -164,6 +164,7 @@ void event(const std::string &message) {
 }
 
 struct TransportState {
+  bool fresh = false;
   bool enabled = false;
   bool active = false;
   bool has_coords = false;
@@ -178,10 +179,11 @@ TransportState read_transport() {
   char text[16]{};
   uint32_t len = 0;
   double lat = 0.0, lon = 0.0;
-  int active = 0, has_lat = 0, has_lon = 0;
+  int active = 0, map = 0, has_lat = 0, has_lon = 0;
   if (tr->sample(&a) || !a.snapshot_fresh || a.fault) return state;
   if (tr->get_string(31, text, sizeof(text), &len) != 0) return state;
   const int rc_active = tr->get_bool(3, &active);
+  const int rc_map = tr->get_bool(38, &map);
   const int rc_lat = tr->get_double(0, &lat, &has_lat);
   const int rc_lon = tr->get_double(1, &lon, &has_lon);
   if (tr->sample(&b) || !b.snapshot_fresh || b.fault || a.snapshot_seq != b.snapshot_seq ||
@@ -189,8 +191,9 @@ TransportState read_transport() {
     return state;
   }
   const Config cfg = parse(text, len);
+  state.fresh = true;
   state.enabled = cfg.valid && cfg.enabled;
-  state.active = rc_active == 0 && active == 1;
+  state.active = rc_active == 0 && active == 1 && rc_map == 0 && map == 1;
   if (rc_lat == 0 && rc_lon == 0 && has_lat && has_lon && valid_coord(lat, lon)) {
     state.has_coords = true;
     state.lat = lat;
@@ -286,11 +289,14 @@ bool trigger_refresh(void *handler) {
 }
 
 void apply(const TransportState &st, uint64_t now) {
-  if (!st.enabled && !held() && !handler_root && !tracker.was_enabled) return;
+  if (!st.enabled && !held() && !handler_root) {
+    if (st.fresh) tracker.reset_session();
+    return;
+  }
 
   void *handler = ensure_handler();
   if (!handler) {
-    if (!st.enabled) tracker.reset_session();
+    if (!st.enabled && st.fresh) tracker.reset_session();
     return;
   }
 
@@ -299,7 +305,7 @@ void apply(const TransportState &st, uint64_t now) {
   if (!throttle_ptr || klass(throttle_ptr) != throttle_class) {
     if (!st.enabled) {
       drop_handler();
-      tracker.reset_session();
+      if (st.fresh) tracker.reset_session();
     }
     return;
   }
@@ -336,7 +342,7 @@ void apply(const TransportState &st, uint64_t now) {
     return;
   }
 
-  tracker.reset_session();
+  if (st.fresh) tracker.reset_session();
   if (changed) {
     char msg[160];
     std::snprintf(msg, sizeof(msg), "restored min %.1fs, max %.1fs, dist %.1fm",
@@ -360,7 +366,10 @@ void pgr_instant_loading_tick(uint64_t tid, const PgrSharedMetadataOutput *) {
   next_apply = now + kApplyEveryMs;
 
   const TransportState st = read_transport();
-  if (!st.enabled && !held() && !handler_root && !tracker.was_enabled) return;
+  if (!st.enabled && !held() && !handler_root) {
+    if (st.fresh) tracker.reset_session();
+    return;
+  }
 
   try {
     if (!initialized) {
