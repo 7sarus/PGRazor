@@ -2,15 +2,24 @@
 
 ## Unreleased
 
+## v1.0.0-b.446
+
+[Full release notes](docs/releases/v1.0.0-b.446.md)
+
 ### New features
 
-- **Root installer launch controls and Quick Settings tile:** Added **Launch Pokémon GO** and **Launch PGRazor** buttons (open the game directly in the matching mode or ask before switching PGRazor on or off), a **PGRazor** Quick Settings toggle tile (with monochrome icon and confirmation before closing a running game), colorized status rows, and a bordered scrollable log box.
-- **Walk via roads:** Added a **Follow roads** option to the World Map and road-walking options to **Game map tap** so walking paths follow real streets. Falls back to a straight line if no road route is found.
-- **Friends:** Bulk add friends by code, or from the PGRazor pool once you share yours. Can auto-accept requests, and prune inactive friends after a review.
+- **Friends automation:** Bulk add friends by code or from the PGRazor pool once you share yours, auto-accept incoming friend requests, and prune inactive friends after a review.
+- **External gamepad support:** Control player movement and camera interactions using a connected Bluetooth or USB controller.
+- **Walk via roads:** Added a **Follow roads** option to the World Map and road-walking options to **Game map tap** so walking paths follow real streets, falling back to a straight line if no road route is found.
+- **Root installer launch controls & Quick Settings tile:** Added **Launch Pokémon GO** and **Launch PGRazor** buttons (matching active mode or prompting before switching), a **PGRazor** Quick Settings toggle tile with confirmation before closing a running game, colorized status rows, and a bordered scrollable log box.
+- **VGP status overlay & PokéStops-only toggle:** Added a switch to hide the VGP status pill (while still showing cooldown or limit pauses) and long-press on the VGP overlay button to toggle PokéStops-only mode (`STOPS`, `OFF·S`).
 
 ### Improvements & fixes
 
-- **Virtual Go Plus overlay:** Long-pressing the VGP overlay button switches between PokéStops only and both Pokémon and PokéStops, while tapping still turns VGP on or off. The button and status pill show `STOPS`, `OFF·S`, and `(Stops)` when PokéStops-only mode is active.
+- **Upstream v0.3.15:** Added transparent scaled joystick disc & dp size setting, faster encounter-ID Shundo Sniper checks with distance limit and Discord member sign-in, simultaneous VGP+ catches and spins, multi-window VGP+ auto off/on triggers (1 h / 24 h / 7 d), Ultra Ball + Golden Razz for legendary/mythical/Ultra Beast Pokémon, quick-menu Transfer catches toggle, Auto-transfer minimum level, Evolve first max candy limit, map-tap cooldown logging & transfer-stall fix, preserved research descriptions, and expanded Settings backups ([notes](docs/releases/v0.3.15.md)).
+- **Upstream v0.3.14:** Enabled VGP+ and passive catching/battle/healing/gym features on your real location when Location spoofing is off, shared Favorites across accounts with Global settings on, picked up to three ordered VGP+ standard berries (including Silver Pinap), and hardened EZ Button Dailies and Send & Open Gifts ([notes](docs/releases/v0.3.14.md)).
+- **Upstream v0.3.13:** Updated game support to Pokémon GO `0.441.0`, added Proximity pocket mode, extra Skip Cutscenes skips, Send & Open Gifts / Only shinies quick-menu entries, slower VGP+ catch speeds, 30-minute Daily Incense option, expanded `pokemon-dump.json` metadata, and Mateo/Mega/IV-panel fixes ([notes](docs/releases/v0.3.13.md)).
+- **Upstream v0.3.12:** Added Nearby unified feed overlay, Sync location across accounts, LivePokeMap refresh pacing & Global radius backup fix, Vivillon postcard pinning for Mateo, per-frame native optimizations, and run log export fixes ([notes](docs/releases/v0.3.12.md)).
 
 ## v1.0.0-b.319
 
