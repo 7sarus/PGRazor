@@ -11,8 +11,9 @@ import urllib.error
 import urllib.request
 
 HEADING = '## Latest CI builds'
-HEADER = '| Branch | Commit | Last feature | Result | Run time |'
-SEPARATOR = '| --- | --- | --- | --- | --- |'
+HEADER = '| Branch | Commit | Last feature | Result | Run time | Download |'
+SEPARATOR = '| --- | --- | --- | --- | --- | --- |'
+ANDROID_ARTIFACT_NAME = 'PGRazor-android'
 DEFAULT_LIMIT = 8
 
 RESULTS = {
@@ -25,6 +26,9 @@ RESULTS = {
 }
 SKIPPED_CONCLUSIONS = {'skipped', 'neutral'}
 RUN_URL_IN_ROW = re.compile(r'\]\((https://[^)\s]+)\)')
+HTTPS_URL = re.compile(r'https://[^\s|()\[\]]+')
+ARTIFACT_URL = re.compile(r'https://[^\s|()\[\]]+/actions/runs/[0-9]+/artifacts/[0-9]+')
+RUN_ID_URL = re.compile(r'^(https://[^/]+)/([^/]+/[^/]+)/actions/runs/([0-9]+)(?:/.*)?$')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,11 +56,26 @@ def format_sha(sha):
     return cleaned[:8]
 
 
-def validate_run_url(run_url):
-    cleaned = run_url.strip()
-    if not re.fullmatch(r'https://[^\s|()\[\]]+', cleaned):
-        raise ValueError(f'Invalid workflow run URL: {run_url!r}')
+def _validate_url(url, pattern, label):
+    cleaned = (url or '').strip()
+    if not pattern.fullmatch(cleaned):
+        raise ValueError(f'Invalid {label}: {url!r}')
     return cleaned
+
+
+def validate_run_url(run_url):
+    return _validate_url(run_url, HTTPS_URL, 'workflow run URL')
+
+
+def validate_download_url(download_url):
+    return _validate_url(download_url, ARTIFACT_URL, 'artifact download URL')
+
+
+def format_download(download_url=None):
+    cleaned = (download_url or '').strip()
+    if not cleaned:
+        return '—'
+    return f'[{ANDROID_ARTIFACT_NAME}]({validate_download_url(cleaned)})'
 
 
 def format_feature(message):
@@ -97,17 +116,21 @@ def format_run_time(value):
     return f'{utc:%Y-%m-%d %H:%M} UTC ({ist:%H:%M} IST)'
 
 
+def _github_get_json(url, token):
+    headers = {
+        'User-Agent': 'PGRazor-readme-ci-updater',
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+    }
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=30) as response:
+        return json.load(response)
+
+
 def fetch_commit_message(repo, sha, token=None, root=None):
     if repo and token:
         url = f'https://api.github.com/repos/{repo}/commits/{sha}'
-        headers = {
-            'User-Agent': 'PGRazor-readme-ci-updater',
-            'Accept': 'application/vnd.github+json',
-            'Authorization': 'Bearer ' + token,
-        }
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.build_opener(NoRedirect()).open(req, timeout=30) as response:
-            data = json.load(response)
+        data = _github_get_json(url, token)
         message = (data.get('commit') or {}).get('message', '')
         if message.strip():
             return message
@@ -123,7 +146,24 @@ def fetch_commit_message(repo, sha, token=None, root=None):
     raise ValueError(f'Could not resolve commit message for {sha}')
 
 
-def build_row(*, branch, sha, run_url, feature, conclusion, run_time=None, **aliases):
+def fetch_android_artifact_url(repo, run_url, token=None):
+    match = RUN_ID_URL.fullmatch((run_url or '').strip())
+    target_repo = (repo or (match.group(2) if match else '')).strip()
+    if not (match and target_repo and token):
+        return ''
+    origin, _, run_id = match.groups()
+    url = f'https://api.github.com/repos/{target_repo}/actions/runs/{run_id}/artifacts?per_page=100'
+    data = _github_get_json(url, token)
+    for artifact in data.get('artifacts') or ():
+        if artifact.get('name') != ANDROID_ARTIFACT_NAME or artifact.get('expired'):
+            continue
+        artifact_id = artifact.get('id')
+        if isinstance(artifact_id, int) and not isinstance(artifact_id, bool) and artifact_id > 0:
+            return f'{origin}/{target_repo}/actions/runs/{run_id}/artifacts/{artifact_id}'
+    return ''
+
+
+def build_row(*, branch, sha, run_url, feature, conclusion, run_time=None, download_url=None, **aliases):
     result = format_result(conclusion)
     if result is None:
         return None
@@ -138,11 +178,12 @@ def build_row(*, branch, sha, run_url, feature, conclusion, run_time=None, **ali
         f'| [`{format_sha(sha)}`]({validate_run_url(run_url)}) '
         f'| {format_feature(feature)} '
         f'| {result} '
-        f'| {time_cell} |'
+        f'| {time_cell} '
+        f'| {format_download(download_url)} |'
     )
 
 
-def update_readme_text(text, *, branch, sha, run_url, feature, conclusion, limit=DEFAULT_LIMIT, run_time=None, **aliases):
+def update_readme_text(text, *, branch, sha, run_url, feature, conclusion, limit=DEFAULT_LIMIT, run_time=None, download_url=None, **aliases):
     if limit <= 0:
         raise ValueError('Row limit must be positive')
     new_row = build_row(
@@ -152,6 +193,7 @@ def update_readme_text(text, *, branch, sha, run_url, feature, conclusion, limit
         feature=feature,
         conclusion=conclusion,
         run_time=run_time,
+        download_url=download_url,
         **aliases,
     )
     if new_row is None:
@@ -190,7 +232,7 @@ def update_readme_text(text, *, branch, sha, run_url, feature, conclusion, limit
     return newline.join(updated_lines) + trailing
 
 
-def update_readme_file(readme_path, *, branch, sha, run_url, feature, conclusion, limit=DEFAULT_LIMIT, run_time=None, **aliases):
+def update_readme_file(readme_path, *, branch, sha, run_url, feature, conclusion, limit=DEFAULT_LIMIT, run_time=None, download_url=None, **aliases):
     path = Path(readme_path)
     original = path.read_text(encoding='utf-8')
     updated = update_readme_text(
@@ -202,6 +244,7 @@ def update_readme_file(readme_path, *, branch, sha, run_url, feature, conclusion
         conclusion=conclusion,
         limit=limit,
         run_time=run_time,
+        download_url=download_url,
         **aliases,
     )
     if updated != original:
@@ -219,6 +262,7 @@ def main(argv=None):
     parser.add_argument('--feature', default=os.environ.get('CI_COMMIT_MESSAGE', ''))
     parser.add_argument('--conclusion', default=os.environ.get('CI_CONCLUSION', ''))
     parser.add_argument('--run-time', '--run-created-at', '--created-at', dest='run_time', default=os.environ.get('CI_RUN_TIME') or os.environ.get('CI_CREATED_AT') or os.environ.get('CI_RUN_CREATED_AT', ''))
+    parser.add_argument('--download-url', default=os.environ.get('CI_DOWNLOAD_URL', ''))
     parser.add_argument('--limit', type=int, default=DEFAULT_LIMIT)
     args = parser.parse_args(argv)
 
@@ -226,15 +270,21 @@ def main(argv=None):
         print(f'Skipping README CI table update for conclusion {args.conclusion!r}.')
         return 0
 
+    token = os.environ.get('GITHUB_TOKEN')
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
     feature = args.feature
     if not feature.strip():
         format_sha(args.sha)
         feature = fetch_commit_message(
-            os.environ.get('GITHUB_REPOSITORY', ''),
+            repo,
             args.sha.strip(),
-            token=os.environ.get('GITHUB_TOKEN'),
+            token=token,
             root=Path(args.readme).resolve().parent,
         )
+
+    download_url = args.download_url
+    if not download_url.strip() and args.conclusion.strip().lower() == 'success':
+        download_url = fetch_android_artifact_url(repo, args.run_url, token=token)
 
     changed = update_readme_file(
         args.readme,
@@ -245,6 +295,7 @@ def main(argv=None):
         conclusion=args.conclusion,
         limit=args.limit,
         run_time=args.run_time,
+        download_url=download_url,
     )
     print('Updated README CI table.' if changed else 'README CI table already up to date.')
     return 0
