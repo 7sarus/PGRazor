@@ -13,10 +13,14 @@ public final class ControlSettingsReloadTest {
         Method load=Control.class.getDeclaredMethod("loadSettings",android.app.Application.class);
         if(Control.gymRepeatEnabled())throw new AssertionError("Gym repeat should default off");
         if(Control.localTimeOverlay())throw new AssertionError("Local clock should default off");
+        if(Control.instantLoading())throw new AssertionError("Instant map loading should default off");
         if(!Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay should default on");
         load.setAccessible(true); load.invoke(null,app);
         Control.setGymRepeatEnabled(true);
         Control.setLocalTimeOverlay(true);
+        Control.setInstantLoading(true);
+        if(!"true".equals(Control.exportSettings().getProperty("instantLoading")))
+            throw new AssertionError("Export missed instant map loading toggle");
         if(!"true".equals(Control.exportSettings().getProperty("localTimeOverlay")))
             throw new AssertionError("Export missed local clock toggle");
         if(!"true".equals(Control.exportSettings().getProperty("gymRepeatEnabled")))
@@ -28,9 +32,10 @@ public final class ControlSettingsReloadTest {
         java.util.Properties incoming=new java.util.Properties();
         incoming.setProperty("localTimeOverlay","false");
         incoming.setProperty("vgpStatusOverlay","false");
-        incoming.setProperty("idleWalking","false"); incoming.setProperty("battleOptions","5"); incoming.setProperty("autoBerry","701"); incoming.setProperty("gymRepeatEnabled","false");
+        incoming.setProperty("idleWalking","false"); incoming.setProperty("battleOptions","5"); incoming.setProperty("autoBerry","701"); incoming.setProperty("gymRepeatEnabled","false"); incoming.setProperty("instantLoading","false");
         Control.importSettings(app,incoming,9.3); Control.flushSettings(5000);
         if(Control.idleWalking())throw new AssertionError("Idle walking import did not apply false");
+        if(Control.instantLoading())throw new AssertionError("Instant map loading import did not apply false");
         if(Control.gymRepeatEnabled())throw new AssertionError("Gym repeat import did not apply false");
         if(Control.localTimeOverlay())throw new AssertionError("Local clock import did not apply false");
         if(Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay import did not apply false");

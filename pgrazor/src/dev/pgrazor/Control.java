@@ -207,6 +207,10 @@ public final class Control {
     }
     public static boolean spawnBooster(){return spawnBooster;}
     public static void setSpawnBooster(boolean enabled){spawnRangeAt=0;spawnBooster=enabled;saveSettings();}
+    private static volatile boolean instantLoading;
+    public static boolean instantLoading(){return instantLoading;}
+    public static void setInstantLoading(boolean enabled){instantLoading=enabled;saveSettings();event("instant-loading-setting",enabled?"ON":"OFF");}
+    public static String instantLoadingConfig(){return "I1|"+(instantLoading?1:0);}
     public static void setSpawnReady(boolean ready){spawnReady=ready;if(!ready)spawnRangeAt=0;}
     public static boolean spawnAllowed(){return spawnReady&&quickSummaryReady()&&hostLive();}
     private static volatile int giftOptions;
@@ -1472,6 +1476,7 @@ public final class Control {
                 encounterCounter=Boolean.parseBoolean(p.getProperty("encounterCounter","true"));encounterOverlay=Boolean.parseBoolean(p.getProperty("encounterOverlay","false"));
                 quickSummaryEnabled=Boolean.parseBoolean(p.getProperty("autoDismiss","false"));
                 spawnBooster=Boolean.parseBoolean(p.getProperty("spawnBooster","false"));
+                instantLoading=Boolean.parseBoolean(p.getProperty("instantLoading","false"));
                 try{giftOptions=Integer.parseInt(p.getProperty("giftOptions","0"));}catch(NumberFormatException ignored){giftOptions=0;}
                 if(giftOptions<0||giftOptions>7)giftOptions=0;
                 // VGP active state is runtime only: always start OFF, ignoring any legacy persisted vgpEnabled.
@@ -1649,6 +1654,7 @@ public final class Control {
         p.setProperty("quickMenuOrder",quickMenuOrderText());
         p.setProperty("idleWalking",String.valueOf(idleWalking));
         p.setProperty("spawnBooster",String.valueOf(spawnBooster));
+        p.setProperty("instantLoading",String.valueOf(instantLoading));
         p.setProperty("giftOptions",String.valueOf(giftOptions));
         p.setProperty("vgpOverlay",String.valueOf(vgpOverlay));
         p.setProperty("vgpStatusOverlay",String.valueOf(vgpStatusOverlay));

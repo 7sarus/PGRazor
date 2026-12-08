@@ -144,6 +144,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Idle walking", "Walk in a circle when the joystick is idle. Speed 0 pauses it.");
         put(DESCRIPTIONS, "Game map tap", "Choose what a single or double tap on the game map does, including walk via roads.");
         put(DESCRIPTIONS, "Spawn booster (80 m)", "Load nearby Pokémon sooner. Can cause lag in busy areas.");
+        put(DESCRIPTIONS, "Instant map loading", "Refresh nearby map spawns up to every 5 seconds or 10 meters, and fetch right away after teleporting.");
         put(DESCRIPTIONS, "Cooldown overlay", "Show the estimated catch cooldown timer on the map.");
         put(DESCRIPTIONS, "Skip teleport confirmation", "Teleport right away without the cooldown dialog.");
         put(DESCRIPTIONS, "Cooldown history", "Review recent cooldown actions and locations.");
@@ -308,5 +309,6 @@ final class SettingsSearch {
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
         put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
         put(SYNONYMS, "Shundo Sniper (Experimental)", "shundo sniper teleport shiny");
+        put(SYNONYMS, "Instant map loading", "instant loading map refresh spawns fetch throttle fast");
     }
 }
