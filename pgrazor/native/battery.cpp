@@ -1,5 +1,4 @@
 #include "battery.h"
-#include "battery_config.h"
 #include "game_bindings.h"
 #include "hook_engine.h"
 #include "runtime_bootstrap.h"
@@ -34,6 +33,7 @@ constexpr int kFrameRate=20;
 constexpr float kDarkRenderScale=0.25f;
 uint64_t clock_ms(){timespec t{};clock_gettime(CLOCK_BOOTTIME,&t);return uint64_t(t.tv_sec)*1000+t.tv_nsec/1000000;}
 template<class F>F fn(const void *p){require(p,"missing runtime export");return reinterpret_cast<F>(const_cast<void*>(p));}
+void *try_klass(void *o){return (o&&boot.runtime.object_get_class)?reinterpret_cast<void*(*)(void*)>(const_cast<void*>(boot.runtime.object_get_class))(o):nullptr;}
 void *klass(void *o){require(o,"null object");return fn<void*(*)(void*)>(boot.runtime.object_get_class)(o);}
 const PgrMetaApi *metadata(){const auto *api=static_cast<const PgrMetaApi*>(pgrazor_runtime_metadata_api(1));require(api&&api->resolve_class&&api->validate_method,"metadata API");return api;}
 void *cls(const char *ns,const char *name){
@@ -54,11 +54,17 @@ void *opt_method(void *k,const char *name,int count){
  return (m&&fn<unsigned(*)(void*)>(boot.meta.method_get_param_count)(m)==unsigned(count))?m:nullptr;
 }
 bool try_invoke(void *m,void *o,void **args=nullptr,void **out=nullptr){
- void *ex=nullptr;void *v=fn<void*(*)(void*,void*,void**,void**)>(boot.runtime.runtime_invoke)(m,o,args,&ex);
+ if(!m||!boot.runtime.runtime_invoke)return false;
+ void *ex=nullptr;void *v=reinterpret_cast<void*(*)(void*,void*,void**,void**)>(const_cast<void*>(boot.runtime.runtime_invoke))(m,o,args,&ex);
  if(out)*out=v;return !ex;
 }
 void *invoke(void *m,void *o,void **args=nullptr){void *v=nullptr;require(try_invoke(m,o,args,&v),"managed call failed");return v;}
-template<class T>T unbox(void *o){require(o,"null result");T v{};auto p=fn<void*(*)(void*)>(boot.runtime.object_unbox)(o);require(p,"boxed value");std::memcpy(&v,p,sizeof(v));return v;}
+template<class T>bool try_unbox(void *o,T *out){
+ if(!o||!boot.runtime.object_unbox)return false;
+ void *p=reinterpret_cast<void*(*)(void*)>(const_cast<void*>(boot.runtime.object_unbox))(o);
+ if(!p)return false;std::memcpy(out,p,sizeof(T));return true;
+}
+template<class T>T unbox(void *o){T v{};require(try_unbox(o,&v),o?"boxed value":"null result");return v;}
 const PgrRuntimeTransportApi *transport(){return static_cast<const PgrRuntimeTransportApi*>(pgrazor_runtime_transport_api(1));}
 void event(const std::string &message){
  auto tr=transport();if(!tr)return;
@@ -71,6 +77,10 @@ Config configured(){
  Config c;auto tr=transport();PgrRuntimeTransportSample a{};char s[20]{};uint32_t n=0;
  if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault||tr->get_string(20,s,sizeof(s)-1,&n))return c;
  return pgr_battery::parse(s,n);
+}
+bool map_visible(){
+ auto tr=transport();int visible=0;
+ return tr&&tr->get_bool&&tr->get_bool(38,&visible)==0&&visible!=0;
 }
 
 // ---- The game's own render steps, skipped while low quality is on ----------------------------------
@@ -151,13 +161,20 @@ void bind(){
  urp_get_hdr=method(urp_class,"get_supportsHDR",0);urp_set_hdr=method(urp_class,"set_supportsHDR",1);
  urp_get_opaque=method(urp_class,"get_supportsCameraOpaqueTexture",0);urp_set_opaque=method(urp_class,"set_supportsCameraOpaqueTexture",1);
 }
+uintptr_t new_handle(void *v){
+ return (v&&boot.runtime.gchandle_new)?reinterpret_cast<uintptr_t(*)(void*,int)>(const_cast<void*>(boot.runtime.gchandle_new))(v,0):0;
+}
+void free_handle(uintptr_t h){
+ if(h&&boot.runtime.gchandle_free)reinterpret_cast<void(*)(uintptr_t)>(const_cast<void*>(boot.runtime.gchandle_free))(h);
+}
 // A GC handle, so a managed object survives the allocating calls (boxed getter results) around it.
 struct Root {
  uintptr_t h=0;
- explicit Root(void *v){if(v){h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(v,0);require(h,"GC root");}}
+ explicit Root(void *v=nullptr,bool strict=true){if(v){h=new_handle(v);if(strict)require(h,"GC root");}}
  Root(const Root&)=delete;Root& operator=(const Root&)=delete;
- ~Root(){if(h)fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(h);}
- void *get()const{return h?fn<void*(*)(uintptr_t)>(boot.runtime.gchandle_get_target)(h):nullptr;}
+ Root(Root &&o)noexcept:h(o.h){o.h=0;}
+ ~Root(){free_handle(h);}
+ void *get()const{return (h&&boot.runtime.gchandle_get_target)?reinterpret_cast<void*(*)(uintptr_t)>(const_cast<void*>(boot.runtime.gchandle_get_target))(h):nullptr;}
 };
 // The active URP asset, or null when the game is not using one right now.
 void *pipeline(){void *p=invoke(graphics_pipeline,nullptr);return p&&klass(p)==urp_class?p:nullptr;}
@@ -190,6 +207,12 @@ bool get_bool(void *m,void *o=nullptr){return unbox<uint8_t>(invoke(m,o))!=0;}
 void set_int(void *m,int v,void *o=nullptr){void *a[]={&v};invoke(m,o,a);}
 void set_float(void *m,float v,void *o=nullptr){void *a[]={&v};invoke(m,o,a);}
 void set_bool(void *m,bool v,void *o=nullptr){uint8_t b=v;void *a[]={&b};invoke(m,o,a);}
+bool try_get_bool(void *m,void *o,bool *out){
+ void *v=nullptr;uint8_t b=0;
+ if(!try_invoke(m,o,nullptr,&v)||!try_unbox(v,&b))return false;
+ *out=b!=0;return true;
+}
+bool try_set_bool(void *m,bool v,void *o=nullptr){uint8_t b=v;void *a[]={&b};return try_invoke(m,o,a);}
 // A boolean the low setting turns off.
 template<class Obj>bool lower_bool(Knob<bool> &k,bool on,void *get,void *set,Obj obj){
  if(on)return k.on([&]{return get_bool(get,obj());},[&](bool v){set_bool(set,v,obj());},[](bool){return false;});
@@ -222,6 +245,20 @@ Root find_all(void *k){
  Root type(fn<void*(*)(void*)>(type_object)(fn<void*(*)(void*)>(boot.meta.class_get_type)(k)));
  void *a[]={type.get()};require(a[0],"type object");return Root(invoke(o_find,nullptr,a));
 }
+Root try_find_all(void *k){
+ if(!k||!type_object||!boot.meta.class_get_type)return Root{};
+ void *t=reinterpret_cast<void*(*)(void*)>(const_cast<void*>(boot.meta.class_get_type))(k);
+ void *tobj=t?reinterpret_cast<void*(*)(void*)>(const_cast<void*>(type_object))(t):nullptr;
+ Root type(tobj,false);
+ if(!type.get())return Root{};
+ void *a[]={type.get()},*arr=nullptr;
+ if(!try_invoke(o_find,nullptr,a,&arr)||!arr)return Root{};
+ return Root(arr,false);
+}
+bool try_alive(void *o){
+ void *a[]={o},*v=nullptr;uint8_t b=0;
+ return o&&try_invoke(o_alive,nullptr,a,&v)&&try_unbox(v,&b)&&b!=0;
+}
 uintptr_t length(void *array){return array?fn<uintptr_t(*)(void*)>(array_length)(array):0;}
 void *element(void *array,uintptr_t i){void *e=nullptr;std::memcpy(&e,static_cast<char*>(array)+0x20+i*sizeof(void*),sizeof(void*));return e;}
 // Case-insensitive prefix match on a managed string.
@@ -236,9 +273,19 @@ bool plant(void *renderer){
  for(const char *p:{"grass","clover","flower","propdecalshadow"})if(starts(name,p))return true;
  return false;
 }
-void track_and_disable_renderer(std::unordered_map<void*,uintptr_t> &map,void *r){
- if(!map.count(r)){const uintptr_t h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(r,0);require(h,"GC root");map.emplace(r,h);}
- set_bool(r_set_enabled,false,r);
+bool track_and_disable(std::unordered_map<void*,uintptr_t> &map,void *obj,void *setter){
+ const bool tracked=map.count(obj)!=0;
+ uintptr_t h=0;
+ if(!tracked){
+  h=new_handle(obj);
+  if(!h)return false;
+  map.emplace(obj,h);
+ }
+ if(!try_set_bool(setter,false,obj)){
+  if(!tracked){free_handle(h);map.erase(obj);}
+  return false;
+ }
+ return true;
 }
 int hide_pass(){
  Root all=find_all(renderer_class);int n=0;
@@ -246,29 +293,33 @@ int hide_pass(){
  for(uintptr_t i=0;i<count;++i){
   void *r=element(all.get(),i);
   if(!r||klass(r)!=mesh_renderer_class||!plant(r)||!get_bool(r_get_enabled,r))continue;
-  track_and_disable_renderer(hidden,r);++n;
+  if(track_and_disable(hidden,r,r_set_enabled))++n;
  }
  return n;
 }
-// Lets the hidden objects/renderers go, optionally switching them back on first (`restore` != nullptr).
-// An object destroyed by Unity since is caught and skipped.
-void release_handles(std::unordered_map<void*,uintptr_t> &map,void *restore_method){
- for(const auto &[obj,h]:map){
-  if(restore_method){uint8_t on=1;void *a[]={&on};try_invoke(restore_method,obj,a);}
-  fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(h);
- }
- map.clear();
-}
 // Forgets objects Unity has destroyed since (UnityEngine.Object's bool conversion is false).
 void prune_handles(std::unordered_map<void*,uintptr_t> &map){
- for(auto it=map.begin();it!=map.end();){void *a[]={it->first};
-  if(unbox<uint8_t>(invoke(o_alive,nullptr,a))){++it;continue;}
-  fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(it->second);it=map.erase(it);}
+ for(auto it=map.begin();it!=map.end();){
+  if(try_alive(it->first)){++it;continue;}
+  free_handle(it->second);it=map.erase(it);
+ }
 }
-void drop_encounter(){if(encounter)fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(encounter);encounter=0;passes=0;}
+// Lets the hidden objects/renderers go, optionally switching them back on first (`restore` != nullptr).
+// Destroyed Unity objects are pruned first; returns the number of objects whose setter succeeded.
+int release_handles(std::unordered_map<void*,uintptr_t> &map,void *restore_method){
+ prune_handles(map);
+ int restored=0;
+ for(const auto &[obj,h]:map){
+  if(restore_method&&try_set_bool(restore_method,true,obj))++restored;
+  free_handle(h);
+ }
+ map.clear();
+ return restored;
+}
+void drop_encounter(){free_handle(encounter);encounter=0;passes=0;}
 void plants(bool on){
  if(!on){
-  const size_t n=hidden.size();release_handles(hidden,r_set_enabled);drop_encounter();
+  const int n=release_handles(hidden,r_set_enabled);drop_encounter();
   if(n)event("encounter plants shown again ("+std::to_string(n)+")");
   return;
  }
@@ -286,13 +337,13 @@ void plants(bool on){
 // ---- Minimal map (GameMapTile overworld strip) ---------------------------------------------------
 // Disables per-tile roads, outlines, buildings, water, parks, piers, extra layers and decorations
 // while keeping the ground mesh, stops, gyms and spawns intact and immediately restorable.
-constexpr int kMapGetterCount=10;
+constexpr int kMapGetterCount=10,kMapPruneEvery=15;
 const char *const kMapRendererGetters[kMapGetterCount]={
  "get_RoadMeshRenderer","get_RoadOutlinesMeshRenderer","get_BuildingMeshRenderer","get_BuildingDepthMeshRenderer",
  "get_WaterMeshRenderer","get_WaterBorderMeshRenderer","get_ParkMeshRenderer","get_PierMeshRenderer",
  "get_ExtraMeshRenderer","get_ExtraBorderMeshRenderer"
 };
-bool map_bound=false,map_unavailable_logged=false;
+bool map_bound=false,map_unavailable_logged=false;int map_ticks=0;
 void *map_tile_class=nullptr,*gameobject_class=nullptr,*comp_get_go=nullptr,*go_get_active=nullptr,*go_set_active=nullptr,
      *map_deco_getter=nullptr,*map_renderer_getters[kMapGetterCount]{};
 void bind_map(){
@@ -309,53 +360,60 @@ void bind_map(){
  for(int i=0;i<kMapGetterCount;++i)map_renderer_getters[i]=opt_method(map_tile_class,kMapRendererGetters[i],0);
 }
 void minimal_map(bool on){
- if(!on){
-  const size_t nr=map_hidden_renderers.size(),no=map_hidden_objects.size();
-  release_handles(map_hidden_renderers,r_set_enabled);
-  release_handles(map_hidden_objects,go_set_active);
-  if(nr||no)event("minimal map shown again ("+std::to_string(nr)+" renderers, "+std::to_string(no)+" decoration groups)");
-  return;
- }
- bind_map();
- if(!map_tile_class){
-  if(!map_unavailable_logged){map_unavailable_logged=true;event("minimal map unavailable: GameMapTile not found");}
-  return;
- }
- prune_handles(map_hidden_renderers);
- prune_handles(map_hidden_objects);
- Root tiles=find_all(map_tile_class);
- const uintptr_t count=std::min<uintptr_t>(length(tiles.get()),4096);
- int hidden_r=0,hidden_o=0;
- for(uintptr_t i=0;i<count;++i){
-  void *tile=element(tiles.get(),i);
-  if(!tile)continue;
-  for(int g=0;g<kMapGetterCount;++g){
-   if(!map_renderer_getters[g])continue;
-   void *r=nullptr;
-   if(!try_invoke(map_renderer_getters[g],tile,nullptr,&r)||!r)continue;
-   void *rk=klass(r);
-   if(rk!=mesh_renderer_class&&rk!=renderer_class)continue;
-   if(get_bool(r_get_enabled,r)){track_and_disable_renderer(map_hidden_renderers,r);++hidden_r;}
+ try{
+  if(!on){
+   map_ticks=0;
+   const int nr=release_handles(map_hidden_renderers,r_set_enabled);
+   const int no=release_handles(map_hidden_objects,go_set_active);
+   if(nr||no)event("minimal map shown again ("+std::to_string(nr)+" renderers, "+std::to_string(no)+" decoration groups)");
+   return;
   }
-  if(map_deco_getter&&gameobject_class&&go_get_active&&go_set_active){
-   void *dec=nullptr;
-   if(!try_invoke(map_deco_getter,tile,nullptr,&dec)||!dec)continue;
-   void *dec_go=(klass(dec)==gameobject_class)?dec:nullptr;
-   if(!dec_go&&comp_get_go)try_invoke(comp_get_go,dec,nullptr,&dec_go);
-   if(!dec_go||klass(dec_go)!=gameobject_class)continue;
-   void *tile_go=nullptr;
-   if(comp_get_go)try_invoke(comp_get_go,tile,nullptr,&tile_go);
-   if(tile_go==dec_go)continue;
-   if(get_bool(go_get_active,dec_go)){
-    if(!map_hidden_objects.count(dec_go)){
-     const uintptr_t h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(dec_go,0);require(h,"GC root");
-     map_hidden_objects.emplace(dec_go,h);
-    }
-    set_bool(go_set_active,false,dec_go);++hidden_o;
+  if(!map_visible())return;
+  bind_map();
+  if(!map_tile_class){
+   if(!map_unavailable_logged){map_unavailable_logged=true;event("minimal map unavailable: GameMapTile not found");}
+   return;
+  }
+  if(++map_ticks>=kMapPruneEvery){
+   map_ticks=0;
+   prune_handles(map_hidden_renderers);
+   prune_handles(map_hidden_objects);
+  }
+  Root tiles=try_find_all(map_tile_class);
+  const uintptr_t count=std::min<uintptr_t>(length(tiles.get()),4096);
+  int hidden_r=0,hidden_o=0;
+  for(uintptr_t i=0;i<count;++i){
+   void *tile=element(tiles.get(),i);
+   if(!tile)continue;
+   for(int g=0;g<kMapGetterCount;++g){
+    if(!map_renderer_getters[g])continue;
+    void *r=nullptr;
+    if(!try_invoke(map_renderer_getters[g],tile,nullptr,&r)||!r)continue;
+    void *rk=try_klass(r);
+    if(rk!=mesh_renderer_class&&rk!=renderer_class)continue;
+    bool enabled=false;
+    if(try_get_bool(r_get_enabled,r,&enabled)&&enabled&&track_and_disable(map_hidden_renderers,r,r_set_enabled))++hidden_r;
+   }
+   if(map_deco_getter&&gameobject_class&&go_get_active&&go_set_active){
+    void *dec=nullptr;
+    if(!try_invoke(map_deco_getter,tile,nullptr,&dec)||!dec)continue;
+    void *dec_go=(try_klass(dec)==gameobject_class)?dec:nullptr;
+    if(!dec_go&&comp_get_go)try_invoke(comp_get_go,dec,nullptr,&dec_go);
+    if(!dec_go||try_klass(dec_go)!=gameobject_class)continue;
+    bool dec_active=false;
+    if(!try_get_bool(go_get_active,dec_go,&dec_active)||!dec_active)continue;
+    void *tile_go=nullptr;
+    if(comp_get_go)try_invoke(comp_get_go,tile,nullptr,&tile_go);
+    if(tile_go==dec_go)continue;
+    if(track_and_disable(map_hidden_objects,dec_go,go_set_active))++hidden_o;
    }
   }
+  if(hidden_r||hidden_o)event("minimal map hidden: "+std::to_string(hidden_r)+" renderers, "+std::to_string(hidden_o)+" decoration groups");
+ }catch(...){
+  release_handles(map_hidden_renderers,r_set_enabled);
+  release_handles(map_hidden_objects,go_set_active);
+  event("minimal map stopped after an error");
  }
- if(hidden_r||hidden_o)event("minimal map hidden: "+std::to_string(hidden_r)+" renderers, "+std::to_string(hidden_o)+" decoration groups");
 }
 
 std::string last_logged;

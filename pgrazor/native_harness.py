@@ -133,6 +133,11 @@ def main(argv=None):
                 extra_flags = [controller, '-llog']
                 entry['controller_sha256'] = native_build.sha256(controller)
                 entry['fixture_base_sha256'] = native_build.sha256(root / 'native/vgp_controller_test.cpp')
+            if source.stem == 'battery_test':
+                vendor = native_build.ensure_dobby(root, download=False)
+                extra_flags = ['-rdynamic', '-fexceptions', '-I'+str(vendor/'include')]
+                entry['included_source_sha256'] = native_build.sha256(root/'native/battery.cpp')
+                entry['header_sha256'] = native_build.sha256(root/'native/battery.h')
             if source.stem in ('event_collector_test', 'profile_scroll_test', 'menu_visibility_test'):
                 vendor = native_build.ensure_dobby(root, download=False)
                 extra_flags = ['-fexceptions', '-I'+str(vendor/'include'), '-llog']
