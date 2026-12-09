@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`c25167cb`](https://github.com/7sarus/PGRazor/actions/runs/48366300989) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-09 17:49 UTC (23:19 IST) | — |
 | `main` | [`524c87aa`](https://github.com/7sarus/PGRazor/actions/runs/48260048346) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-09 08:21 UTC (13:51 IST) | — |
 | `main` | [`c4ec65b2`](https://github.com/7sarus/PGRazor/actions/runs/48037533311) | feat(readme): add Android artifact download links to CI table | ✅ Success | 2026-12-08 10:13 UTC (15:43 IST) | — |
 | `main` | [`ab4a58b6`](https://github.com/7sarus/PGRazor/actions/runs/47918165110) | docs: add VGP+ multi-limiters changelog entry from PR #37 | ✅ Success | 2026-12-07 21:01 UTC (02:31 IST) | — |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`99d08b73`](https://github.com/7sarus/PGRazor/actions/runs/47878680301) | docs: remove remaining GitHub Pages website deployment references | ✅ Success | 2026-12-07 17:25 UTC (22:55 IST) | — |
 | `main` | [`45569101`](https://github.com/7sarus/PGRazor/actions/runs/47876746277) | ci: remove GitHub Pages deployment workflow | ✅ Success | 2026-12-07 17:16 UTC (22:46 IST) | — |
 | `main` | [`8327733a`](https://github.com/7sarus/PGRazor/actions/runs/47862931282) | docs(readme): credit upstream PGRazor origin and add project links | ✅ Success | 2026-12-07 16:09 UTC (21:39 IST) | — |
-| `pr/walk-via-roads` | [`4c426982`](https://github.com/7sarus/PGRazor/actions/runs/47827988878) | fix(walk): cap distance, pace OSRM calls, fail bisection cleanly, abort cancel, and add privacy notice | ✅ Success | 2026-12-07 13:12 UTC (18:42 IST) | — |
 
 ## Repository layout
 
