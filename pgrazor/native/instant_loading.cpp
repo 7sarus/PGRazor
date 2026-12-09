@@ -57,9 +57,8 @@ void *exp(const char *name) {
   return p;
 }
 
-void *klass(void *o) {
-  require(o, "null object");
-  return fn<void*(*)(void*)>(boot.runtime.object_get_class)(o);
+void *try_klass(void *o) {
+  return o ? fn<void*(*)(void*)>(boot.runtime.object_get_class)(o) : nullptr;
 }
 
 std::string typename_of(const void *type) {
@@ -116,29 +115,19 @@ bool try_invoke(void *m, void *o, void **args = nullptr, void **out = nullptr) {
   return ex == nullptr;
 }
 
-void *invoke(void *m, void *o, void **args = nullptr) {
-  void *v = nullptr;
-  require(try_invoke(m, o, args, &v), "managed call failed");
-  return v;
-}
-
-template<class T> T unbox(void *o) {
-  require(o, "null result");
-  T v{};
+template<class T> bool try_unbox(void *o, T &out) {
+  if (!o) return false;
   auto p = fn<void*(*)(void*)>(boot.runtime.object_unbox)(o);
-  require(p, "boxed value");
-  std::memcpy(&v, p, sizeof(v));
-  return v;
+  if (!p) return false;
+  std::memcpy(&out, p, sizeof(out));
+  return true;
 }
 
 struct Root {
   uintptr_t h = 0;
   Root() = default;
   explicit Root(void *v) {
-    if (v) {
-      h = fn<uintptr_t(*)(void*, int)>(boot.runtime.gchandle_new)(v, 0);
-      require(h, "GC root");
-    }
+    if (v) h = fn<uintptr_t(*)(void*, int)>(boot.runtime.gchandle_new)(v, 0);
   }
   Root(const Root&) = delete;
   Root& operator=(const Root&) = delete;
@@ -165,6 +154,7 @@ void event(const std::string &message) {
 
 struct TransportState {
   bool fresh = false;
+  bool torn = false;
   bool enabled = false;
   bool active = false;
   bool has_coords = false;
@@ -175,30 +165,33 @@ TransportState read_transport() {
   TransportState state;
   auto tr = transport();
   if (!tr) return state;
-  PgrRuntimeTransportSample a{}, b{};
-  char text[16]{};
-  uint32_t len = 0;
-  double lat = 0.0, lon = 0.0;
-  int active = 0, map = 0, has_lat = 0, has_lon = 0;
-  if (tr->sample(&a) || !a.snapshot_fresh || a.fault) return state;
-  if (tr->get_string(31, text, sizeof(text), &len) != 0) return state;
-  const int rc_active = tr->get_bool(3, &active);
-  const int rc_map = tr->get_bool(38, &map);
-  const int rc_lat = tr->get_double(0, &lat, &has_lat);
-  const int rc_lon = tr->get_double(1, &lon, &has_lon);
-  if (tr->sample(&b) || !b.snapshot_fresh || b.fault || a.snapshot_seq != b.snapshot_seq ||
-      a.generation != b.generation) {
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    PgrRuntimeTransportSample a{}, b{};
+    char text[16]{};
+    uint32_t len = 0;
+    double lat = 0.0, lon = 0.0;
+    int active = 0, map = 0, has_lat = 0, has_lon = 0;
+    if (tr->sample(&a) || !a.snapshot_fresh || a.fault) return state;
+    const int rc_str = tr->get_string(31, text, sizeof(text), &len);
+    const int rc_active = tr->get_bool(3, &active);
+    const int rc_map = tr->get_bool(38, &map);
+    const int rc_lat = tr->get_double(0, &lat, &has_lat);
+    const int rc_lon = tr->get_double(1, &lon, &has_lon);
+    if (tr->sample(&b) || !b.snapshot_fresh || b.fault) return state;
+    if (a.snapshot_seq != b.snapshot_seq || a.generation != b.generation) continue;
+    if (rc_str != 0) return state;
+    const Config cfg = parse(text, len);
+    state.fresh = true;
+    state.enabled = cfg.valid && cfg.enabled;
+    state.active = rc_active == 0 && active == 1 && rc_map == 0 && map == 1;
+    if (rc_lat == 0 && rc_lon == 0 && has_lat && has_lon && valid_coord(lat, lon)) {
+      state.has_coords = true;
+      state.lat = lat;
+      state.lon = lon;
+    }
     return state;
   }
-  const Config cfg = parse(text, len);
-  state.fresh = true;
-  state.enabled = cfg.valid && cfg.enabled;
-  state.active = rc_active == 0 && active == 1 && rc_map == 0 && map == 1;
-  if (rc_lat == 0 && rc_lon == 0 && has_lat && has_lon && valid_coord(lat, lon)) {
-    state.has_coords = true;
-    state.lat = lat;
-    state.lon = lon;
-  }
+  state.torn = true;
   return state;
 }
 
@@ -223,7 +216,15 @@ void bind() {
 bool alive(void *o) {
   if (!o) return false;
   void *a[] = {o};
-  return unbox<uint8_t>(invoke(o_alive, nullptr, a)) != 0;
+  void *res = nullptr;
+  uint8_t ok = 0;
+  return try_invoke(o_alive, nullptr, a, &res) && try_unbox(res, ok) && ok != 0;
+}
+
+void reset_knobs() {
+  min_interval = {};
+  max_interval = {};
+  min_distance = {};
 }
 
 void drop_handler() {
@@ -231,30 +232,30 @@ void drop_handler() {
     fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(handler_root);
     handler_root = 0;
   }
-  min_interval = {};
-  max_interval = {};
-  min_distance = {};
 }
 
 void *ensure_handler() {
   if (handler_root) {
     void *cur = fn<void*(*)(uintptr_t)>(boot.runtime.gchandle_get_target)(handler_root);
-    if (cur && klass(cur) == handler_class && alive(cur)) return cur;
+    if (cur && try_klass(cur) == handler_class && alive(cur)) return cur;
     drop_handler();
   }
   Root type(fn<void*(*)(void*)>(type_object)(fn<void*(*)(void*)>(boot.meta.class_get_type)(handler_class)));
   if (!type.get()) return nullptr;
   uint8_t inactive = 0;
   void *args[] = {type.get(), &inactive};
-  Root list(invoke(o_find, nullptr, args));
+  void *raw_list = nullptr;
+  if (!try_invoke(o_find, nullptr, args, &raw_list)) return nullptr;
+  Root list(raw_list);
   if (!list.get()) return nullptr;
   const uintptr_t n = fn<uintptr_t(*)(void*)>(array_length)(list.get());
   if (n < 1 || n > 5000) return nullptr;
   void *first = nullptr;
   std::memcpy(&first, static_cast<char*>(list.get()) + 0x20, sizeof(first));
-  if (!first || klass(first) != handler_class || !alive(first)) return nullptr;
-  handler_root = fn<uintptr_t(*)(void*, int)>(boot.runtime.gchandle_new)(first, 0);
-  require(handler_root, "GC root");
+  if (!first || try_klass(first) != handler_class || !alive(first)) return nullptr;
+  const uintptr_t h = fn<uintptr_t(*)(void*, int)>(boot.runtime.gchandle_new)(first, 0);
+  if (!h) return nullptr;
+  handler_root = h;
   return first;
 }
 
@@ -296,29 +297,34 @@ void apply(const TransportState &st, uint64_t now) {
 
   void *handler = ensure_handler();
   if (!handler) {
-    if (!st.enabled && st.fresh) tracker.reset_session();
+    if (!st.enabled) {
+      reset_knobs();
+      if (st.fresh) tracker.reset_session();
+    }
     return;
   }
 
   void *throttle_ptr = nullptr;
   fn<void(*)(void*, void*, void*)>(boot.runtime.field_get_value)(handler, f_fetch_throttle, &throttle_ptr);
-  if (!throttle_ptr || klass(throttle_ptr) != throttle_class) {
+  Root throttle(throttle_ptr);
+  void *throttle_obj = throttle.get();
+  if (!throttle_obj || try_klass(throttle_obj) != throttle_class) {
     if (!st.enabled) {
       drop_handler();
+      reset_knobs();
       if (st.fresh) tracker.reset_session();
     }
     return;
   }
-  Root throttle(throttle_ptr);
 
   bool changed = false;
   double vals[3]{};
   for (int i = 0; i < 3; ++i) {
     void *f = *kSpecs[i].field;
-    vals[i] = read_double(throttle.get(), f);
+    vals[i] = read_double(throttle_obj, f);
     double next_val = 0.0;
     const bool write = st.enabled ? kSpecs[i].knob->apply_on(vals[i], kSpecs[i].target, next_val)
-                                  : kSpecs[i].knob->restore_off(next_val);
+                                  : kSpecs[i].knob->restore_off(vals[i], next_val);
     if (write) {
       write_double(throttle.get(), f, next_val);
       vals[i] = next_val;
@@ -350,6 +356,7 @@ void apply(const TransportState &st, uint64_t now) {
     if (last_logged != msg) { last_logged = msg; event(msg); }
   }
   drop_handler();
+  reset_knobs();
 }
 
 }  // namespace
@@ -366,6 +373,7 @@ void pgr_instant_loading_tick(uint64_t tid, const PgrSharedMetadataOutput *) {
   next_apply = now + kApplyEveryMs;
 
   const TransportState st = read_transport();
+  if (st.torn) return;
   if (!st.enabled && !held() && !handler_root) {
     if (st.fresh) tracker.reset_session();
     return;
@@ -386,11 +394,13 @@ void pgr_instant_loading_tick(uint64_t tid, const PgrSharedMetadataOutput *) {
   } catch (const Failure &f) {
     faulted = true;
     drop_handler();
+    reset_knobs();
     tracker.reset_session();
     event(std::string("Instant map loading stopped: ") + f.where);
   } catch (...) {
     faulted = true;
     drop_handler();
+    reset_knobs();
     tracker.reset_session();
     event("Instant map loading stopped after an unexpected error");
   }
@@ -404,6 +414,7 @@ void pgr_instant_loading_stop(uint64_t tid) {
     }
   } catch (...) {}
   drop_handler();
+  reset_knobs();
   tracker = {};
   last_logged.clear();
 }

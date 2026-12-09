@@ -61,9 +61,10 @@ struct ThrottleKnob {
     return true;
   }
 
-  bool restore_off(double &out_write) {
+  bool restore_off(double now, double &out_write) {
     if (!applied) return false;
     applied = false;
+    if (!std::isfinite(now) || now != ours) return false;
     out_write = original;
     return true;
   }

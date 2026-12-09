@@ -107,6 +107,10 @@ def main(argv=None):
             if source.stem == 'gift_batch_test':
                 extra_flags = ['-rdynamic', '-fexceptions']
                 entry['included_source_sha256'] = native_build.sha256(root/'native/gift_batch.cpp')
+            if source.stem == 'instant_loading_test':
+                extra_flags = ['-rdynamic', '-fexceptions']
+                entry['included_source_sha256'] = native_build.sha256(root/'native/instant_loading.cpp')
+                entry['header_sha256'] = native_build.sha256(root/'native/instant_loading.h')
             if source.stem in ('auto_raid_runtime_test','evolve_transfer_runtime_test','batch_evolution_runtime_test','gym_repeat_runtime_test','heal_runtime_test'):
                 extra_flags = ['-fexceptions','-llog']
                 entry['included_source_sha256'] = native_build.sha256(root/'native'/source.name.replace('_runtime_test.cpp','.cpp'))
