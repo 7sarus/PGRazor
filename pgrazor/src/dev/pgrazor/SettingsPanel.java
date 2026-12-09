@@ -78,7 +78,7 @@ final class SettingsPanel {
     private Switch skipTeleportSwitch;
     private Switch idleWalkSwitch, locationSwitch, vgpSwitch, joystickSwitch, cooldownSwitch, localTimeSwitch, encounterCounterSwitch, encounterOverlaySwitch, spawnSwitch, autoTransferSwitch,
         quickSpinSwitch, berrySwitch, quickSummarySwitch, catchPreviewSwitch, luckyEggSwitch, starPieceSwitch, curveSwitch, alwaysHitSwitch, arSwitch, blockNonShinySwitch, transferOverlaySwitch, catchChanceSwitch, autoBallSwitch, autoThrowSwitch, autoThrowMapSwitch, skipCutscenesSwitch, friendEggSwitch, concealUsernameSwitch, routeGiftSwitch,
-        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch, proximityPocketSwitch, gamepadSwitch;
+        batteryResSwitch, batteryFpsSwitch, batteryQualitySwitch, batteryMinimalMapSwitch, proximityPocketSwitch, gamepadSwitch;
     private Button autoBallTarget, berryPriority;
     // Transfer keep-IV cutoff: a slider and a number field that mirror each other.
     private LinearLayout transferKeepIvRow;
@@ -954,6 +954,9 @@ final class SettingsPanel {
         batteryQualitySwitch = switchRow(battery, "Low graphics quality"); batteryQualitySwitch.setChecked(Control.batteryLowQuality());
         batteryQualitySwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryLowQuality())Control.setBatteryLowQuality(checked); });
         caption(battery, "Turns off shadows, fog, water reflections, grass in encounters, HDR and anti-aliasing, and shows less far detail.");
+        batteryMinimalMapSwitch = switchRow(battery, "Minimal map"); batteryMinimalMapSwitch.setChecked(Control.batteryMinimalMap());
+        batteryMinimalMapSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryMinimalMap())Control.setBatteryMinimalMap(checked); });
+        caption(battery, "Hides roads, 3D buildings, water, parks and map props while keeping ground, PokéStops, Gyms and spawns.");
         proximityPocketSwitch = switchRow(battery, "Proximity pocket mode"); proximityPocketSwitch.setChecked(Control.proximityPocketMode());
         proximityPocketSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.proximityPocketMode()){ Control.setProximityPocketMode(checked); host.refresh(); } });
         caption(battery, "Turns the screen off after 5 s in your pocket. The game and automation keep running.");
@@ -1340,7 +1343,7 @@ final class SettingsPanel {
         if(concealUsernameValue!=null)concealUsernameValue.setEnabled(Control.concealUsername());
         if(concealUsernameHint!=null)set(concealUsernameHint,"Replaces your trainer name on game screens with "+Control.concealUsernameText()+".");
         routeGiftSwitch.setChecked(Control.routeGiftExchange());
-        batteryResSwitch.setChecked(Control.batteryLowRes());batteryFpsSwitch.setChecked(Control.batteryFps20());batteryQualitySwitch.setChecked(Control.batteryLowQuality());proximityPocketSwitch.setChecked(Control.proximityPocketMode());
+        batteryResSwitch.setChecked(Control.batteryLowRes());batteryFpsSwitch.setChecked(Control.batteryFps20());batteryQualitySwitch.setChecked(Control.batteryLowQuality());batteryMinimalMapSwitch.setChecked(Control.batteryMinimalMap());proximityPocketSwitch.setChecked(Control.proximityPocketMode());
         status(cutsceneStatus,Control.cutsceneSkipStatus());
         refreshHealing();
         refreshSmartBattle();

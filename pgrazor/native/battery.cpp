@@ -1,4 +1,5 @@
 #include "battery.h"
+#include "battery_config.h"
 #include "game_bindings.h"
 #include "hook_engine.h"
 #include "runtime_bootstrap.h"
@@ -39,11 +40,24 @@ void *cls(const char *ns,const char *name){
  PgrMetaClassQuery q{};q.version=1;q.size=sizeof(q);q.name_space=ns;q.name=name;q.canonical_match=PGR_MD_MATCH_EXACT;
  PgrMetaClassResult out{};require(metadata()->resolve_class(&q,&out)==0,name);return const_cast<void*>(out.klass);
 }
+void *opt_cls(const char *ns,const char *name){
+ PgrMetaClassQuery q{};q.version=1;q.size=sizeof(q);q.name_space=ns;q.name=name;q.canonical_match=PGR_MD_MATCH_EXACT;
+ PgrMetaClassResult out{};return metadata()->resolve_class(&q,&out)==0?const_cast<void*>(out.klass):nullptr;
+}
 void *method(void *k,const char *name,int count){
  void *m=fn<void*(*)(void*,const char*,int)>(boot.meta.class_get_method_from_name)(k,name,count);require(m,name);
  require(fn<unsigned(*)(void*)>(boot.meta.method_get_param_count)(m)==unsigned(count),name);return m;
 }
-void *invoke(void *m,void *o,void **args=nullptr){void *ex=nullptr;void *v=fn<void*(*)(void*,void*,void**,void**)>(boot.runtime.runtime_invoke)(m,o,args,&ex);require(!ex,"managed call failed");return v;}
+void *opt_method(void *k,const char *name,int count){
+ if(!k)return nullptr;
+ void *m=fn<void*(*)(void*,const char*,int)>(boot.meta.class_get_method_from_name)(k,name,count);
+ return (m&&fn<unsigned(*)(void*)>(boot.meta.method_get_param_count)(m)==unsigned(count))?m:nullptr;
+}
+bool try_invoke(void *m,void *o,void **args=nullptr,void **out=nullptr){
+ void *ex=nullptr;void *v=fn<void*(*)(void*,void*,void**,void**)>(boot.runtime.runtime_invoke)(m,o,args,&ex);
+ if(out)*out=v;return !ex;
+}
+void *invoke(void *m,void *o,void **args=nullptr){void *v=nullptr;require(try_invoke(m,o,args,&v),"managed call failed");return v;}
 template<class T>T unbox(void *o){require(o,"null result");T v{};auto p=fn<void*(*)(void*)>(boot.runtime.object_unbox)(o);require(p,"boxed value");std::memcpy(&v,p,sizeof(v));return v;}
 const PgrRuntimeTransportApi *transport(){return static_cast<const PgrRuntimeTransportApi*>(pgrazor_runtime_transport_api(1));}
 void event(const std::string &message){
@@ -51,14 +65,12 @@ void event(const std::string &message){
  PgrRuntimeTransportString s[]={{"battery",7},{message.c_str(),uint32_t(message.size())}};tr->emit(19,nullptr,0,s,2);
 }
 
-struct Config {bool res=false,fps=false,quality=false,dark=false;};
-// "B2|r|f|q|d"; anything malformed or stale means everything off (the game's values come back).
+using pgr_battery::Config;
+// "B3|r|f|q|d|m"; anything malformed or stale means everything off (the game's values come back).
 Config configured(){
- Config c;auto tr=transport();PgrRuntimeTransportSample a{};char s[16]{};uint32_t n=0;
- if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault||tr->get_string(20,s,sizeof(s)-1,&n)||n!=10)return c;
- if(std::memcmp(s,"B2|",3)||s[4]!='|'||s[6]!='|'||s[8]!='|')return c;
- for(int i:{3,5,7,9})if(s[i]!='0'&&s[i]!='1')return c;
- c.res=s[3]=='1';c.fps=s[5]=='1';c.quality=s[7]=='1';c.dark=s[9]=='1';return c;
+ Config c;auto tr=transport();PgrRuntimeTransportSample a{};char s[20]{};uint32_t n=0;
+ if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault||tr->get_string(20,s,sizeof(s)-1,&n))return c;
+ return pgr_battery::parse(s,n);
 }
 
 // ---- The game's own render steps, skipped while low quality is on ----------------------------------
@@ -168,8 +180,9 @@ template<class T>struct Knob {
  template<class Set>bool off(Set set){if(!applied)return false;applied=false;set(original);return true;}
 };
 Knob<int> fps,msaa;Knob<float> scale,lod,shadow_distance;Knob<bool> main_shadows,extra_shadows,fog,hdr,opaque;
+std::unordered_map<void*,uintptr_t> map_hidden_renderers,map_hidden_objects;
 bool held(){return fps.applied||msaa.applied||scale.applied||lod.applied||shadow_distance.applied||main_shadows.applied||
- extra_shadows.applied||fog.applied||hdr.applied||opaque.applied||skip.load();}
+ extra_shadows.applied||fog.applied||hdr.applied||opaque.applied||skip.load()||!map_hidden_renderers.empty()||!map_hidden_objects.empty();}
 
 int get_int(void *m,void *o=nullptr){return unbox<int>(invoke(m,o));}
 float get_float(void *m,void *o=nullptr){return unbox<float>(invoke(m,o));}
@@ -223,36 +236,39 @@ bool plant(void *renderer){
  for(const char *p:{"grass","clover","flower","propdecalshadow"})if(starts(name,p))return true;
  return false;
 }
+void track_and_disable_renderer(std::unordered_map<void*,uintptr_t> &map,void *r){
+ if(!map.count(r)){const uintptr_t h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(r,0);require(h,"GC root");map.emplace(r,h);}
+ set_bool(r_set_enabled,false,r);
+}
 int hide_pass(){
  Root all=find_all(renderer_class);int n=0;
  const uintptr_t count=length(all.get());
  for(uintptr_t i=0;i<count;++i){
   void *r=element(all.get(),i);
   if(!r||klass(r)!=mesh_renderer_class||!plant(r)||!get_bool(r_get_enabled,r))continue;
-  if(!hidden.count(r)){const uintptr_t h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(r,0);require(h,"GC root");hidden.emplace(r,h);}
-  set_bool(r_set_enabled,false,r);++n;
+  track_and_disable_renderer(hidden,r);++n;
  }
  return n;
 }
-// Lets the hidden renderers go, switching them back on first when `show`. One the game has destroyed
-// since throws, and is skipped.
-void release(bool show){
- for(const auto &[r,h]:hidden){
-  if(show){uint8_t on=1;void *a[]={&on},*ex=nullptr;fn<void*(*)(void*,void*,void**,void**)>(boot.runtime.runtime_invoke)(r_set_enabled,r,a,&ex);}
+// Lets the hidden objects/renderers go, optionally switching them back on first (`restore` != nullptr).
+// An object destroyed by Unity since is caught and skipped.
+void release_handles(std::unordered_map<void*,uintptr_t> &map,void *restore_method){
+ for(const auto &[obj,h]:map){
+  if(restore_method){uint8_t on=1;void *a[]={&on};try_invoke(restore_method,obj,a);}
   fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(h);
  }
- hidden.clear();
+ map.clear();
 }
-// Forgets the renderers the game has destroyed since (UnityEngine.Object's bool conversion is false).
-void prune(){
- for(auto it=hidden.begin();it!=hidden.end();){void *a[]={it->first};
+// Forgets objects Unity has destroyed since (UnityEngine.Object's bool conversion is false).
+void prune_handles(std::unordered_map<void*,uintptr_t> &map){
+ for(auto it=map.begin();it!=map.end();){void *a[]={it->first};
   if(unbox<uint8_t>(invoke(o_alive,nullptr,a))){++it;continue;}
-  fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(it->second);it=hidden.erase(it);}
+  fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(it->second);it=map.erase(it);}
 }
 void drop_encounter(){if(encounter)fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(encounter);encounter=0;passes=0;}
 void plants(bool on){
  if(!on){
-  const size_t n=hidden.size();release(true);drop_encounter();
+  const size_t n=hidden.size();release_handles(hidden,r_set_enabled);drop_encounter();
   if(n)event("encounter plants shown again ("+std::to_string(n)+")");
   return;
  }
@@ -260,11 +276,86 @@ void plants(bool on){
  {Root all=find_all(decorator_class);if(length(all.get()))dec=element(all.get(),0);
   if(!dec){drop_encounter();return;}
   if(!encounter||target(encounter)!=dec){
-   drop_encounter();prune();encounter=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(dec,0);require(encounter,"GC root");
+   drop_encounter();prune_handles(hidden);encounter=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(dec,0);require(encounter,"GC root");
   }}
  if(passes>=kPlantPasses)return;
  ++passes;const uint64_t t=clock_ms();const int n=hide_pass();
  if(n)event("encounter plants hidden: "+std::to_string(n)+" (pass "+std::to_string(passes)+", "+std::to_string(clock_ms()-t)+" ms)");
+}
+
+// ---- Minimal map (GameMapTile overworld strip) ---------------------------------------------------
+// Disables per-tile roads, outlines, buildings, water, parks, piers, extra layers and decorations
+// while keeping the ground mesh, stops, gyms and spawns intact and immediately restorable.
+constexpr int kMapGetterCount=10;
+const char *const kMapRendererGetters[kMapGetterCount]={
+ "get_RoadMeshRenderer","get_RoadOutlinesMeshRenderer","get_BuildingMeshRenderer","get_BuildingDepthMeshRenderer",
+ "get_WaterMeshRenderer","get_WaterBorderMeshRenderer","get_ParkMeshRenderer","get_PierMeshRenderer",
+ "get_ExtraMeshRenderer","get_ExtraBorderMeshRenderer"
+};
+bool map_bound=false,map_unavailable_logged=false;
+void *map_tile_class=nullptr,*gameobject_class=nullptr,*comp_get_go=nullptr,*go_get_active=nullptr,*go_set_active=nullptr,
+     *map_deco_getter=nullptr,*map_renderer_getters[kMapGetterCount]{};
+void bind_map(){
+ if(map_bound)return;
+ map_tile_class=opt_cls("Niantic.Holoholo.Map","GameMapTile");
+ if(!map_tile_class)return;
+ map_bound=true;
+ gameobject_class=opt_cls("UnityEngine","GameObject");
+ void *comp=opt_cls("UnityEngine","Component");
+ comp_get_go=opt_method(comp,"get_gameObject",0);
+ go_get_active=opt_method(gameobject_class,"get_activeSelf",0);
+ go_set_active=opt_method(gameobject_class,"SetActive",1);
+ map_deco_getter=opt_method(map_tile_class,"get_DecorationsParent",0);
+ for(int i=0;i<kMapGetterCount;++i)map_renderer_getters[i]=opt_method(map_tile_class,kMapRendererGetters[i],0);
+}
+void minimal_map(bool on){
+ if(!on){
+  const size_t nr=map_hidden_renderers.size(),no=map_hidden_objects.size();
+  release_handles(map_hidden_renderers,r_set_enabled);
+  release_handles(map_hidden_objects,go_set_active);
+  if(nr||no)event("minimal map shown again ("+std::to_string(nr)+" renderers, "+std::to_string(no)+" decoration groups)");
+  return;
+ }
+ bind_map();
+ if(!map_tile_class){
+  if(!map_unavailable_logged){map_unavailable_logged=true;event("minimal map unavailable: GameMapTile not found");}
+  return;
+ }
+ prune_handles(map_hidden_renderers);
+ prune_handles(map_hidden_objects);
+ Root tiles=find_all(map_tile_class);
+ const uintptr_t count=std::min<uintptr_t>(length(tiles.get()),4096);
+ int hidden_r=0,hidden_o=0;
+ for(uintptr_t i=0;i<count;++i){
+  void *tile=element(tiles.get(),i);
+  if(!tile)continue;
+  for(int g=0;g<kMapGetterCount;++g){
+   if(!map_renderer_getters[g])continue;
+   void *r=nullptr;
+   if(!try_invoke(map_renderer_getters[g],tile,nullptr,&r)||!r)continue;
+   void *rk=klass(r);
+   if(rk!=mesh_renderer_class&&rk!=renderer_class)continue;
+   if(get_bool(r_get_enabled,r)){track_and_disable_renderer(map_hidden_renderers,r);++hidden_r;}
+  }
+  if(map_deco_getter&&gameobject_class&&go_get_active&&go_set_active){
+   void *dec=nullptr;
+   if(!try_invoke(map_deco_getter,tile,nullptr,&dec)||!dec)continue;
+   void *dec_go=(klass(dec)==gameobject_class)?dec:nullptr;
+   if(!dec_go&&comp_get_go)try_invoke(comp_get_go,dec,nullptr,&dec_go);
+   if(!dec_go||klass(dec_go)!=gameobject_class)continue;
+   void *tile_go=nullptr;
+   if(comp_get_go)try_invoke(comp_get_go,tile,nullptr,&tile_go);
+   if(tile_go==dec_go)continue;
+   if(get_bool(go_get_active,dec_go)){
+    if(!map_hidden_objects.count(dec_go)){
+     const uintptr_t h=fn<uintptr_t(*)(void*,int)>(boot.runtime.gchandle_new)(dec_go,0);require(h,"GC root");
+     map_hidden_objects.emplace(dec_go,h);
+    }
+    set_bool(go_set_active,false,dec_go);++hidden_o;
+   }
+  }
+ }
+ if(hidden_r||hidden_o)event("minimal map hidden: "+std::to_string(hidden_r)+" renderers, "+std::to_string(hidden_o)+" decoration groups");
 }
 
 std::string last_logged;
@@ -299,6 +390,7 @@ void apply(const Config &c){
   changed|=lower_bool(opaque,c.quality,urp_get_opaque,urp_set_opaque,urp_obj);
  }
  plants(c.quality);
+ minimal_map(c.minimal_map);
  if(!changed)return;
  char text[320];
  std::snprintf(text,sizeof(text),"fps %d, render scale %.2f, lod bias %.2f, msaa %d, shadows %s/%s, shadow distance %.0f, fog %s, hdr %s, opaque texture %s, game render steps %s%s",
@@ -316,7 +408,7 @@ void pgr_battery_tick(uint64_t tid,const PgrSharedMetadataOutput *){
  struct Guard{Guard(){busy=true;}~Guard(){busy=false;}}guard;
  const uint64_t now=clock_ms();if(now<next_apply)return;next_apply=now+kApplyEveryMs;
  const Config c=configured();
- if(!(c.res||c.fps||c.quality||c.dark)&&!held()&&hidden.empty()&&!encounter)return;
+ if(!c.any()&&!held()&&hidden.empty()&&!encounter)return;
  try{
   if(!initialized){
    auto api=static_cast<const PgrBootApi*>(pgrazor_runtime_bootstrap_api(1));boot.version=1;boot.size=sizeof(boot);

@@ -74,6 +74,9 @@ public class SettingsBackupRulesTest {
                 {"autoRaidRazzBerry","yes"},{"autoRaidGoldenRazzBerry","701"},{"autoRaidRunning","true"},{"autoRaidBossLimits","150:0"},{"autoRaidBossLimits","150"},{"autoRaidBossLimits","150:2,150:3"}}){
             JSONObject badRaid=valid();badRaid.getJSONObject("settings").put(invalid[0],invalid[1]);rejects(badRaid);
         }
+        JSONObject minimalMap=valid();minimalMap.getJSONObject("settings").put("batteryMinimalMap","true");SettingsBackupRules.validate(minimalMap);
+        minimalMap.getJSONObject("settings").put("batteryMinimalMap","false");SettingsBackupRules.validate(minimalMap);
+        minimalMap.getJSONObject("settings").put("batteryMinimalMap","yes");rejects(minimalMap);
         JSONObject gym=valid();gym.getJSONObject("settings").put("autoGymRadiusM","500").put("autoGymMaxGyms","0")
             .put("autoGymWalk","false").put("autoGymDeploy","true");SettingsBackupRules.validate(gym);
         for(String[] invalid:new String[][]{{"autoGymRadiusM","300"},{"autoGymMaxGyms","1001"},{"autoGymWalk","yes"},{"autoGymDeploy","1"}}){
