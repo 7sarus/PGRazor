@@ -236,7 +236,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Show EP overlay", "Show the buddy excitement status overlay.");
         put(DESCRIPTIONS, "Feeding priority", "Choose the berry order used by the buddy engine.");
         put(DESCRIPTIONS, "Reserve per berry", "Keep this many of each berry before feeding.");
-        put(DESCRIPTIONS, "Shundo Sniper (Experimental)", "Teleport to nearby spawns looking for a shundo.");
+        put(DESCRIPTIONS, "Shiny Sniper (Experimental)", "Teleport to spawns and catch the shiny ones.");
         put(DESCRIPTIONS, "Shiny Scanner (Experimental)", "Check nearby wild Pokémon for shinies without catching.");
         put(DESCRIPTIONS, "Daily Incense Session", "Walk a 15- or 30-minute incense session at 10.5 km/h.");
         put(DESCRIPTIONS, "Research", "Auto-claim, delete and catch field research.");
@@ -310,7 +310,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Run log / export", "log txt diagnostics export");
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
         put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
-        put(SYNONYMS, "Shundo Sniper (Experimental)", "shundo sniper teleport shiny");
+        put(SYNONYMS, "Shiny Sniper (Experimental)", "shiny sniper shundo teleport");
         put(SYNONYMS, "Instant map loading", "instant loading map refresh spawns fetch throttle fast");
     }
 }

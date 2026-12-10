@@ -49,7 +49,7 @@ public final class Control {
         AutoMax.reset();
         AutoGym.reset();
         StampRally.reset();
-        GiftBatchSettings.reset();Friends.reset();
+        GiftBatchSettings.reset();Friends.reset();Trade.reset();
         EzDailies.reset();
         gameRoutes.stop("Account switch"); gameRoutesPlanning=false; gameRoutes.setPlanning(false); autoWalkPlanning=false;
         vgp.suspend();
@@ -292,7 +292,7 @@ public final class Control {
 
     // An auto off trigger stops VGP+ only once every lane the user has on is held (a catch limit keeps spinning).
     private static boolean vgpTriggerHoldsAll(){int held=SmartCatchSettings.vgpHeldLanes();return held!=0&&(vgpOptions&3&~held)==0;}
-    public static boolean vgpAllowed(){if(!locationKnown())return false;guardVgpCooldown();return vgpEnabled&&vgpReady&&itemAccessAllowed()&&!ShundoSniper.active()&&!AutoRaid.running()&&!AutoRocket.pausesVgp()&&!AutoMax.pausesVgp()&&!AutoGym.pausesVgp()&&!StampRally.pausesVgp()&&!vgpTriggerHoldsAll();}  // Shundo Sniper pauses VGP+; walking Auto Rocket and Auto Max run it between stops; the VGP+ auto off trigger holds it off
+    public static boolean vgpAllowed(){if(!locationKnown())return false;guardVgpCooldown();return vgpEnabled&&vgpReady&&itemAccessAllowed()&&!ShundoSniper.active()&&!AutoRaid.running()&&!AutoRocket.pausesVgp()&&!AutoMax.pausesVgp()&&!AutoGym.pausesVgp()&&!StampRally.pausesVgp()&&!vgpTriggerHoldsAll();}  // Shiny Sniper pauses VGP+; walking Auto Rocket and Auto Max run it between stops; the VGP+ auto off trigger holds it off
     public static void vgpResult(String action,boolean success){vgp.result(action,success);}
     private static volatile boolean autoIncubate, incubateLongest, incubatorReady;
     private static volatile String incubatorStatus="Waiting for incubation support";
@@ -343,7 +343,7 @@ public final class Control {
     public static boolean travelReady(){return desiredEnabled&&automationReady();}
     public static final String NEEDS_SPOOFING="Turn on Location spoofing to use this.";
     public static boolean automationPlanning(){return autoWalkPlanning||gameRoutesPlanning;}
-    public static String oneShotAutomationConfig(){String raid=AutoRaid.config();if(raid!=null)return raid;String rocket=AutoRocket.config();if(rocket!=null)return rocket;String max=AutoMax.config();if(max!=null)return max;String gym=AutoGym.config();if(gym!=null)return gym;String stamp=StampRally.config();if(stamp!=null)return stamp;String dailies=EzDailies.config();if(dailies!=null)return dailies;String gift=GiftBatchSettings.config();if(gift!=null)return gift;String friends=Friends.config();return friends!=null?friends:OneShotAutomation.config();}
+    public static String oneShotAutomationConfig(){String raid=AutoRaid.config();if(raid!=null)return raid;String rocket=AutoRocket.config();if(rocket!=null)return rocket;String max=AutoMax.config();if(max!=null)return max;String gym=AutoGym.config();if(gym!=null)return gym;String stamp=StampRally.config();if(stamp!=null)return stamp;String dailies=EzDailies.config();if(dailies!=null)return dailies;String gift=GiftBatchSettings.config();if(gift!=null)return gift;String trade=Trade.config();if(trade!=null)return trade;String friends=Friends.config();return friends!=null?friends:OneShotAutomation.config();}
     public static String batchEvolutionConfig(){return BatchEvolutionSettings.config();}
     public static String pokemonDumpConfig(){return PokemonDumpSettings.config();}
     public static String researchConfig(){return ResearchSettings.config();}
@@ -1280,7 +1280,7 @@ public final class Control {
         AutoMax.reset();
         AutoGym.reset();
         StampRally.reset();
-        GiftBatchSettings.reset();Friends.reset();
+        GiftBatchSettings.reset();Friends.reset();Trade.reset();
         EzDailies.reset();
         foreground = false; autoWalkPlanning=false;mapPoiOpen=false;mapPoiLeaseAt=0;mapPoiSnapshot="";mapPoiAt=0; mapTapEpoch++; cancelRoadWalk(); invalidateQuickBallOutcome(); cameraSampleRequest.set(false); invalidateCameraHeading("App backgrounded");
         // Losing the foreground switches VGP off, clears any target, and never auto-resumes.
@@ -1437,7 +1437,7 @@ public final class Control {
         AutoMax.reset();
         AutoGym.reset();
         StampRally.reset();
-        GiftBatchSettings.reset();Friends.reset();
+        GiftBatchSettings.reset();Friends.reset();Trade.reset();
         EzDailies.reset();
         BatchEvolutionSettings.reset();
         PokemonDumpSettings.reset();
@@ -1812,6 +1812,7 @@ public final class Control {
     public static void event(String kind, String detail) {
         if("catch-record".equals(kind)){LiveShare.recordCatchJson(detail);return;}  // not logged: one per catch, sent on only when sharing
         if("encounter-record".equals(kind)){LiveShare.recordEncounterJson(detail);return;}  // not logged: wild/scanned encounters, sent only when sharing
+        if("raid-lobby".equals(kind)){LiveShare.recordRaidLobby(detail);return;}  // not logged: Auto-Raid lobby size, sent only when sharing
         if("nearby".equals(kind)){nearby.accept(detail);return;}  // not logged: a snapshot every 1.5 s while Nearby is open
         if("shiny-marks".equals(kind)){ShinyGate.marks(detail);return;}  // not logged: mark positions several times a second
         if("joystick-menu".equals(kind)){
@@ -1855,6 +1856,7 @@ public final class Control {
         if("pokemon-dump".equals(kind))PokemonDumpSettings.publish(detail);
         if("gift-batch".equals(kind))GiftBatchSettings.publish(detail);
         if("friends".equals(kind)&&detail.startsWith("{"))Friends.publish(detail);
+        if("trade".equals(kind)&&detail.startsWith("{"))Trade.publish(detail);
         if("research".equals(kind))ResearchSettings.publish(detail);
         if("session-stats".equals(kind))SessionStats.publish(detail);
         if("shundo-sniper".equals(kind)&&detail.startsWith("{"))ShundoSniper.publish(detail);

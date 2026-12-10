@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### New features
+
+- **Trade** (Automation): Trades every Pokémon tagged #trade between two of your saved accounts, switching accounts by itself. Each trade needs one tagged Pokémon on each account.
+
+### Improvements & fixes
+
+- **Auto-Raid:** The raid limit, overall and per boss, now goes up to 300 (was 100).
+- **Routes:** Only Routes that start within 3 km are picked, so the Daily Route no longer walks back to where you were before a teleport.
+
+## v0.3.17
+
+[Full release notes](docs/releases/v0.3.17.md)
+
+### New features
+
+- **Hot raids** (Feeds): The busiest raids worldwide or near you, with player counts and quick tier filters. They combine the public hot raids feed with raids PGRazor users see while sharing on the live map. Tap a raid to teleport. Needs the Discord sign-in.
+- **Import favorites:** Add places from a CSV, TSV, KML or GPX file, or a plain list of coordinates (Favorites or World map library > Import). Header names, column order and folders are recognized.
+
+### Improvements & fixes
+
+- **Shiny Sniper** (was Shundo Sniper): A new Min IV setting (100%, 90%, 80% or any) also hunts shinies below 100% IV.
+- **Live map sharing:** Also reports raids on your map and Auto-Raid lobby sizes for Hot raids.
+- **Send & Open Gifts:** Skipped friends are named in the log, with the reason.
+- **Friends:** Prune no longer stops with "managed call failed", and every friend's details are read before the review.
+- **Gym automation:** Places a defender as soon as a gym's team lockout ends, and shows Gym locked or Gym full while it waits.
+- **Cooldown:** A defender you place in a gym yourself now counts toward the cooldown.
+
 ## v0.3.16
 
 [Full release notes](docs/releases/v0.3.16.md)
