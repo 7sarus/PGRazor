@@ -186,11 +186,3 @@ jobs:
             assets+=(release/release-highlight.png)
           fi
           gh release create "$RELEASE_TAG" "${assets[@]}" --target "$RELEASE_COMMIT" --title "PGRazor $RELEASE_TAG" --latest --notes-file "$RUNNER_TEMP/release-notes.md"
-  discord:
-    needs: [build, release]
-    if: inputs.publish == true
-    uses: ./.github/workflows/discord-release.yml
-    with:
-      tag: ${{ needs.build.outputs.tag }}
-    secrets:
-      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
