@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`977d1041`](https://github.com/7sarus/PGRazor/actions/runs/48777606824) | ci: remove discord release announcement workflow and job | ✅ Success | 2026-12-11 11:55 UTC (17:25 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48777606824/artifacts/16518403421) |
 | `main` | [`1f523a4a`](https://github.com/7sarus/PGRazor/actions/runs/48776558645) | docs(release): add release notes and changelog for v1.0.0-b.531 | ✅ Success | 2026-12-11 11:48 UTC (17:18 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48776558645/artifacts/16519986199) |
 | `main` | [`1f523a4a`](https://github.com/7sarus/PGRazor/actions/runs/48776558555) | docs(release): add release notes and changelog for v1.0.0-b.531 | ✅ Success | 2026-12-11 11:48 UTC (17:18 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48776558555/artifacts/16518771818) |
 | `main` | [`e613711f`](https://github.com/7sarus/PGRazor/actions/runs/48746328662) | Merge upstream/main (v0.3.18..v0.3.19, f4c2d7b) into main | ✅ Success | 2026-12-11 08:36 UTC (14:06 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48746328662/artifacts/16501685598) |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`d84ad754`](https://github.com/7sarus/PGRazor/actions/runs/48742153896) | ci: bind run artifacts in README and run release workflow on main | ✅ Success | 2026-12-11 08:08 UTC (13:38 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48742153896/artifacts/16500017169) |
 | `main` | [`d84ad754`](https://github.com/7sarus/PGRazor/actions/runs/48742153901) | ci: bind run artifacts in README and run release workflow on main | ✅ Success | 2026-12-11 08:08 UTC (13:38 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48742153901/artifacts/16500170035) |
 | `main` | [`c59b6a4f`](https://github.com/7sarus/PGRazor/actions/runs/48738646481) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 07:43 UTC (13:13 IST) | — |
-| `main` | [`c25167cb`](https://github.com/7sarus/PGRazor/actions/runs/48366300989) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-09 17:49 UTC (23:19 IST) | — |
 
 ## Repository layout
 
