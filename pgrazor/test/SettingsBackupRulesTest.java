@@ -79,8 +79,8 @@ public class SettingsBackupRulesTest {
         minimalMap.getJSONObject("settings").put("batteryMinimalMap","false");SettingsBackupRules.validate(minimalMap);
         minimalMap.getJSONObject("settings").put("batteryMinimalMap","yes");rejects(minimalMap);
         JSONObject gym=valid();gym.getJSONObject("settings").put("autoGymRadiusM","500").put("autoGymMaxGyms","0")
-            .put("autoGymWalk","false").put("autoGymDeploy","true");SettingsBackupRules.validate(gym);
-        for(String[] invalid:new String[][]{{"autoGymRadiusM","300"},{"autoGymMaxGyms","1001"},{"autoGymWalk","yes"},{"autoGymDeploy","1"}}){
+            .put("autoGymWalk","false").put("autoGymDeploy","true").put("autoGymFeed","true");SettingsBackupRules.validate(gym);
+        for(String[] invalid:new String[][]{{"autoGymRadiusM","300"},{"autoGymMaxGyms","1001"},{"autoGymWalk","yes"},{"autoGymDeploy","1"},{"autoGymFeed","on"}}){
             JSONObject badGym=valid();badGym.getJSONObject("settings").put(invalid[0],invalid[1]);rejects(badGym);
         }
         JSONObject buddyOrder=valid();buddyOrder.getJSONObject("settings").put("buddyEmotionBerries","708,703,701");SettingsBackupRules.validate(buddyOrder);
@@ -95,8 +95,8 @@ public class SettingsBackupRulesTest {
         tapSetting.getJSONObject("preferences").put("pgrazor-map",mapPrefs);SettingsBackupRules.validate(tapSetting);
         mapPrefs.put("Follow roads","yes");rejects(tapSetting);
         mapPrefs.put("Follow roads",true);
-        JSONObject quickMenu=valid();quickMenu.getJSONObject("settings").put("quickMenuHidden","262143");SettingsBackupRules.validate(quickMenu);
-        quickMenu.getJSONObject("settings").put("quickMenuHidden","262144");rejects(quickMenu);
+        JSONObject quickMenu=valid();quickMenu.getJSONObject("settings").put("quickMenuHidden","524287");SettingsBackupRules.validate(quickMenu);
+        quickMenu.getJSONObject("settings").put("quickMenuHidden","524288");rejects(quickMenu);
         for(String order:new String[]{"","14,0,1","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14","16,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15","17,16,0"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);SettingsBackupRules.validate(ordered);}
         for(String order:new String[]{"0,0","18","-1","1,","x","0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,0"}){JSONObject ordered=valid();ordered.getJSONObject("settings").put("quickMenuOrder",order);rejects(ordered);}
         JSONObject premium=valid();premium.getJSONObject("settings").put("smartCatchPremium","false").put("smartCatchPremiumIv","true");SettingsBackupRules.validate(premium);
