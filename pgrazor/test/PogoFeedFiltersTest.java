@@ -86,6 +86,45 @@ public final class PogoFeedFiltersTest {
         check(tolerant.toViewportJson().getInt("min_iv") == 50, "unknown keys ignored, known key applied");
         check(PogoFeedFilters.fromJson(null).toViewportJson().length() == 21, "null argument yields defaults");
 
+        // --- exact_iv (a/d/s with x wildcards) ---
+        PogoFeedFilters emptyExact = new PogoFeedFilters();
+        check(!emptyExact.hasExactIv() && "".equals(emptyExact.getExactIv()), "default exact_iv is empty");
+        check("".equals(emptyExact.toStoredJson().getString("exact_iv")), "toStoredJson includes exact_iv");
+        check(emptyExact.matchesExactIv(false, -1, -1, -1, -1), "off exact_iv matches any row");
+
+        PogoFeedFilters pvp = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "0/15/15"));
+        check(pvp.hasExactIv() && "0/15/15".equals(pvp.getExactIv()), "0/15/15 parses");
+        check(pvp.toViewportJson().length() == 21 && !pvp.toViewportJson().has("exact_iv"), "viewport json keeps 21 wire keys");
+        check("0/15/15".equals(pvp.toStoredJson().getString("exact_iv")), "stored json preserves exact_iv");
+        check(pvp.matchesExactIv(true, 66.7, 0, 15, 15), "0/15/15 matches exact component stats");
+        check(!pvp.matchesExactIv(true, 66.7, 15, 15, 0), "0/15/15 rejects permuted stats");
+        check(!pvp.matchesExactIv(false, 66.7, 0, 15, 15), "0/15/15 rejects unknown stats");
+        check(!pvp.matchesExactIv(true, 66.7, -1, -1, -1), "0/15/15 rejects missing component stats");
+
+        PogoFeedFilters wild = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", " X / 15 / 15 "));
+        check("x/15/15".equals(wild.getExactIv()), "uppercase and spaces normalize to canonical x/15/15");
+        check(wild.matchesExactIv(true, 33.3, 0, 15, 15), "x/15/15 matches 0/15/15");
+        check(wild.matchesExactIv(true, 100.0, 15, 15, 15), "x/15/15 matches 15/15/15");
+        check(!wild.matchesExactIv(true, 64.4, 0, 14, 15), "x/15/15 rejects 0/14/15");
+
+        PogoFeedFilters allWild = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "X/x/X"));
+        check("x/x/x".equals(allWild.getExactIv()), "x/x/x normalizes to lowercase");
+        check(allWild.matchesExactIv(true, 55.6, 5, 10, 10), "x/x/x matches known stats");
+        check(!allWild.matchesExactIv(false, -1, -1, -1, -1), "x/x/x rejects unknown stats");
+
+        PogoFeedFilters hundo = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "15/15/15"));
+        check(hundo.matchesExactIv(true, 100.0, -1, -1, -1), "15/15/15 matches 100% without components");
+        PogoFeedFilters nundo = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "0/0/0"));
+        check(nundo.matchesExactIv(true, 0.0, -1, -1, -1), "0/0/0 matches 0% without components");
+        check("".equals(PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "   ")).getExactIv()), "whitespace clears exact_iv");
+        check("".equals(PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", JSONObject.NULL)).getExactIv()), "null exact_iv clears");
+
+        for (String bad : new String[]{"16/0/0", "-1/0/0", "01/0/0", "0/15", "0/15/15/1", "abc", "100", "0/15/15\n", "0/\t15/15", "0/15/15\u0001"}) {
+            expectReject(new JSONObject().put("exact_iv", bad), "bad exact_iv: " + bad);
+        }
+        expectReject(new JSONObject().put("exact_iv", 100), "exact_iv given a number");
+        expectReject(new JSONObject().put("exact_iv", true), "exact_iv given a boolean");
+
         System.out.println("PASS: live feed filters defaults, validation, de-duplication and 21/8-key serialisation");
     }
 }

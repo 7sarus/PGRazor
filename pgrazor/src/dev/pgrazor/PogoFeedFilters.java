@@ -10,8 +10,9 @@ import org.json.JSONObject;
 
 /**
  * Immutable snapshot of the PoGoCoordinates display-filter set shared by the viewport and My Shinies
- * requests. Exactly the 21 filter keys observed on the wire are modelled; every default is broad/off
- * so a freshly constructed instance hides nothing it has not been told to hide.
+ * requests. Exactly the 21 filter keys observed on the wire are modelled in {@link #toViewportJson()},
+ * plus PGRazor's {@code exact_iv} ({@code a/d/s}) in {@link #toStoredJson()}; every default is
+ * broad/off so a freshly constructed instance hides nothing it has not been told to hide.
  *
  * <p>{@link #fromJson(JSONObject)} is the only mutable-input entry point: it validates types and
  * ranges, rejecting malformed payloads with a {@link JSONException}, silently ignoring unknown keys,
@@ -44,12 +45,14 @@ public final class PogoFeedFilters {
     private final boolean showPvpGreat, showPvpUltra, showPvpLittle;
     private final int pvpMaxRank;
     private final boolean showMyShinies, shinyOnly, showMyBackgrounds, backgroundOnly;
+    private final String exactIv;
+    private final int[] exactIvPattern;
 
     /** Broad/off defaults: nothing filtered out, every "always show" and feature toggle disabled. */
     public PogoFeedFilters() {
         this(false, IV_MIN, IV_MAX, LEVEL_MIN, LEVEL_MAX, false, false, false, false, false, false,
                 MODE_OFF, Collections.<Integer>emptyList(), false, false, false, DEFAULT_PVP_MAX_RANK,
-                false, false, false, false);
+                false, false, false, false, "");
     }
 
     private PogoFeedFilters(boolean showAll, int minIv, int maxIv, int minLevel, int maxLevel,
@@ -57,7 +60,7 @@ public final class PogoFeedFilters {
                             boolean alwaysShowSize, boolean filterXxs, boolean filterXxl, String speciesMode,
                             List<Integer> speciesList, boolean showPvpGreat, boolean showPvpUltra,
                             boolean showPvpLittle, int pvpMaxRank, boolean showMyShinies, boolean shinyOnly,
-                            boolean showMyBackgrounds, boolean backgroundOnly) {
+                            boolean showMyBackgrounds, boolean backgroundOnly, String exactIv) {
         this.showAll = showAll;
         this.minIv = minIv;
         this.maxIv = maxIv;
@@ -79,6 +82,8 @@ public final class PogoFeedFilters {
         this.shinyOnly = shinyOnly;
         this.showMyBackgrounds = showMyBackgrounds;
         this.backgroundOnly = backgroundOnly;
+        this.exactIv = exactIv == null ? "" : exactIv;
+        this.exactIvPattern = this.exactIv.isEmpty() ? null : ShundoPacing.parseExactIv(this.exactIv);
     }
 
     /**
@@ -114,11 +119,17 @@ public final class PogoFeedFilters {
         boolean shinyOnly = boolField(o, "shiny_only", false);
         boolean showMyBackgrounds = boolField(o, "show_my_backgrounds", false);
         boolean backgroundOnly = boolField(o, "background_only", false);
+        String exactIv = exactIvField(o);
 
         return new PogoFeedFilters(showAll, minIv, maxIv, minLevel, maxLevel, alwaysShowPerfect,
                 alwaysShowZero, alwaysShowRare, alwaysShowSize, filterXxs, filterXxl, speciesMode,
                 speciesList, showPvpGreat, showPvpUltra, showPvpLittle, pvpMaxRank, showMyShinies,
-                shinyOnly, showMyBackgrounds, backgroundOnly);
+                shinyOnly, showMyBackgrounds, backgroundOnly, exactIv);
+    }
+
+    /** Stored filter copy: the 21 viewport keys plus PGRazor's {@code exact_iv} pattern. */
+    public JSONObject toStoredJson() throws JSONException {
+        return toViewportJson().put("exact_iv", exactIv);
     }
 
     /** Full 21-key display-filter object for {@code POST /api/map/viewport}. */
@@ -176,6 +187,11 @@ public final class PogoFeedFilters {
     public int getMaxLevel() { return maxLevel; }
     public String getSpeciesMode() { return speciesMode; }
     public List<Integer> getSpeciesList() { return speciesList; }
+    public String getExactIv() { return exactIv; }
+    public boolean hasExactIv() { return !exactIv.isEmpty(); }
+    public boolean matchesExactIv(boolean hasStats, double iv, int atk, int def, int sta) {
+        return exactIvPattern == null || ShundoPacing.exactIvMatches(exactIvPattern, hasStats, iv, atk, def, sta);
+    }
 
     private JSONArray speciesJson() {
         JSONArray array = new JSONArray();
@@ -212,6 +228,16 @@ public final class PogoFeedFilters {
         String mode = (String) v;
         if (MODE_OFF.equals(mode) || MODE_ALLOWLIST.equals(mode)) return mode;
         throw new JSONException("species_filter_mode must be '" + MODE_OFF + "' or '" + MODE_ALLOWLIST + "'.");
+    }
+
+    private static String exactIvField(JSONObject o) throws JSONException {
+        String key = "exact_iv";
+        if (!o.has(key) || o.isNull(key)) return "";
+        Object v = o.get(key);
+        if (!(v instanceof String)) throw new JSONException("Filter 'exact_iv' must be a string.");
+        String norm = ShundoPacing.normalizeExactIv((String) v);
+        if (norm == null) throw new JSONException("Filter 'exact_iv' must be a/d/s (0-15 or x).");
+        return norm;
     }
 
     private static List<Integer> speciesField(JSONObject o) throws JSONException {

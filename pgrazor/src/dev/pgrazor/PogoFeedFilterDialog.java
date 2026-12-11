@@ -28,9 +28,9 @@ import org.json.JSONObject;
  * {@code PogoFeedFilters.fromJson(...)}, persist it and refetch.
  *
  * <p>Two modes are supported. In the full "Nearby" mode every one of the 21 viewport display-filter
- * keys is editable, plus local named presets. In "My Shinies" mode only the 8 keys the shinies
- * endpoint honours (species mode/list, IV min/max, level min/max, size XXS/XXL) are shown; the other
- * 13 keys are left untouched in the working copy so the user's Nearby settings are preserved.
+ * keys plus {@code exact_iv} is editable, along with local named presets. In "My Shinies" mode only
+ * the 8 keys the shinies endpoint honours (species mode/list, IV min/max, level min/max, size XXS/XXL)
+ * are shown; the other keys are left untouched in the working copy so the user's Nearby settings are preserved.
  */
 public final class PogoFeedFilterDialog {
     private PogoFeedFilterDialog() {}
@@ -45,7 +45,7 @@ public final class PogoFeedFilterDialog {
     public interface DialogSink { void track(AlertDialog dialog); }
 
     /**
-     * @param working a fresh {@code toViewportJson()} copy of the current filters (all 21 keys). It is
+     * @param working a fresh {@code toStoredJson()} copy of the current filters. It is
      *                mutated in place; the owner must only read it back through {@code onApply}.
      */
     public static void show(Activity activity, Context ui, boolean myShiniesMode, JSONObject working,
@@ -70,6 +70,7 @@ public final class PogoFeedFilterDialog {
         private LinearLayout content;   // repopulated on Reset / preset apply
         private TextView status;
         private final List<NumField> numbers = new ArrayList<>();
+        private EditText exactIvField;
         private Button speciesButton;   // "Choose species (N)"; label refreshed on change
         private Button[] speciesModeButtons;
         private String editingPreset;   // PGRazorX: the saved preset being edited (Edit in Saved presets), or null
@@ -115,6 +116,7 @@ public final class PogoFeedFilterDialog {
         private void populate() {
             content.removeAllViews();
             numbers.clear();
+            exactIvField = null;
             speciesButton = null; speciesModeButtons = null;
 
             status = label("", 12);
@@ -147,8 +149,13 @@ public final class PogoFeedFilterDialog {
 
         private void ivLevelSection() {
             header("IV & level");
+            if (!myShinies) {
+                content.addView(exactIvRow());
+                content.addView(caption("Leave blank for % IV range. Use 0–15 or x (e.g. 0/15/15, x/15/x)."));
+            }
             content.addView(numberRow("Min IV", "min_iv", 0, 100));
             content.addView(numberRow("Max IV", "max_iv", 0, 100));
+            refreshExactIvState();
             content.addView(numberRow("Min level", "min_level", 0, 50));
             content.addView(numberRow("Max level", "max_level", 0, 50));
         }
@@ -230,13 +237,13 @@ public final class PogoFeedFilterDialog {
         private boolean savePreset(JSONObject presets, String n) {
             collectNumbers();
             try {
-                JSONObject validated = PogoFeedFilters.fromJson(working).toViewportJson();
+                JSONObject validated = PogoFeedFilters.fromJson(working).toStoredJson();
                 JSONObject next = new JSONObject(presets.toString()); next.put(n, validated);
                 if (next.toString().length() > 150000) { toast("Saved presets are too large."); return false; }
                 presets.put(n, validated);
                 writePresets(presets);
                 return true;
-            } catch (JSONException e) { toast("Couldn't save that preset."); return false; }
+            } catch (JSONException e) { toast(e.getMessage() != null ? e.getMessage() : "Couldn't save that preset."); return false; }
         }
 
         // ------------------------------------------------------------------ species mode state
@@ -265,19 +272,22 @@ public final class PogoFeedFilterDialog {
         private void onApplyClicked() {
             collectNumbers();
             if (onApply != null && onApply.apply(working)) { dialog.dismiss(); return; }
-            status.setText("Some values look off (e.g. min above max). Please review and try again.");
+            if (exactIvField != null && ShundoPacing.normalizeExactIv(exactIvField.getText().toString()) == null)
+                status.setText("Exact IV must be a/d/s using 0–15 or x (e.g. 0/15/15 or x/15/x), or blank.");
+            else
+                status.setText("Some values look off (e.g. min above max). Please review and try again.");
         }
 
         private void onResetClicked() {
             JSONObject defaults;
             try {
-                defaults = new PogoFeedFilters().toViewportJson();
+                defaults = new PogoFeedFilters().toStoredJson();
             } catch (JSONException e) { toast("Couldn't reset the filters."); return; }
             if (myShinies) {
                 // Only reset the keys the shinies endpoint honours; leave Nearby-only keys in place.
                 copyKeys(defaults, working, SHINIES_KEYS);
             } else {
-                copyAll(defaults, working); // same 21-key set; overwrite in place
+                copyAll(defaults, working); // overwrite in place
             }
             populate();
             status.setText("Filters reset to defaults. Apply to use them.");
@@ -285,6 +295,7 @@ public final class PogoFeedFilterDialog {
 
         /** Reads every numeric field into the working copy, clamped to its allowed range. */
         private void collectNumbers() {
+            if (exactIvField != null) put("exact_iv", exactIvField.getText().toString().trim());
             for (NumField f : numbers) {
                 int current = working.optInt(f.key, f.min);
                 int value = current;
@@ -392,7 +403,9 @@ public final class PogoFeedFilterDialog {
                         JSONObject p = presets.optJSONObject(n);
                         if (p != null) {
                             editingPreset = null;
-                            copyAll(p, working); populate();
+                            copyAll(p, working);
+                            if (!p.has("exact_iv")) put("exact_iv", "");
+                            populate();
                             status.setText("Preset \"" + n + "\" loaded. Apply to use it.");
                         }
                         manager.dismiss();
@@ -401,7 +414,9 @@ public final class PogoFeedFilterDialog {
                         JSONObject p = presets.optJSONObject(n);
                         if (p != null) {
                             editingPreset = n;
-                            copyAll(p, working); populate();
+                            copyAll(p, working);
+                            if (!p.has("exact_iv")) put("exact_iv", "");
+                            populate();
                             status.setText("Editing preset \"" + n + "\". Change the filters, then tap Save to \"" + n + "\".");
                         }
                         manager.dismiss();
@@ -471,6 +486,37 @@ public final class PogoFeedFilterDialog {
         }
 
         // ------------------------------------------------------------------ view helpers
+
+        private View exactIvRow() {
+            LinearLayout row = new LinearLayout(ui);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(label("Exact IV", 14), new LinearLayout.LayoutParams(0, -2, 1));
+            EditText field = new EditText(ui);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setSingleLine(true);
+            field.setGravity(Gravity.CENTER);
+            field.setHint("x/x/x");
+            field.setText(working.optString("exact_iv", ""));
+            field.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                public void onTextChanged(CharSequence s, int start, int before, int count) { refreshExactIvState(); }
+                public void afterTextChanged(android.text.Editable s) {}
+            });
+            row.addView(field, new LinearLayout.LayoutParams(dp(110), dp(48)));
+            exactIvField = field;
+            return row;
+        }
+
+        private void refreshExactIvState() {
+            boolean hasExact = exactIvField != null && !exactIvField.getText().toString().trim().isEmpty();
+            for (NumField f : numbers) {
+                if ("min_iv".equals(f.key) || "max_iv".equals(f.key)) {
+                    f.view.setEnabled(!hasExact);
+                    f.view.setAlpha(hasExact ? 0.45f : 1f);
+                }
+            }
+        }
 
         private View numberRow(String labelText, String key, int min, int max) {
             LinearLayout row = new LinearLayout(ui);

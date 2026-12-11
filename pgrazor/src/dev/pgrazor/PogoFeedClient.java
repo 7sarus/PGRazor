@@ -176,17 +176,33 @@ public final class PogoFeedClient {
             body.put("pvp_league", league);
             body.put("pvp_top_rank", f.getPvpMaxRank());
             // Like the site's PvP tab: rank is the criterion, the Stats (IV/level) filters don't apply.
+            body.put("iv_mode", "percent");
             body.put("iv_percent_min", JSONObject.NULL);
             body.put("iv_percent_max", JSONObject.NULL);
+            body.put("raw_iv_atk", JSONObject.NULL);
+            body.put("raw_iv_def", JSONObject.NULL);
+            body.put("raw_iv_sta", JSONObject.NULL);
             body.put("level_min", JSONObject.NULL);
             body.put("level_max", JSONObject.NULL);
         }
-        return search(body);
+        PogoFeedData.Snapshot snap = search(body);
+        return league == null ? filterExactIv(snap, f) : snap;
     }
 
-    /** True when the Stats filters (IV or level range) narrow the search. */
+    /** Client-side guard for {@code exact_iv} so wildcard/partial rows still honor the requested A/D/S pattern. */
+    static PogoFeedData.Snapshot filterExactIv(PogoFeedData.Snapshot snap, PogoFeedFilters f) {
+        if (snap == null || f == null || !f.hasExactIv()) return snap;
+        List<PogoFeedData.Entry> kept = new ArrayList<>(snap.entries.size());
+        for (PogoFeedData.Entry e : snap.entries) {
+            if (e != null && f.matchesExactIv(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv))
+                kept.add(e);
+        }
+        return new PogoFeedData.Snapshot(kept, snap.fetchedAt, snap.refreshSeconds, snap.note);
+    }
+
+    /** True when the Stats filters (exact IV, IV% or level range) narrow the search. */
     public static boolean hasStatsCriteria(PogoFeedFilters f) {
-        return f != null && (f.getMinIv() > 0 || f.getMaxIv() < 100 || f.getMinLevel() > 0 || f.getMaxLevel() < 50);
+        return f != null && (f.hasExactIv() || f.getMinIv() > 0 || f.getMaxIv() < 100 || f.getMinLevel() > 0 || f.getMaxLevel() < 50);
     }
 
     /**
@@ -348,7 +364,7 @@ public final class PogoFeedClient {
     }
 
     /** Exact body shape the site sends (captured from the /search page), filled from our filters. */
-    private static JSONObject searchBody(PogoFeedFilters f, double[] center, double radiusKm, boolean shinyOnly) throws JSONException {
+    static JSONObject searchBody(PogoFeedFilters f, double[] center, double radiusKm, boolean shinyOnly) throws JSONException {
         JSONObject b = new JSONObject();
         b.put("shiny_only", shinyOnly);
         b.put("shiny_account", JSONObject.NULL);
@@ -368,12 +384,22 @@ public final class PogoFeedClient {
         b.put("cp_max", JSONObject.NULL);
         b.put("level_min", f.getMinLevel() > 0 ? (Object) f.getMinLevel() : JSONObject.NULL);
         b.put("level_max", f.getMaxLevel() < 50 ? (Object) f.getMaxLevel() : JSONObject.NULL);
-        b.put("iv_mode", "percent");
-        b.put("iv_percent_min", f.getMinIv() > 0 ? (Object) f.getMinIv() : JSONObject.NULL);
-        b.put("iv_percent_max", f.getMaxIv() < 100 ? (Object) f.getMaxIv() : JSONObject.NULL);
-        b.put("raw_iv_atk", JSONObject.NULL);
-        b.put("raw_iv_def", JSONObject.NULL);
-        b.put("raw_iv_sta", JSONObject.NULL);
+        int[] exact = f.hasExactIv() ? ShundoPacing.parseExactIv(f.getExactIv()) : null;
+        if (exact != null) {
+            b.put("iv_mode", "raw");
+            b.put("iv_percent_min", JSONObject.NULL);
+            b.put("iv_percent_max", JSONObject.NULL);
+            b.put("raw_iv_atk", exact[0] >= 0 ? (Object) exact[0] : JSONObject.NULL);
+            b.put("raw_iv_def", exact[1] >= 0 ? (Object) exact[1] : JSONObject.NULL);
+            b.put("raw_iv_sta", exact[2] >= 0 ? (Object) exact[2] : JSONObject.NULL);
+        } else {
+            b.put("iv_mode", "percent");
+            b.put("iv_percent_min", f.getMinIv() > 0 ? (Object) f.getMinIv() : JSONObject.NULL);
+            b.put("iv_percent_max", f.getMaxIv() < 100 ? (Object) f.getMaxIv() : JSONObject.NULL);
+            b.put("raw_iv_atk", JSONObject.NULL);
+            b.put("raw_iv_def", JSONObject.NULL);
+            b.put("raw_iv_sta", JSONObject.NULL);
+        }
         JSONArray sizes = new JSONArray();
         if (f.isFilterXxs()) sizes.put("XXS");
         if (f.isFilterXxl()) sizes.put("XXL");

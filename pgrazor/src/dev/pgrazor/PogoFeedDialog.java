@@ -743,7 +743,8 @@ public final class PogoFeedDialog {
 
         private String pokemonSummary(PogoFeedFilters f) {
             List<String> p = new ArrayList<>();
-            if (f.getMinIv() > 0 || f.getMaxIv() < 100) p.add(f.getMinIv() + (f.getMaxIv() < 100 ? "–" + f.getMaxIv() : "+") + "% IV");
+            if (f.hasExactIv()) p.add("IV " + f.getExactIv());
+            else if (f.getMinIv() > 0 || f.getMaxIv() < 100) p.add(f.getMinIv() + (f.getMaxIv() < 100 ? "–" + f.getMaxIv() : "+") + "% IV");
             if (f.isShowPvpGreat() || f.isShowPvpUltra()) p.add((f.isShowPvpGreat() ? "GL" : "") + (f.isShowPvpGreat() && f.isShowPvpUltra() ? "+" : "") + (f.isShowPvpUltra() ? "UL" : ""));
             if (f.isShinyOnly()) p.add("Shiny");
             if (PogoFeedFilters.MODE_ALLOWLIST.equals(f.getSpeciesMode())) p.add(f.getSpeciesList().size() + " species");
@@ -815,7 +816,7 @@ public final class PogoFeedDialog {
             if (mode != PogoFeedModes.Mode.POKEMON) { openModeFilters(mode); return; }
             org.json.JSONObject working;
             try {
-                working = filters.toViewportJson(); // a fresh, mutable copy the modal edits in place
+                working = filters.toStoredJson(); // a fresh, mutable copy the modal edits in place
             } catch (org.json.JSONException e) { toast("Couldn't open the filters."); return; }
             PogoFeedFilterDialog.show(activity, ui, false, working, speciesNames, prefs,
                 this::trackOwn, this::applyFilters);
@@ -875,7 +876,7 @@ public final class PogoFeedDialog {
                 String stored = prefs.getString("filters_v1", null);
                 if (stored != null) return PogoFeedFilters.fromJson(new org.json.JSONObject(stored));
                 int legacy = clamp(prefs.getInt("minIv", 0), 0, 3);
-                org.json.JSONObject initial = new PogoFeedFilters().toViewportJson();
+                org.json.JSONObject initial = new PogoFeedFilters().toStoredJson();
                 initial.put("min_iv", new int[]{0,80,90,100}[legacy]);
                 return PogoFeedFilters.fromJson(initial);
             } catch (Exception ignored) { } // fall back to defaults on any corrupt/legacy value
@@ -884,7 +885,7 @@ public final class PogoFeedDialog {
 
         private void saveFilters() {
             try {
-                prefs.edit().putString("filters_v1", filters.toViewportJson().toString()).apply();
+                prefs.edit().putString("filters_v1", filters.toStoredJson().toString()).apply();
             } catch (org.json.JSONException ignored) { }
         }
 
