@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent
-GROUPS = ('LEGENDARY', 'MYTHICAL', 'ULTRA_BEAST', 'MEGA', 'PRIMAL', 'STAGE_2', 'STAGE_3', 'MIGHTY')
+GROUPS = ('LEGENDARY', 'MYTHICAL', 'ULTRA_BEAST', 'MEGA', 'PRIMAL', 'STAGE_2', 'STAGE_3', 'MIGHTY', 'GREAT_LEAGUE_TOP_20')
 CLASSES = {'POKEMON_CLASS_LEGENDARY': 'LEGENDARY',
            'POKEMON_CLASS_MYTHIC': 'MYTHICAL',
            'POKEMON_CLASS_ULTRA_BEAST': 'ULTRA_BEAST'}
@@ -26,6 +26,10 @@ MEGA = {'TEMP_EVOLUTION_MEGA', 'TEMP_EVOLUTION_MEGA_X', 'TEMP_EVOLUTION_MEGA_Y'}
 # ticket-only Latias/Latios); update it by hand when an event changes the lineup.
 MIGHTY = (103, 184, 212, 230, 306, 330, 365, 376, 380, 381, 395, 462, 534, 598, 612, 635,
           706, 715, 959, 980)
+# Top 20 distinct Dex IDs in Great League from pgrazor/native/schema/pvp/snapshot.json (best of normal/shadow) plus their pre-evolutions.
+GREAT_LEAGUE_TOP_20 = (21, 22, 37, 38, 104, 105, 143, 194, 195, 222, 302, 333, 334, 446, 592, 593,
+                       618, 633, 634, 635, 669, 670, 671, 751, 752, 778, 808, 809, 821, 822, 823, 827,
+                       828, 845, 957, 958, 959, 980)
 
 
 def evolution_stages(rows):
@@ -97,6 +101,7 @@ def categories(rows):
         if stage in (2, 3):
             groups['STAGE_' + str(stage)].add(dex)
     groups['MIGHTY'].update(MIGHTY)
+    groups['GREAT_LEAGUE_TOP_20'].update(GREAT_LEAGUE_TOP_20)
     return groups
 
 
@@ -121,9 +126,10 @@ def render(groups, commit, digest):
 final class PokemonCategories {
     private PokemonCategories() {}
     static final int ALL = 0, LEGENDARY = 1, MYTHICAL = 2, ULTRA_BEAST = 3,
-        MEGA = 4, PRIMAL = 5, STAGE_2 = 6, STAGE_3 = 7, MIGHTY = 8, SELECTED = 9;
+        MEGA = 4, PRIMAL = 5, STAGE_2 = 6, STAGE_3 = 7, MIGHTY = 8, GREAT_LEAGUE_TOP_20 = 9, SELECTED = 10;
     static final String[] LABELS = {"All Pokemon", "Legendary", "Mythical", "Ultra Beasts",
-        "Mega-capable", "Primal-capable", "Stage 2 (e.g. Ivysaur)", "Stage 3 (e.g. Venusaur)", "Mighty (GO Wild Area)", "Selected"};
+        "Mega-capable", "Primal-capable", "Stage 2 (e.g. Ivysaur)", "Stage 3 (e.g. Venusaur)", "Mighty (GO Wild Area)",
+        "Great League Top 20", "Selected"};
 ARRAYS
 
     static boolean matches(int category, int dexId, boolean selected) {
@@ -139,6 +145,7 @@ ARRAYS
             case STAGE_2: return contains(STAGE_2_IDS, dexId);
             case STAGE_3: return contains(STAGE_3_IDS, dexId);
             case MIGHTY: return contains(MIGHTY_IDS, dexId);
+            case GREAT_LEAGUE_TOP_20: return contains(GREAT_LEAGUE_TOP_20_IDS, dexId);
             default: return false;
         }
     }

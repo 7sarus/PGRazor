@@ -12,9 +12,10 @@ package dev.pgrazor;
 final class PokemonCategories {
     private PokemonCategories() {}
     static final int ALL = 0, LEGENDARY = 1, MYTHICAL = 2, ULTRA_BEAST = 3,
-        MEGA = 4, PRIMAL = 5, STAGE_2 = 6, STAGE_3 = 7, MIGHTY = 8, SELECTED = 9;
+        MEGA = 4, PRIMAL = 5, STAGE_2 = 6, STAGE_3 = 7, MIGHTY = 8, GREAT_LEAGUE_TOP_20 = 9, SELECTED = 10;
     static final String[] LABELS = {"All Pokemon", "Legendary", "Mythical", "Ultra Beasts",
-        "Mega-capable", "Primal-capable", "Stage 2 (e.g. Ivysaur)", "Stage 3 (e.g. Venusaur)", "Mighty (GO Wild Area)", "Selected"};
+        "Mega-capable", "Primal-capable", "Stage 2 (e.g. Ivysaur)", "Stage 3 (e.g. Venusaur)", "Mighty (GO Wild Area)",
+        "Great League Top 20", "Selected"};
     private static final int[] LEGENDARY_IDS = {
         144, 145, 146, 150, 243, 244, 245, 249, 250, 377, 378, 379, 380, 381, 382, 383,
         384, 480, 481, 482, 483, 484, 485, 486, 487, 488, 638, 639, 640, 641, 642, 643,
@@ -77,6 +78,11 @@ final class PokemonCategories {
         103, 184, 212, 230, 306, 330, 365, 376, 380, 381, 395, 462, 534, 598, 612, 635,
         706, 715, 959, 980
     };
+    private static final int[] GREAT_LEAGUE_TOP_20_IDS = {
+        21, 22, 37, 38, 104, 105, 143, 194, 195, 222, 302, 333, 334, 446, 592, 593,
+        618, 633, 634, 635, 669, 670, 671, 751, 752, 778, 808, 809, 821, 822, 823, 827,
+        828, 845, 957, 958, 959, 980
+    };
 
     static boolean matches(int category, int dexId, boolean selected) {
         if (dexId < 1 || dexId > 2000) return false;
@@ -91,6 +97,7 @@ final class PokemonCategories {
             case STAGE_2: return contains(STAGE_2_IDS, dexId);
             case STAGE_3: return contains(STAGE_3_IDS, dexId);
             case MIGHTY: return contains(MIGHTY_IDS, dexId);
+            case GREAT_LEAGUE_TOP_20: return contains(GREAT_LEAGUE_TOP_20_IDS, dexId);
             default: return false;
         }
     }
