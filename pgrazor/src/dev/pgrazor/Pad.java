@@ -759,7 +759,7 @@ public final class Pad {
         refreshJoystickVisibility();
     }
     /** Opens the existing settings panel full screen; the game runtime is left untouched. */
-    private void openSettings() {
+    void openSettings() {
         if(quickMenu!=null)quickMenu.hide();
         gamepad.reset();
         stick.release(true);
