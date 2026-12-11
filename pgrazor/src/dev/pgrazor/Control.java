@@ -1284,11 +1284,15 @@ public final class Control {
         saveState();
     }
     public static void startAutoWalk(double[][] waypoints,boolean loop) {
+        startAutoWalk(waypoints,loop,false);
+    }
+    public static void startAutoWalk(double[][] waypoints,boolean loop,boolean teleport) {
         if(!foreground||!canEnable())throw new IllegalArgumentException("Location adapter is not ready");
         cancelRoadWalk();
         gameRoutes.stop("Autowalk started");
-        engine.walkRoute(waypoints,loop);saveState();
-        event("autowalk-started","stops="+waypoints.length+" loop="+loop+" speed="+engine.speedKmh);
+        if(teleport)engine.teleportRoute(waypoints,loop);else engine.walkRoute(waypoints,loop);
+        saveState();
+        event("autowalk-started","stops="+waypoints.length+" loop="+loop+(teleport?" teleport":"")+" speed="+engine.speedKmh);
     }
     public static double cycleWalkSpeed() {
         double[] presets={0,9.3,16,30};double next=0;

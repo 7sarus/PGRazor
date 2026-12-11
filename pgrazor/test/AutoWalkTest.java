@@ -71,7 +71,7 @@ public class AutoWalkTest {
         // Zero is the only sub-0.5 value allowed.
         rejects(() -> at(0, 0).speed(0.3), "Rejects speed between 0 and 0.5");
         rejects(() -> at(0, 0).speed(-1), "Rejects negative speed");
-        rejects(() -> at(0, 0).speed(31), "Rejects speed above 30");
+        rejects(() -> at(0, 0).speed(121), "Rejects speed above 120");
         rejects(() -> at(0, 0).speed(Double.NaN), "Rejects NaN speed");
     }
 
@@ -92,6 +92,30 @@ public class AutoWalkTest {
         check(d.walking, "Loop with a duplicate stop keeps walking");
         near(d.latitude, 0, 1e-9, "Duplicate-stop loop stays on the equator");
         check(d.longitude >= -1e-9 && d.longitude <= 4 * DEG + 1e-6, "Duplicate-stop loop stays within its span");
+    }
+
+    static void testTeleportRoute() {
+        double[][] route = {{0, 2 * DEG}, {0, 4 * DEG}};
+        MotionEngine one = at(0, 0); one.teleportRoute(route, false);
+        check(one.walking, "A teleport route starts active");
+        one.step(.25);
+        near(one.longitude, 2 * DEG, DEG * 1e-9, "The first step jumps straight to the first stop");
+        check(one.routeProgress().visited == 1, "The first jump counts the stop as visited");
+        for (int i = 0; i < 6; i++) one.step(.25); // one jump per 1.5 s
+        near(one.longitude, 4 * DEG, DEG * 1e-9, "The next jump reaches the second stop");
+        check(!one.walking, "A one-shot teleport route ends at its last stop");
+
+        MotionEngine paused = at(0, 0); paused.speed(0);
+        paused.teleportRoute(new double[][]{{0, 2 * DEG}}, false); paused.step(.25);
+        near(paused.longitude, 2 * DEG, DEG * 1e-9, "Teleporting does not depend on the walking speed");
+
+        MotionEngine loop = at(0, 0); loop.teleportRoute(route, true);
+        loop.step(.25);
+        for (int i = 0; i < 6; i++) loop.step(.25);
+        check(loop.walking && loop.routeProgress().visited == 0, "A looping teleport route wraps to the first stop");
+        near(loop.longitude, 4 * DEG, DEG * 1e-9, "The wrap happens at the final stop");
+        loop.stop();
+        check(!loop.walking && loop.routeSnapshot() == null, "Stop clears a teleport route");
     }
 
     static void testCancellationClearsLoop() {
@@ -174,6 +198,7 @@ public class AutoWalkTest {
         testZeroSpeedResume();
         testCoincidentLoopBounded();
         testCancellationClearsLoop();
+        testTeleportRoute();
         testPlannerCountAndValidation();
         double[][] nearby = new double[512][2];
         for (int i = 0; i < nearby.length; i++) nearby[i] = new double[]{0, (i + 1) * 2 * DEG};
@@ -185,6 +210,6 @@ public class AutoWalkTest {
         testPlannerNearestNeighbourDeterminism();
         testPlannerFilterAndDedupe();
         System.out.println("PASS: autowalk loop end and frame budget, zero-speed resume, bounded coincident/duplicate loops, "
-            + "loop cancellation clears looping, planner count/validation, deterministic nearest-neighbour and filter/dedupe");
+            + "loop cancellation clears looping, teleport routes jump on their interval, planner count/validation, deterministic nearest-neighbour and filter/dedupe");
     }
 }

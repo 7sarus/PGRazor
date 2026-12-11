@@ -32,8 +32,8 @@ import android.os.Looper;
  * loading/empty/stale, and builds a deterministic nearest-neighbour route of 1–{@link
  * AutoWalkPlanner#MAX_STOPS} stops with {@link AutoWalkPlanner}. GPX mode (reached via Import GPX /
  * Saved routes, both delegated to {@link GpxRouteDialog}) needs no POIs at all and walks the chosen
- * route in its exact saved order. Either way Start applies only an explicit user action and hands
- * the route to {@link Control#startAutoWalk}.</p>
+ * route in its exact saved order; a toggle jumps straight between its stops instead. Either way Start
+ * applies only an explicit user action and hands the route to {@link Control#startAutoWalk}.</p>
  */
 public final class AutoWalkDialog {
     private AutoWalkDialog() {}
@@ -97,6 +97,14 @@ public final class AutoWalkDialog {
         loop.setChecked(false);
         layout.addView(loop);
 
+        CheckBox teleport = new CheckBox(ctx);
+        teleport.setText("Teleport between stops");
+        teleport.setTextSize(14);
+        teleport.setChecked(false);
+        teleport.setVisibility(View.GONE);
+        teleport.setContentDescription("Jump straight between GPX stops instead of walking the route");
+        layout.addView(teleport);
+
         TextView status = label(ctx, "Waiting for nearby game locations…", 13);
         status.setPadding(0, dp(activity, 10), 0, 0);
         layout.addView(status);
@@ -118,7 +126,7 @@ public final class AutoWalkDialog {
             .create();
 
         Controller controller = new Controller(activity, dialog, descr, countLabel, countRow, countField, loop,
-            status, gpxInfo, running, importBtn, savedBtn, nearbyBtn, saveGpx);
+            teleport, status, gpxInfo, running, importBtn, savedBtn, nearbyBtn, saveGpx);
         DialogLifecycle.bind(activity,dialog,controller::close);
         dialog.setOnShowListener(d -> controller.attach());
         dialog.show();
@@ -132,7 +140,7 @@ public final class AutoWalkDialog {
         private final TextView descr, countLabel, status, gpxInfo, running;
         private final LinearLayout countRow;
         private final EditText countField;
-        private final CheckBox loop;
+        private final CheckBox loop, teleport;
         private final Button importBtn, savedBtn, nearbyBtn, saveGpx;
         private final Handler main = new Handler(Looper.getMainLooper());
         private final Runnable poll = this::poll;
@@ -141,10 +149,10 @@ public final class AutoWalkDialog {
         private boolean closed;
 
         Controller(Activity activity, AlertDialog dialog, TextView descr, TextView countLabel, LinearLayout countRow, EditText countField,
-                   CheckBox loop, TextView status, TextView gpxInfo, TextView running,
+                   CheckBox loop, CheckBox teleport, TextView status, TextView gpxInfo, TextView running,
                    Button importBtn, Button savedBtn, Button nearbyBtn, Button saveGpx) {
             this.activity = activity; this.dialog = dialog; this.descr = descr; this.countRow = countRow;
-            this.countLabel = countLabel; this.countField = countField; this.loop = loop; this.status = status; this.gpxInfo = gpxInfo;
+            this.countLabel = countLabel; this.countField = countField; this.loop = loop; this.teleport = teleport; this.status = status; this.gpxInfo = gpxInfo;
             this.saveGpx=saveGpx;this.running = running; this.importBtn = importBtn; this.savedBtn = savedBtn; this.nearbyBtn = nearbyBtn;
         }
 
@@ -157,6 +165,7 @@ public final class AutoWalkDialog {
                 route -> { pendingGpx = route; onGpxChosen(route); }));
             nearbyBtn.setOnClickListener(v -> returnToNearby());
             saveGpx.setOnClickListener(v -> GpxRouteDialog.saveRoute(activity,()->selectedGpx));
+            teleport.setOnCheckedChangeListener((v,checked) -> updateAvailability());
             setSelected(pendingGpx); // restore a route picked while the picker (or a prior session) was open
             poll(); // begins the snapshot request and first UI update immediately
         }
@@ -184,6 +193,7 @@ public final class AutoWalkDialog {
         private void applyMode() {
             boolean gpx = selectedGpx != null;
             saveGpx.setVisibility(gpx ? View.VISIBLE : View.GONE);
+            teleport.setVisibility(gpx ? View.VISIBLE : View.GONE);
             if(gpx)Control.setAutoWalkPlanning(false);
             descr.setText(gpx ? "Follow the selected GPX route in its saved order."
                 : "Visit nearby PokéStops and Gyms, nearest first.");
@@ -213,8 +223,9 @@ public final class AutoWalkDialog {
             Button start = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             if (start == null) return;
             if (selectedGpx != null) {
-                gpxInfo.setText(String.format(Locale.US, "GPX route: %s (%d %s). Start walks it in order.",
-                    selectedGpx.name, selectedCount, selectedCount == 1 ? "stop" : "stops"));
+                gpxInfo.setText(String.format(Locale.US, "GPX route: %s (%d %s). Start %s.",
+                    selectedGpx.name, selectedCount, selectedCount == 1 ? "stop" : "stops",
+                    teleport.isChecked() ? "teleports between stops" : "walks it in order"));
                 start.setEnabled(true);
                 return;
             }
@@ -298,6 +309,7 @@ public final class AutoWalkDialog {
             if (route == null) return;
             final double[][] points = route.points();
             final boolean looping = loop.isChecked();
+            if (teleport.isChecked()) { walkGpx(route, points, looping, 0, true); return; }
             final double lat = Control.engine.latitude, lon = Control.engine.longitude;
             final int nearest = RouteStart.closest(points, lat, lon);
             final double toStart = RouteStart.meters(lat, lon, points[0][0], points[0][1]);
@@ -307,17 +319,17 @@ public final class AutoWalkDialog {
             java.util.List<Runnable> actions = new java.util.ArrayList<>();
             if (offerNearest) {
                 labels.add("Walk from the closest point\nStop " + (nearest + 1) + " of " + points.length + ", " + RouteStart.distance(toNearest) + " away");
-                actions.add(() -> walkGpx(route, RouteStart.from(points, nearest, looping), looping, nearest));
+                actions.add(() -> walkGpx(route, RouteStart.from(points, nearest, looping), looping, nearest, false));
             }
             labels.add("Walk from the beginning\n" + RouteStart.distance(toStart) + " away");
-            actions.add(() -> walkGpx(route, points, looping, 0));
+            actions.add(() -> walkGpx(route, points, looping, 0, false));
             labels.add("Teleport to the beginning\nThen walk the whole route");
             actions.add(() -> TeleportDialog.confirm(activity, points[0][0], points[0][1], (tlat, tlon) -> {
                 if (closed) return false;
                 try { Control.teleport(tlat, tlon); }
                 catch (IllegalArgumentException e) { toast(e.getMessage()); return false; }
                 Control.event("autowalk-gpx-teleport", String.format(Locale.US, "name=%s lat=%.7f lon=%.7f", route.name, tlat, tlon));
-                walkGpx(route, points, looping, 0);
+                walkGpx(route, points, looping, 0, false);
                 return true;
             }));
             AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(MapTheme.wrap(activity)).setTitle("Start “" + route.name + "”")
@@ -327,15 +339,16 @@ public final class AutoWalkDialog {
             choose.show();
         }
 
-        /** Walks the route as given; {@code first} is the saved stop it begins at, for the log and toast. */
-        private void walkGpx(GpxRoute route, double[][] points, boolean looping, int first) {
+        /** Walks or teleports the route as given; {@code first} is the saved stop it begins at, for the log and toast. */
+        private void walkGpx(GpxRoute route, double[][] points, boolean looping, int first, boolean teleport) {
             if (closed) return;
-            try { Control.startAutoWalk(points, looping); }
+            try { Control.startAutoWalk(points, looping, teleport); }
             catch (IllegalArgumentException e) { toast(e.getMessage()); return; }
             WorldMapDialog.noteRouteStart(first, route.points().length);  // the map numbers its stops as in the GPX
-            Control.event("autowalk-gpx-started", String.format(Locale.US, "name=%s stops=%d from=%d loop=%s",
-                route.name, route.points().length, first + 1, looping));
-            toast("Walking “" + route.name + "”" + (first > 0 ? " from stop " + (first + 1) : "") + ": "
+            Control.event("autowalk-gpx-started", String.format(Locale.US, "name=%s stops=%d from=%d loop=%s teleport=%s",
+                route.name, route.points().length, first + 1, looping, teleport));
+            toast((teleport ? "Teleporting through “" : "Walking “") + route.name + "”"
+                + (first > 0 ? " from stop " + (first + 1) : "") + ": "
                 + points.length + (points.length == 1 ? " stop" : " stops") + (looping ? ", looping." : "."));
             pendingGpx = null; // consumed
             dialog.dismiss();
