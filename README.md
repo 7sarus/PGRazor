@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`e613711f`](https://github.com/7sarus/PGRazor/actions/runs/48746328579) | Merge upstream/main (v0.3.18..v0.3.19, f4c2d7b) into main | ✅ Success | 2026-12-11 08:36 UTC (14:06 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48746328579/artifacts/16500718566) |
 | `main` | [`d84ad754`](https://github.com/7sarus/PGRazor/actions/runs/48742153896) | ci: bind run artifacts in README and run release workflow on main | ✅ Success | 2026-12-11 08:08 UTC (13:38 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48742153896/artifacts/16500017169) |
 | `main` | [`d84ad754`](https://github.com/7sarus/PGRazor/actions/runs/48742153901) | ci: bind run artifacts in README and run release workflow on main | ✅ Success | 2026-12-11 08:08 UTC (13:38 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48742153901/artifacts/16500170035) |
 | `main` | [`c59b6a4f`](https://github.com/7sarus/PGRazor/actions/runs/48738646481) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 07:43 UTC (13:13 IST) | — |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`524c87aa`](https://github.com/7sarus/PGRazor/actions/runs/48260048346) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-09 08:21 UTC (13:51 IST) | — |
 | `main` | [`c4ec65b2`](https://github.com/7sarus/PGRazor/actions/runs/48037533311) | feat(readme): add Android artifact download links to CI table | ✅ Success | 2026-12-08 10:13 UTC (15:43 IST) | — |
 | `main` | [`ab4a58b6`](https://github.com/7sarus/PGRazor/actions/runs/47918165110) | docs: add VGP+ multi-limiters changelog entry from PR #37 | ✅ Success | 2026-12-07 21:01 UTC (02:31 IST) | — |
-| `main` | [`2f51daac`](https://github.com/7sarus/PGRazor/actions/runs/47891138473) | fix(vgp): backport PR #46 status pill attention guard and PR #44 docs | ✅ Success | 2026-12-07 18:29 UTC (23:59 IST) | — |
 
 ## Repository layout
 
