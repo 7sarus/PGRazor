@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## v1.0.0-b.531
+
+[Full release notes](docs/releases/v1.0.0-b.531.md)
+
+### New features
+
+- **Instant map loading:** Refreshes nearby map spawns up to every 5 seconds or 10 meters under Location & Map → Game map, and triggers an immediate refresh after teleporting.
+- **Minimal map:** Strips roads, 3D buildings, water, parks, and map props while on the map under Display & Performance → Battery usage for lighter graphics and memory load.
+
+### Improvements & fixes
+
+- **Upstream v0.3.19:** Updated game support to Pokémon GO `0.441.1`, added release-notes preview before updating, kept catch-on-map active during walking automation travel, switched Mega Enhanced raids in Auto-Raid away from Max Particles (unconfirmed live), hid the stats-screen IV line under the action menu, and made Auto Gym Stop cancel immediately while waiting ([notes](docs/releases/v0.3.19.md)).
+- **Upstream v0.3.18:** Added **Trade (Experimental)** for `#trade`-tagged Pokémon across two saved accounts, raised Auto-Raid limits to 300, added Auto Gym lowest-CP placement and nearby defender feeding, skipped Zorua in Shiny Sniper, added 3-minute item cleanup retries and potion/berry-menu cleanup, caught PokéStop Tour rewards during cooldown, limited Routes to 3 km starts, and expanded owned Pokémon exports (`pokemon-tags.json`, Dynamax/Gigantamax, backgrounds, tags, origin events, showcase entries) ([notes](docs/releases/v0.3.18.md)).
+- **Upstream v0.3.17:** Added **Hot raids** feed (Discord sign-in) and **Import favorites** (CSV/TSV/KML/GPX/coordinates), renamed Shundo Sniper to **Shiny Sniper** with a Min IV filter, added raid reporting to live map sharing, improved gift skip logs and Friends Prune reliability, and updated Gym lockout waits and self-placed defender cooldown tracking ([notes](docs/releases/v0.3.17.md)).
+- **Upstream v0.3.16:** Added **Auto Gym**, **Block non-shiny**, per-boss Auto-Raid limits and live LeekDuck raid lineup, per-lane VGP+ auto off (catching vs. spinning) with spin retries, 5-second Proximity pocket mode delay, redesigned Shiny Sniper card with auto-restart, and Accounts trainer name, level, drag reordering, and action menu ([notes](docs/releases/v0.3.16.md)).
+
 ## v0.3.19
 
 [Full release notes](docs/releases/v0.3.19.md)
