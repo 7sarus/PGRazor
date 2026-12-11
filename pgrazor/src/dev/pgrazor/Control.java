@@ -1295,7 +1295,7 @@ public final class Control {
         event("autowalk-started","stops="+waypoints.length+" loop="+loop+(teleport?" teleport":"")+" speed="+engine.speedKmh);
     }
     public static double cycleWalkSpeed() {
-        double[] presets={0,9.3,16,30};double next=0;
+        double[] presets={0,9.3,16,30,60,120};double next=0;
         synchronized(engine){for(int i=0;i<presets.length;i++)if(Math.abs(engine.speedKmh-presets[i])<0.001){next=presets[(i+1)%presets.length];break;}engine.speed(next);}
         saveState();return next;
     }

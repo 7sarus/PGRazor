@@ -129,7 +129,9 @@ public class SettingsBackupRulesTest {
         for(String good:new String[]{"708,701,706","","706","0"}){vgpBerries.getJSONObject("settings").put("smartCatchBerry",good);SettingsBackupRules.validate(vgpBerries);}
         for(String bad:new String[]{"707","701,701","701,703,705,706","701,"}){vgpBerries.getJSONObject("settings").put("smartCatchBerry",bad);rejects(vgpBerries);}
         if(!BerryPriority.select("706,708",701,BerryPriority::validVgpId).equals("706,708,701"))throw new AssertionError("VGP+ berry order lost");
-        rejects(valid().put("version",1.5));rejects(valid().put("speedKmh",99));
+        SettingsBackupRules.validate(valid().put("speedKmh",60));
+        SettingsBackupRules.validate(valid().put("speedKmh",120));
+        rejects(valid().put("version",1.5));rejects(valid().put("speedKmh",121));
         JSONObject v=valid();v.getJSONObject("settings").put("vgpEnabled","true");rejects(v);
         v=valid();v.getJSONObject("preferences").put("pgrazor-livefeed-session",new JSONObject().put("token","secret"));rejects(v);
         v=valid();v.getJSONObject("settings").put("itemRules","1:100001;");rejects(v);

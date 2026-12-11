@@ -151,6 +151,10 @@ public class MotionTest {
         e.pause(); e.step(.25); check(e.latitude==0&&e.longitude==0,"Pause stops");
         boolean invalid=false; try{e.position(Double.NaN,0);}catch(IllegalArgumentException expected){invalid=true;} check(invalid,"Reject NaN");
         invalid=false; try{e.speed(-1);}catch(IllegalArgumentException expected){invalid=true;} check(invalid,"Reject negative speed");
+        invalid=false; try{e.speed(121);}catch(IllegalArgumentException expected){invalid=true;} check(invalid,"Reject speed over 120");
+        e.speed(60); check(e.speedKmh==60,"Accept 60 km/h");
+        e.speed(120); check(e.speedKmh==120,"Accept 120 km/h");
+        e.speed(3.6);
         e.enabled=true; e.input(0,1); e.step(600); check(e.latitude<.000003,"No background time jump");
         testWalking();testInterruption();testRouteValidation();testMultipleStops();
         MotionEngine guard=new MotionEngine();guard.position(0,0);

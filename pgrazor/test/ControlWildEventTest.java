@@ -53,6 +53,11 @@ public final class ControlWildEventTest {
         check(Control.setTransferKeepCustomIv(""));
         check(Control.transferKeepIvConfig().equals("K2|90|30"));
         Control.setTransferKeepLevel(0);check(Control.transferKeepIvConfig().equals("K1|90"));
+        Control.engine.speed(30);
+        check(Control.cycleWalkSpeed()==60);
+        check(Control.cycleWalkSpeed()==120);
+        check(Control.cycleWalkSpeed()==0);
+        check(Control.cycleWalkSpeed()==9.3);
         check(Control.evolveTransferConfig().startsWith("2|0|0|1|0|"));
         Control.setEvolveTransferMaxCandy(25);check(Control.evolveTransferConfig().startsWith("2|0|0|1|25|"));
         Control.setEvolveTransferMaxCandy(30);check(Control.evolveTransferMaxCandy()==25);
