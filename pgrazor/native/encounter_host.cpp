@@ -421,18 +421,19 @@ static void notify_transfer_result(const char *summary) {
 
 static void notify_transfer_outcome(const char *outcome){const char *strings[]={outcome};transport_emit_op(22,nullptr,0,strings,1);}
 static void notify_transfer_error(const char *reason){char text[256];snprintf(text,sizeof(text),"Transfer Error: %s",reason);notify_transfer_result(text);notify_transfer_outcome("transfer-error");}
-static const char *transfer_reason(int code){static const char *reasons[]={"","keep-all","invalid-keep-list","unknown-species","custom-keep-list","unknown-iv","unknown-category","unknown-size","favorite-or-egg","iv-at-least-cutoff","protected-rare","protected-shiny","protected-event","protected-background","protected-xxs","protected-xxl","invalid-input","invalid-input","pvp-rank","protected-zero-iv","protected-costume","protected-shadow","protected-dynamax","protected-gigantamax"};return code>0&&code<24?reasons[code]:"invalid-input";}
+static const char *transfer_reason(int code){static const char *reasons[]={"","keep-all","invalid-keep-list","unknown-species","custom-keep-list","unknown-iv","unknown-category","unknown-size","favorite-or-egg","iv-at-least-cutoff","protected-rare","protected-shiny","protected-event","protected-background","protected-xxs","protected-xxl","invalid-input","invalid-input","pvp-rank","protected-zero-iv","protected-costume","protected-shadow","protected-dynamax","protected-gigantamax","keep-level","custom-iv"};return code>0&&code<=25?reasons[code]:"invalid-input";}
 // Why VGP/VGP+ kept the last catch, as shown in the VGP status line.
 static char g_vgp_kept_text[96] = "Kept: protected";
 static void set_vgp_kept(const char *why){snprintf(g_vgp_kept_text,sizeof(g_vgp_kept_text),"Kept: %s",why);}
 static uint32_t g_keep_iv = 0; // PgrTransferInput.keep_iv from string slot 25; 0 = the original 90%.
 static const char *kept_label(int code){
-  static char iv_label[16];
+  static char iv_label[24];
   switch(code){
     case 1:return "Keep All is on";case 4:return "on your keep list";case 8:return "favorite";
     case 9:snprintf(iv_label,sizeof(iv_label),"IV %d%%+",pgr_transfer_keep_iv_percent(g_keep_iv));return iv_label;case 10:return "legendary / mythical";case 11:return "shiny";
     case 12:return "event";case 13:return "background";case 14:return "XXS";case 15:return "XXL";
     case 19:return "0% IV";case 20:return "costume";case 21:return "shadow";case 22:return "Dynamax";case 23:return "Gigantamax";
+    case 25:{char pat[16]{};if(pgr_transfer_keep_custom_format(g_keep_iv,pat,sizeof(pat)))snprintf(iv_label,sizeof(iv_label),"IV %s",pat);else snprintf(iv_label,sizeof(iv_label),"custom IV");return iv_label;}
     default:return "could not be checked";
   }
 }
@@ -1629,7 +1630,7 @@ static void sync_from_transport(uint64_t tid) {
   if(!policy_valid)next_opts.auto_transfer_allowed=0;
 
   // Keep-IV cutoff, string slot 25. A missing or malformed value falls back to the original 90%.
-  char keep_iv_buf[16] = {};uint32_t keep_iv_len=0, pending_keep_iv=0;
+  char keep_iv_buf[32] = {};uint32_t keep_iv_len=0, pending_keep_iv=0;
   if(fresh && t->get_string(25,keep_iv_buf,sizeof(keep_iv_buf),&keep_iv_len)==PGR_TRANSPORT_OK && keep_iv_len<sizeof(keep_iv_buf))
     pending_keep_iv=pgr_transfer_keep_iv_parse(keep_iv_buf,keep_iv_len);
 

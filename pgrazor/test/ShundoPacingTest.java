@@ -59,5 +59,39 @@ public final class ShundoPacingTest {
         stops.missed(0, 78); stops.missed(0, 78); stops.missed(0, 78);
         check(!stops.missed(0, 0), "a hidden map neither counts nor clears");
         check(stops.missed(0, 78), "the count carries on once the map is back");
+
+        check("".equals(ShundoPacing.normalizeExactIv(null)), "null exact IV clears");
+        check("".equals(ShundoPacing.normalizeExactIv("   ")), "blank exact IV clears");
+        check("0/15/15".equals(ShundoPacing.normalizeExactIv(" 0 / 15 / 15 ")), "exact IV trims spaces");
+        check("x/15/x".equals(ShundoPacing.normalizeExactIv("X/15/x")), "exact IV lowercases wildcard X");
+        check("x/x/x".equals(ShundoPacing.normalizeExactIv("x/x/x")), "all-wildcard exact IV is accepted");
+        check(ShundoPacing.normalizeExactIv("16/0/0") == null, "IV over 15 rejected");
+        check(ShundoPacing.normalizeExactIv("-1/0/0") == null, "negative IV rejected");
+        check(ShundoPacing.normalizeExactIv("01/0/0") == null, "leading zero rejected");
+        check(ShundoPacing.normalizeExactIv("0/15") == null, "too few parts rejected");
+        check(ShundoPacing.normalizeExactIv("0/15/15/1") == null, "too many parts rejected");
+        check(ShundoPacing.normalizeExactIv("0/15/15\n") == null, "newline rejected");
+        check(ShundoPacing.normalizeExactIv("0/15/1\u0001") == null, "control char rejected");
+        check(ShundoPacing.normalizeExactIv("0/15/\"15\"") == null, "quotes rejected");
+        check(ShundoPacing.normalizeExactIv("0/15/\t1") == null, "non-digit rejected");
+
+        int[] pvp = ShundoPacing.parseExactIv("0/15/15");
+        check(pvp != null && ShundoPacing.exactIvFloor(pvp) == 66 && ShundoPacing.exactIvCeiling(pvp) == 67, "0/15/15 floor/ceil");
+        check(ShundoPacing.exactIvMatches(pvp, true, 66.7, 0, 15, 15), "0/15/15 exact match");
+        check(!ShundoPacing.exactIvMatches(pvp, true, 66.7, 15, 15, 0), "0/15/15 rejects wrong order");
+        check(!ShundoPacing.exactIvMatches(pvp, true, 66.7, -1, -1, -1), "0/15/15 rejects missing component IVs");
+        check(!ShundoPacing.exactIvMatches(pvp, false, 66.7, 0, 15, 15), "unknown stats rejected");
+
+        int[] wild = ShundoPacing.parseExactIv("0/x/15");
+        check(wild != null && ShundoPacing.exactIvFloor(wild) == 33 && ShundoPacing.exactIvCeiling(wild) == 67, "0/x/15 floor/ceil");
+        check(ShundoPacing.exactIvMatches(wild, true, 46.7, 0, 6, 15), "0/x/15 matches any defense 0..15");
+        check(!ShundoPacing.exactIvMatches(wild, true, 50.0, 1, 6, 15), "0/x/15 rejects non-zero attack");
+
+        int[] hundo = ShundoPacing.parseExactIv("15/15/15");
+        check(hundo != null && ShundoPacing.exactIvFloor(hundo) == 100 && ShundoPacing.exactIvCeiling(hundo) == 100, "15/15/15 is 100..100");
+        check(ShundoPacing.exactIvMatches(hundo, true, 100.0, -1, -1, -1), "15/15/15 matches 100% feed row without components");
+        int[] nundo = ShundoPacing.parseExactIv("0/0/0");
+        check(nundo != null && ShundoPacing.exactIvFloor(nundo) == 0 && ShundoPacing.exactIvCeiling(nundo) == 0, "0/0/0 is 0..0");
+        check(ShundoPacing.exactIvMatches(nundo, true, 0.0, -1, -1, -1), "0/0/0 matches 0% feed row without components");
     }
 }

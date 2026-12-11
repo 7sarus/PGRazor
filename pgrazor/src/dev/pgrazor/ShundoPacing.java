@@ -76,4 +76,68 @@ final class ShundoPacing {
 
         void reset() { inARow = 0; }
     }
+
+    /**
+     * Normalizes an exact IV pattern ({@code a/d/s}, each {@code 0..15} or {@code x}/{@code X} wildcard).
+     * Returns {@code ""} for empty/whitespace-only (filter off), canonical lowercase form when valid,
+     * or {@code null} when malformed.
+     */
+    static String normalizeExactIv(String raw) {
+        if (raw == null) return "";
+        for (int i = 0; i < raw.length(); i++) if (raw.charAt(i) < ' ') return null;
+        if (raw.trim().isEmpty()) return "";
+        int[] iv = parseExactIv(raw);
+        if (iv == null) return null;
+        return (iv[0] < 0 ? "x" : iv[0]) + "/" + (iv[1] < 0 ? "x" : iv[1]) + "/" + (iv[2] < 0 ? "x" : iv[2]);
+    }
+
+    /** Parses a non-empty {@code a/d/s} IV pattern into {@code int[3]} ({@code -1} = wildcard {@code x}), else {@code null}. */
+    static int[] parseExactIv(String raw) {
+        if (raw == null) return null;
+        for (int i = 0; i < raw.length(); i++) if (raw.charAt(i) < ' ') return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        String[] parts = trimmed.split("/", -1);
+        if (parts.length != 3) return null;
+        int[] out = new int[3];
+        for (int i = 0; i < 3; i++) {
+            String p = parts[i].trim();
+            if ("x".equalsIgnoreCase(p)) {
+                out[i] = -1;
+                continue;
+            }
+            if (!p.matches("0|[1-9][0-9]?")) return null;
+            int v = Integer.parseInt(p);
+            if (v > 15) return null;
+            out[i] = v;
+        }
+        return out;
+    }
+
+    /** Lowest possible IV percent (0..100) consistent with {@code pattern}. */
+    static int exactIvFloor(int[] pattern) {
+        int sum = 0;
+        for (int v : pattern) sum += Math.max(0, v);
+        return (int) Math.floor(sum * 100.0 / 45.0);
+    }
+
+    /** Highest possible IV percent (0..100) consistent with {@code pattern}. */
+    static int exactIvCeiling(int[] pattern) {
+        int sum = 0;
+        for (int v : pattern) sum += v < 0 ? 15 : v;
+        return (int) Math.ceil(sum * 100.0 / 45.0);
+    }
+
+    /** Whether a spawn's known IVs match {@code pattern}. */
+    static boolean exactIvMatches(int[] pattern, boolean known, double iv, int atk, int def, int sta) {
+        if (pattern == null || !known) return false;
+        if (atk < 0 || atk > 15 || def < 0 || def > 15 || sta < 0 || sta > 15) {
+            if (iv >= 99.99) { atk = def = sta = 15; }
+            else if (iv >= 0.0 && iv <= 0.01) { atk = def = sta = 0; }
+            else return false;
+        }
+        return (pattern[0] < 0 || pattern[0] == atk)
+            && (pattern[1] < 0 || pattern[1] == def)
+            && (pattern[2] < 0 || pattern[2] == sta);
+    }
 }

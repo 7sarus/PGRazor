@@ -87,6 +87,8 @@ final class SettingsPanel {
     private boolean transferKeepIvDragging;
     private LinearLayout transferKeepLevelRow;
     private EditText transferKeepLevelField;
+    private LinearLayout transferKeepCustomIvRow;
+    private EditText transferKeepCustomIvField;
     // Joystick radius slider.
     private LinearLayout joystickRadiusRow;
     private SeekBar joystickRadiusSlider;
@@ -636,6 +638,40 @@ final class SettingsPanel {
         if(transferKeepLevelField==null)return;
         if(force||!transferKeepLevelField.hasFocus())set(transferKeepLevelField,String.valueOf(Control.transferKeepLevel()));
     }
+    /** "Keep custom IV" row: an x/x/x pattern (0–15 or x for any), saved on Done or focus loss. */
+    private void keepCustomIvRow(LinearLayout owner){
+        LinearLayout line=new LinearLayout(activity);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.CENTER_VERTICAL);line.setPadding(dp(10),dp(6),dp(6),dp(4));
+        line.setTag(SettingsUi.TAG_SEARCH_ROW,"Keep custom IV");
+        TextView label=text("Keep custom IV",14,ink());line.addView(label,new LinearLayout.LayoutParams(0,-2,1f));
+        EditText field=new EditText(activity);field.setInputType(InputType.TYPE_CLASS_TEXT);field.setSingleLine(true);field.setGravity(Gravity.CENTER);
+        field.setHint("x/x/x");field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(11)});
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        field.setContentDescription("Keep custom IV, x/x/x or blank for off");field.setSelectAllOnFocus(true);
+        line.addView(field,new LinearLayout.LayoutParams(dp(96),dp(44)));
+        transferKeepCustomIvRow=line;transferKeepCustomIvField=field;
+        field.setOnEditorActionListener((v,action,event)->{
+            if(action!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;
+            commitKeepCustomIvField();field.clearFocus();
+            android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if(ime!=null)ime.hideSoftInputFromWindow(field.getWindowToken(),0);
+            return true;
+        });
+        field.setOnFocusChangeListener((v,focused)->{if(!focused)commitKeepCustomIvField();});
+        owner.addView(line);
+        showKeepCustomIv(true);
+    }
+    private void commitKeepCustomIvField(){
+        if(transferKeepCustomIvField==null)return;
+        if(!Control.setTransferKeepCustomIv(transferKeepCustomIvField.getText().toString())){
+            transferKeepCustomIvField.setError("Enter a/d/s with 0–15 or x");return;
+        }
+        transferKeepCustomIvField.setError(null);
+        showKeepCustomIv(true);host.refresh();
+    }
+    private void showKeepCustomIv(boolean force){
+        if(transferKeepCustomIvField==null)return;
+        if(force||!transferKeepCustomIvField.hasFocus()){transferKeepCustomIvField.setError(null);set(transferKeepCustomIvField,Control.transferKeepCustomIv());}
+    }
     /** Saves a typed cutoff; an empty or out-of-range entry snaps back to the saved value. */
     private void commitKeepIvField(){
         if(transferKeepIvField==null)return;
@@ -664,7 +700,8 @@ final class SettingsPanel {
         autoTransferSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.autoTransferEnabled())return; Control.setAutoTransferEnabled(autoTransferSwitch.isChecked()); host.refresh(); });
         keepIvRow(txC);
         keepLevelRow(txC);
-        caption(txC, "Catches at or above the IV cutoff are kept; the rest are transferred. Drag the slider or type a value from 0 to 100. A level from 1 to 50 also keeps every catch at or above that level; 0 turns it off. Transfers are permanent. Favorites and unknown data are always kept.");
+        keepCustomIvRow(txC);
+        caption(txC, "Catches at or above the IV cutoff are kept; the rest are transferred. Drag the slider or type a value from 0 to 100. A level from 1 to 50 also keeps every catch at or above that level; 0 turns it off. Custom IV keeps catches matching x/x/x (0–15 or x for any; blank turns it off). Transfers are permanent. Favorites and unknown data are always kept.");
         transferStatus = caption(txC, "");
 
         LinearLayout keepC = group(transfer, "Always keep");
@@ -1361,6 +1398,7 @@ final class SettingsPanel {
         SettingsUi.enabled(transferKeepList,Control.autoTransferEnabled());
         if(transferKeepIvRow!=null)SettingsUi.enabled(transferKeepIvRow,Control.autoTransferEnabled());
         if(transferKeepLevelRow!=null)SettingsUi.enabled(transferKeepLevelRow,Control.autoTransferEnabled());
+        if(transferKeepCustomIvRow!=null)SettingsUi.enabled(transferKeepCustomIvRow,Control.autoTransferEnabled());
         SettingsUi.enabled((View)transferOverlaySwitch.getParent(),Control.autoTransferEnabled());
         // Evolve before transferring needs the auto-transfer master; its options need the feature on, and
         // the selected-species list only matters in "Selected species only" mode.
@@ -1418,7 +1456,7 @@ final class SettingsPanel {
     private void refreshTransfer() {
         status(quickSummaryStatus,Control.quickSummaryStatus());
         autoTransferSwitch.setChecked(Control.autoTransferEnabled());
-        showKeepIv(false);showKeepLevel(false);
+        showKeepIv(false);showKeepLevel(false);showKeepCustomIv(false);
         for(int i=0;i<transferProtection.length;i++)transferProtection[i].setChecked((Control.transferProtect()&(1<<i))!=0);
         for(int i=0;i<3;i++){pvpKeep[i].setChecked(Control.pvpKeep(i));set(pvpRank[i],"Top "+Control.pvpRank(i));pvpRank[i].setEnabled(Control.pvpKeep(i));}
         if(transferKeepList!=null){String kept=Control.transferKeepSpecies();int n=kept.isEmpty()?0:kept.split(",").length;set(transferKeepList,n>0?"Custom keep list ("+n+")":"Custom keep list");}

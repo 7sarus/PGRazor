@@ -154,6 +154,8 @@ public final class Control {
     private static volatile int transferKeepIv=TRANSFER_KEEP_IV_DEFAULT;
     /** Auto transfer keeps every catch at or above this level (1..50); 0 is off. */
     private static volatile int transferKeepLevel;
+    /** Auto transfer keeps catches matching this x/x/x IV pattern (0..15 or x); empty is off. */
+    private static volatile String transferKeepCustomIv="";
     private static volatile String transferStatus="Waiting for transfer support";
     // Custom keep list (canonical, sorted/de-duplicated positive dex IDs) plus the persistent Keep All
     // overlay. Keep All holds every catch regardless of the other rules; the keep list protects the
@@ -581,8 +583,20 @@ public final class Control {
     public static int transferKeepLevel(){return transferKeepLevel;}
     public static boolean validTransferKeepLevel(int level){return level>=0&&level<=50;}
     public static void setTransferKeepLevel(int level){if(!validTransferKeepLevel(level)||level==transferKeepLevel)return;invalidateQuickBallOutcome();transferKeepLevel=level;saveSettings();event("auto-transfer-keep-level",level==0?"off":String.valueOf(level));}
-    /** Transport string slot 25: "K1|<percent>", or "K2|<percent>|<level>" with a keep-level; read by every native transfer path. */
-    public static String transferKeepIvConfig(){int level=transferKeepLevel;return level>0?"K2|"+transferKeepIv+"|"+level:"K1|"+transferKeepIv;}
+    public static String transferKeepCustomIv(){return transferKeepCustomIv;}
+    public static boolean setTransferKeepCustomIv(String raw){
+        String normalized=ShundoPacing.normalizeExactIv(raw);
+        if(normalized==null)return false;
+        if(normalized.equals(transferKeepCustomIv))return true;
+        invalidateQuickBallOutcome();transferKeepCustomIv=normalized;saveSettings();
+        event("auto-transfer-keep-custom-iv",normalized.isEmpty()?"off":normalized);return true;
+    }
+    /** Transport string slot 25: "K1|<percent>", "K2|<percent>|<level>", or "K3|<percent>|<level>|<a/d/s>"; read by every native transfer path. */
+    public static String transferKeepIvConfig(){
+        int level=transferKeepLevel;String custom=transferKeepCustomIv;
+        if(!custom.isEmpty())return "K3|"+transferKeepIv+"|"+level+"|"+custom;
+        return level>0?"K2|"+transferKeepIv+"|"+level:"K1|"+transferKeepIv;
+    }
     public static void setTransferProtect(int mask){transferProtect=mask>=0&&mask<=2047?mask:2047;saveSettings();event("auto-transfer-protection",String.valueOf(transferProtect));}
     public static void setAutoTransferReady(boolean ready,String status){autoTransferReady=ready&&quickSummaryReady();transferStatus=status==null?"":status;}
     public static void transferResult(String status){transferStatus=status==null?"":status;}
@@ -1547,6 +1561,8 @@ public final class Control {
                 if(p.getProperty("transferProtectSplit")==null&&(transferProtect&4)!=0)transferProtect|=128;
                 try { transferKeepIv=Integer.parseInt(p.getProperty("transferKeepIv",String.valueOf(TRANSFER_KEEP_IV_DEFAULT))); if(!validTransferKeepIv(transferKeepIv))transferKeepIv=TRANSFER_KEEP_IV_DEFAULT; } catch(NumberFormatException e){transferKeepIv=TRANSFER_KEEP_IV_DEFAULT;}
                 try { transferKeepLevel=Integer.parseInt(p.getProperty("transferKeepLevel","0")); if(!validTransferKeepLevel(transferKeepLevel))transferKeepLevel=0; } catch(NumberFormatException e){transferKeepLevel=0;}
+                String customIv=ShundoPacing.normalizeExactIv(p.getProperty("transferKeepCustomIv",""));
+                if(customIv==null){transferKeepCustomIv="";autoTransferEnabled=false;}else transferKeepCustomIv=customIv;
                 transferKeepAll=Boolean.parseBoolean(p.getProperty("transferKeepAll","false"));
                 transferOverlayEnabled=Boolean.parseBoolean(p.getProperty("transferOverlay","false"));
                 boolean[] keepDamaged=new boolean[1];
@@ -1705,7 +1721,7 @@ public final class Control {
         p.setProperty("rocketOptions",String.valueOf(rocketOptions));
         p.setProperty("itemTransfer",String.valueOf(itemTransferEnabled));p.setProperty("itemRules",itemRules);p.setProperty("itemLimits",itemLimits);p.setProperty("itemCatalog",itemCatalog);
         p.setProperty("quickSpin",String.valueOf(quickSpinEnabled));
-        p.setProperty("autoTransfer",String.valueOf(autoTransferEnabled)); p.setProperty("transferProtect",String.valueOf(transferProtect));p.setProperty("transferProtectSplit","1");p.setProperty("transferProtectShadow","1");p.setProperty("transferProtectMax","1");p.setProperty("transferKeepIv",String.valueOf(transferKeepIv));p.setProperty("transferKeepLevel",String.valueOf(transferKeepLevel));
+        p.setProperty("autoTransfer",String.valueOf(autoTransferEnabled)); p.setProperty("transferProtect",String.valueOf(transferProtect));p.setProperty("transferProtectSplit","1");p.setProperty("transferProtectShadow","1");p.setProperty("transferProtectMax","1");p.setProperty("transferKeepIv",String.valueOf(transferKeepIv));p.setProperty("transferKeepLevel",String.valueOf(transferKeepLevel));p.setProperty("transferKeepCustomIv",transferKeepCustomIv);
         p.setProperty("transferKeepAll",String.valueOf(transferKeepAll)); p.setProperty("transferOverlay",String.valueOf(transferOverlayEnabled)); p.setProperty("transferKeepSpecies",transferKeepSpecies);
         p.setProperty("evolveTransferEnabled",String.valueOf(evolveTransferEnabled)); p.setProperty("evolveTransferMode",String.valueOf(evolveTransferMode)); p.setProperty("evolveTransferStages",String.valueOf(evolveTransferStages));p.setProperty("evolveTransferMaxCandy",String.valueOf(evolveTransferMaxCandy)); p.setProperty("evolveTransferSpecies",evolveTransferSpecies);
         p.setProperty("ivCatch",String.valueOf(ivCatchEnabled)); p.setProperty("ivOwned",String.valueOf(ivOwnedEnabled)); p.setProperty("ivCatchFormat",String.valueOf(ivCatchFormat)); p.setProperty("ivOwnedFormat",String.valueOf(ivOwnedFormat)); p.setProperty("storageIv",String.valueOf(storageIvMode)); p.setProperty("storageIvFormat",String.valueOf(storageIvFormat));

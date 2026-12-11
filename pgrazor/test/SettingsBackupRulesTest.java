@@ -185,6 +185,12 @@ public class SettingsBackupRulesTest {
         for(String bad:new String[]{"2","-1","1000","","5km"}){v=valid();v.getJSONObject("settings").put("shundoMaxKm",bad);rejects(v);}
         for(String ok:new String[]{"100","90","80","0"}){v=valid();v.getJSONObject("settings").put("shundoMinIv",ok);SettingsBackupRules.validate(v);}
         for(String bad:new String[]{"50","101","-1","","any"}){v=valid();v.getJSONObject("settings").put("shundoMinIv",bad);rejects(v);}
+        for(String ok:new String[]{"","0/15/15","x/15/15","X/x/0","x/x/x","15/15/15","0/0/0"}){v=valid();v.getJSONObject("settings").put("shundoExactIv",ok);SettingsBackupRules.validate(v);}
+        for(String bad:new String[]{"16/0/0","-1/0/0","01/0/0","0/15","0/15/15/1","abc","100"}){v=valid();v.getJSONObject("settings").put("shundoExactIv",bad);rejects(v);}
+        for(String ok:new String[]{"true","false"}){v=valid();v.getJSONObject("settings").put("shundoCatchNonShiny",ok);SettingsBackupRules.validate(v);}
+        v=valid();v.getJSONObject("settings").put("shundoCatchNonShiny","yes");rejects(v);
+        for(String ok:new String[]{"","0/15/15","x/15/x","x/x/x"}){v=valid();v.getJSONObject("settings").put("transferKeepCustomIv",ok);SettingsBackupRules.validate(v);}
+        for(String bad:new String[]{"16/0/0","01/0/0","0/15","abc"}){v=valid();v.getJSONObject("settings").put("transferKeepCustomIv",bad);rejects(v);}
         for(String bad:new String[]{"0","15","45","900","","5m"}){v=valid();v.getJSONObject("settings").put("shundoLiveInterval",bad);rejects(v);}
         {StringBuilder many=new StringBuilder();for(int i=1;i<=501;i++){if(i>1)many.append(',');many.append(i);}
          v=valid();v.getJSONObject("settings").put("shundoSpecies",many.toString());rejects(v);}   // over 500 species

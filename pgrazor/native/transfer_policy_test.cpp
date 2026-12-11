@@ -40,6 +40,19 @@ int main(int argc,char **argv) {
  if(pgr_transfer_keep_iv_percent(PGR_TRANSFER_KEEP_IV_SET|85|(30u<<16))!=85||pgr_transfer_keep_iv_percent(PGR_TRANSFER_KEEP_IV_SET|85|(51u<<16))!=-1)return 20;
  // The keep-level does not change decide: a 0% Pokemon with the level set still transfers by these rules.
  v.keep_iv=PGR_TRANSFER_KEEP_IV_SET|90|(30u<<16);v.attack=v.defense=v.stamina=1;v.flags=0;v.protect=0;if(api->decide(&v)!=0)return 21;
+ // "K3|<percent>|<level>|<a/d/s>" adds a custom x/x/x IV match rule; wildcards x/X match 0..15.
+ const uint32_t k3_pvp=pgr_transfer_keep_iv_parse("K3|90|0|0/15/15",15);
+ const uint32_t k3_wild=pgr_transfer_keep_iv_parse("K3|90|30|X/15/x",15);
+ if(!k3_pvp||!k3_wild||pgr_transfer_keep_iv_percent(k3_pvp)!=90||pgr_transfer_keep_level(k3_wild)!=30)return 22;
+ for(const char *bad_k3:{"K3|90|0|16/0/0","K3|90|0|01/0/0","K3|90|0|0/15","K3|90|0|0/15/15/1","K3|90|0|","K3|90|51|0/15/15","K3|101|0|0/15/15","K3|90|0|0/15/1\t"})
+  if(pgr_transfer_keep_iv_parse(bad_k3,uint32_t(std::strlen(bad_k3)))!=0)return 23;
+ if(pgr_transfer_keep_iv_percent(PGR_TRANSFER_KEEP_IV_SET|90|(1u<<10))!=-1)return 24; // custom bits without CUSTOM_SET
+ if(pgr_transfer_keep_iv_percent(PGR_TRANSFER_KEEP_IV_SET|PGR_TRANSFER_KEEP_CUSTOM_SET|90|(4913u&0x3fu)<<10|((4913u>>6)<<22))!=-1)return 25;
+ v.keep_iv=k3_pvp;v.flags=0;v.protect=0;v.attack=0;v.defense=15;v.stamina=15;if(api->decide(&v)!=25)return 26;
+ v.attack=1;if(api->decide(&v)!=0)return 27;
+ v.keep_iv=k3_wild;v.attack=7;v.defense=15;v.stamina=3;if(api->decide(&v)!=25)return 28;
+ v.defense=14;if(api->decide(&v)!=0)return 29;
+ char fmt[16]{};if(!pgr_transfer_keep_custom_format(k3_wild,fmt,sizeof(fmt))||std::strcmp(fmt,"x/15/x")!=0)return 30;
  v.keep_iv=0;
  v.attack=v.defense=v.stamina=0;
  for(unsigned flags=0;flags<16384;++flags)for(unsigned protect=0;protect<2048;protect+=(protect<512?1:3)){
