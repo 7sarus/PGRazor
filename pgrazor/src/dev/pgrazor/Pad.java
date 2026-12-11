@@ -322,6 +322,12 @@ public final class Pad {
         try(java.io.InputStream in=PgAssets.open(activity, "pgrazor/map-icons/"+name)){return BitmapFactory.decodeStream(in);}
         catch(java.io.IOException|RuntimeException ignored){return null;}
     }
+    /** The VGP button's spoken note on the Power Spots lane: empty while that option is off. */
+    private static String powerSpotsDescription(){
+        if((Control.vgpOptionsSetting()&Control.VGP_POWER_SPOTS)==0)return "";
+        boolean running=Control.vgpEnabled()&&(Control.vgpRunningLanes()&Control.VGP_POWER_SPOTS)!=0;
+        return running?" Collecting Max Particles at nearby Power Spots.":" Nearby Power Spots on, paused.";
+    }
     private final class VgpToggle extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint art=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -329,7 +335,8 @@ public final class Pad {
         // Exact supplied PokeMiners Plus icons, decoded once with alpha intact; a null falls back to the vector glyph.
         private final Bitmap connected=decodeMapIcon("vgp-connected.png"),disconnected=decodeMapIcon("vgp-disconnected.png"),stop=decodeMapIcon("stop.png");
         // While on: the Poké Ball (catching) and the PokéStop (spinning) the user has on, each grayed out while
-        // that lane is not running (an auto off limit, or VGP+ paused).
+        // that lane is not running (an auto off limit, or VGP+ paused). Power Spots adds a Max Particle badge
+        // in the top right corner, grayed out the same way.
         private final Paint gray=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         int wanted=3,running=3;
         VgpToggle(Context context){super(context);setFocusable(true);setClickable(true);
@@ -350,8 +357,15 @@ public final class Pad {
             else if(on&&connected!=null&&ball)icon(canvas,connected,27,20,30,(running&1)!=0);
             else if(icon!=null&&icon.getWidth()>0&&icon.getHeight()>0){float box=30f,ratio=Math.min(box/icon.getWidth(),box/icon.getHeight()),w=icon.getWidth()*ratio,h=icon.getHeight()*ratio;dst.set(27-w/2f,20-h/2f,27+w/2f,20+h/2f);canvas.drawBitmap(icon,null,dst,art);}
             else{paint.setColor(on?SettingsUi.success():SettingsUi.faint());canvas.drawCircle(27,19,12,paint);paint.setColor(surface());paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);canvas.drawArc(19,11,35,27,-55,290,false,paint);canvas.drawLine(27,7,27,19,paint);}
+            if(on&&(wanted&Control.VGP_POWER_SPOTS)!=0)maxParticle(canvas,45,9,(running&Control.VGP_POWER_SPOTS)!=0);
             paint.setStyle(Paint.Style.FILL);paint.setColor(on?accent():SettingsUi.faint());paint.setTextSize(9.5f);paint.setTypeface(SettingsUi.mono());paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(stops?(on?"STOPS":"OFF·S"):(on?"ON":"OFF"),27,49,paint);
             canvas.restore();}
+        // A four-pointed Max Particle sparkle on a surface disc.
+        private void maxParticle(Canvas canvas,float cx,float cy,boolean live){
+            paint.setStyle(Paint.Style.FILL);paint.setColor(surface());canvas.drawCircle(cx,cy,6.5f,paint);
+            paint.setColor(live?0xFFE0389A:SettingsUi.faint());
+            Path star=new Path();star.moveTo(cx,cy-5.5f);star.lineTo(cx+1.6f,cy-1.6f);star.lineTo(cx+5.5f,cy);star.lineTo(cx+1.6f,cy+1.6f);
+            star.lineTo(cx,cy+5.5f);star.lineTo(cx-1.6f,cy+1.6f);star.lineTo(cx-5.5f,cy);star.lineTo(cx-1.6f,cy-1.6f);star.close();canvas.drawPath(star,paint);}
     }
     private final class VgpMarker extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -506,13 +520,13 @@ public final class Pad {
             if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
         }else{
             boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly(),showStatus=Control.vgpStatusOverlay();String status=Control.vgpStatus();
-            int wanted=Control.vgpOptionsSetting()&3,running=on?Control.vgpRunningLanes():0;
-            int look=(on?1:0)|(SettingsUi.dark()?2:0)|(stops?4:0)|(wanted<<3)|(running<<5);
+            int wanted=Control.vgpOptionsSetting()&Control.VGP_LANES,running=on?Control.vgpRunningLanes():0;
+            int look=(on?1:0)|(SettingsUi.dark()?2:0)|(stops?4:0)|(wanted<<3)|(running<<7);
             boolean statusChanged=look!=vgpToggleLook||!android.text.TextUtils.equals(lastVgpStatus,status);
             if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.VISIBLE)vgpToggle.setVisibility(View.VISIBLE);
             if(statusChanged){
                 lastVgpStatus=status;
-                if(vgpToggle!=null)setDescriptionIfChanged(vgpToggle,"Virtual Go Plus "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+status);
+                if(vgpToggle!=null)setDescriptionIfChanged(vgpToggle,"Virtual Go Plus "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+status+powerSpotsDescription());
             }
             if(vgpToggle!=null&&look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.wanted=wanted;vgpToggle.running=running;vgpToggle.invalidate();}
             if(vgpActivity!=null){
