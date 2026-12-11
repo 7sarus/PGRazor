@@ -71,11 +71,41 @@ def validate_download_url(download_url):
     return _validate_url(download_url, ARTIFACT_URL, 'artifact download URL')
 
 
-def format_download(download_url=None):
-    cleaned = (download_url or '').strip()
+def _clean_artifact_label(name):
+    if not isinstance(name, str):
+        raise ValueError('Artifact name must be a string')
+    cleaned = _clean_cell(name.replace('[', '(').replace(']', ')')).strip()
     if not cleaned:
+        raise ValueError('Artifact name must not be empty')
+    return cleaned
+
+
+def _artifact_priority(name):
+    lowered = name.lower()
+    if name == ANDROID_ARTIFACT_NAME:
+        return (0, lowered)
+    if 'root' in lowered or lowered.endswith(('.apk', '.zip')):
+        return (1, lowered)
+    return (2, lowered)
+
+
+def format_download(download_url=None):
+    if not download_url:
         return '—'
-    return f'[{ANDROID_ARTIFACT_NAME}]({validate_download_url(cleaned)})'
+    if isinstance(download_url, str):
+        cleaned = download_url.strip()
+        if not cleaned:
+            return '—'
+        return f'[{ANDROID_ARTIFACT_NAME}]({validate_download_url(cleaned)})'
+    links = []
+    seen_urls = set()
+    for label, url in download_url:
+        validated = validate_download_url(url)
+        if validated in seen_urls:
+            continue
+        seen_urls.add(validated)
+        links.append(f'[{_clean_artifact_label(label)}]({validated})')
+    return ', '.join(links) if links else '—'
 
 
 def format_feature(message):
@@ -146,21 +176,32 @@ def fetch_commit_message(repo, sha, token=None, root=None):
     raise ValueError(f'Could not resolve commit message for {sha}')
 
 
-def fetch_android_artifact_url(repo, run_url, token=None):
+def fetch_run_artifacts(repo, run_url, token=None):
     match = RUN_ID_URL.fullmatch((run_url or '').strip())
     target_repo = (repo or (match.group(2) if match else '')).strip()
     if not (match and target_repo and token):
-        return ''
+        return []
     origin, _, run_id = match.groups()
     url = f'https://api.github.com/repos/{target_repo}/actions/runs/{run_id}/artifacts?per_page=100'
     data = _github_get_json(url, token)
+    artifacts = []
     for artifact in data.get('artifacts') or ():
-        if artifact.get('name') != ANDROID_ARTIFACT_NAME or artifact.get('expired'):
+        if artifact.get('expired'):
             continue
         artifact_id = artifact.get('id')
-        if isinstance(artifact_id, int) and not isinstance(artifact_id, bool) and artifact_id > 0:
-            return f'{origin}/{target_repo}/actions/runs/{run_id}/artifacts/{artifact_id}'
-    return ''
+        raw_name = artifact.get('name')
+        if not (isinstance(artifact_id, int) and not isinstance(artifact_id, bool) and artifact_id > 0):
+            continue
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            continue
+        artifacts.append((_clean_artifact_label(raw_name), f'{origin}/{target_repo}/actions/runs/{run_id}/artifacts/{artifact_id}'))
+    artifacts.sort(key=lambda item: _artifact_priority(item[0]))
+    return artifacts
+
+
+def fetch_android_artifact_url(repo, run_url, token=None):
+    artifacts = fetch_run_artifacts(repo, run_url, token=token)
+    return artifacts[0][1] if artifacts else ''
 
 
 def build_row(*, branch, sha, run_url, feature, conclusion, run_time=None, download_url=None, **aliases):
@@ -284,7 +325,7 @@ def main(argv=None):
 
     download_url = args.download_url
     if not download_url.strip() and args.conclusion.strip().lower() == 'success':
-        download_url = fetch_android_artifact_url(repo, args.run_url, token=token)
+        download_url = fetch_run_artifacts(repo, args.run_url, token=token)
 
     changed = update_readme_file(
         args.readme,

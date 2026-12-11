@@ -130,7 +130,15 @@ class UpdateReadmeCiTests(unittest.TestCase):
                 conclusion='success',
             )
 
-    def test_fetch_android_artifact_url_filters_and_runs_in_main(self):
+    def test_fetch_run_artifacts_and_runs_in_main(self):
+        self.assertEqual(
+            update_readme_ci.fetch_run_artifacts(
+                '7sarus/PGRazor',
+                'https://github.com/7sarus/PGRazor/actions/runs/777',
+                token='',
+            ),
+            [],
+        )
         self.assertEqual(
             update_readme_ci.fetch_android_artifact_url(
                 '7sarus/PGRazor',
@@ -149,6 +157,17 @@ class UpdateReadmeCiTests(unittest.TestCase):
         }
         with mock.patch.object(update_readme_ci, '_github_get_json', return_value=payload) as getter:
             self.assertEqual(
+                update_readme_ci.fetch_run_artifacts(
+                    '7sarus/PGRazor',
+                    'https://github.com/7sarus/PGRazor/actions/runs/777',
+                    token='tok',
+                ),
+                [
+                    ('PGRazor-android', 'https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/42'),
+                    ('PGRazor-source-tools', 'https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/11'),
+                ],
+            )
+            self.assertEqual(
                 update_readme_ci.fetch_android_artifact_url(
                     '7sarus/PGRazor',
                     'https://github.com/7sarus/PGRazor/actions/runs/777',
@@ -156,7 +175,7 @@ class UpdateReadmeCiTests(unittest.TestCase):
                 ),
                 'https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/42',
             )
-            getter.assert_called_once_with(
+            getter.assert_called_with(
                 'https://api.github.com/repos/7sarus/PGRazor/actions/runs/777/artifacts?per_page=100',
                 'tok',
             )
@@ -167,13 +186,41 @@ class UpdateReadmeCiTests(unittest.TestCase):
             return_value={'artifacts': [{'id': 11, 'name': 'PGRazor-source-tools', 'expired': False}]},
         ):
             self.assertEqual(
-                update_readme_ci.fetch_android_artifact_url(
+                update_readme_ci.fetch_run_artifacts(
                     '7sarus/PGRazor',
                     'https://github.com/7sarus/PGRazor/actions/runs/777',
                     token='tok',
                 ),
-                '',
+                [('PGRazor-source-tools', 'https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/11')],
             )
+
+        root_bundle_payload = {
+            'artifacts': [
+                {'id': 51, 'name': 'PGRazor-Root-module.zip', 'expired': False},
+                {'id': 52, 'name': 'PGRazor-Root.apk', 'expired': False},
+                {'id': 53, 'name': 'bad[name]|1\n', 'expired': False},
+                {'id': 54, 'name': '   ', 'expired': False},
+                {'id': True, 'name': 'ignored', 'expired': False},
+            ],
+        }
+        with mock.patch.object(update_readme_ci, '_github_get_json', return_value=root_bundle_payload):
+            self.assertEqual(
+                update_readme_ci.format_download(
+                    update_readme_ci.fetch_run_artifacts(
+                        '7sarus/PGRazor',
+                        'https://github.com/7sarus/PGRazor/actions/runs/888',
+                        token='tok',
+                    )
+                ),
+                '[PGRazor-Root-module.zip](https://github.com/7sarus/PGRazor/actions/runs/888/artifacts/51), '
+                '[PGRazor-Root.apk](https://github.com/7sarus/PGRazor/actions/runs/888/artifacts/52), '
+                '[bad(name)\\|1](https://github.com/7sarus/PGRazor/actions/runs/888/artifacts/53)',
+            )
+
+        with self.assertRaises(ValueError):
+            update_readme_ci.format_download([('', 'https://github.com/a/b/actions/runs/1/artifacts/2')])
+        with self.assertRaises(ValueError):
+            update_readme_ci.format_download([(None, 'https://github.com/a/b/actions/runs/1/artifacts/2')])
 
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / 'README.md'
@@ -182,7 +229,7 @@ class UpdateReadmeCiTests(unittest.TestCase):
             with mock.patch.dict(os.environ, env), mock.patch.object(update_readme_ci, '_github_get_json', return_value=payload) as getter:
                 self.assertEqual(update_readme_ci.main([
                     '--readme', str(copy),
-                    '--branch', 'feature/test',
+                    '--branch', 'main',
                     '--sha', '12345678',
                     '--run-url', 'https://github.com/7sarus/PGRazor/actions/runs/777',
                     '--feature', 'feat: android ci artifact',
@@ -191,7 +238,7 @@ class UpdateReadmeCiTests(unittest.TestCase):
                 getter.assert_called_once()
                 self.assertEqual(update_readme_ci.main([
                     '--readme', str(copy),
-                    '--branch', 'feature/test',
+                    '--branch', 'main',
                     '--sha', '87654321',
                     '--run-url', 'https://github.com/7sarus/PGRazor/actions/runs/778',
                     '--feature', 'feat: failed build',
@@ -200,7 +247,11 @@ class UpdateReadmeCiTests(unittest.TestCase):
                 getter.assert_called_once()
             rows = [line for line in copy.read_text(encoding='utf-8').splitlines() if line.startswith('| `')]
             self.assertIn('| — |', rows[0])
-            self.assertIn('[PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/42)', rows[1])
+            self.assertIn(
+                '[PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/42), '
+                '[PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/777/artifacts/11)',
+                rows[1],
+            )
 
     def test_updates_copy_of_real_readme(self):
         readme_text = (ROOT / 'README.md').read_text(encoding='utf-8')
