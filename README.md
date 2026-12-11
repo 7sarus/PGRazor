@@ -51,14 +51,14 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`95da53b0`](https://github.com/7sarus/PGRazor/actions/runs/48829307662) | feat(sniper,transfer): add x/x/x custom IV rules and non-shiny sniper mode | ✅ Success | 2026-12-11 16:49 UTC (22:19 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48829307662/artifacts/16546792343) |
+| `main` | [`95da53b0`](https://github.com/7sarus/PGRazor/actions/runs/48829307681) | feat(sniper,transfer): add x/x/x custom IV rules and non-shiny sniper mode | ✅ Success | 2026-12-11 16:49 UTC (22:19 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48829307681/artifacts/16545148888) |
 | `main` | [`977d1041`](https://github.com/7sarus/PGRazor/actions/runs/48777625372) | ci: remove discord release announcement workflow and job | ✅ Success | 2026-12-11 11:55 UTC (17:25 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48777625372/artifacts/16518163993) |
 | `main` | [`977d1041`](https://github.com/7sarus/PGRazor/actions/runs/48777606850) | ci: remove discord release announcement workflow and job | ✅ Success | 2026-12-11 11:55 UTC (17:25 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48777606850/artifacts/16518198990) |
 | `main` | [`977d1041`](https://github.com/7sarus/PGRazor/actions/runs/48777606824) | ci: remove discord release announcement workflow and job | ✅ Success | 2026-12-11 11:55 UTC (17:25 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48777606824/artifacts/16518403421) |
 | `main` | [`1f523a4a`](https://github.com/7sarus/PGRazor/actions/runs/48776558645) | docs(release): add release notes and changelog for v1.0.0-b.531 | ✅ Success | 2026-12-11 11:48 UTC (17:18 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48776558645/artifacts/16519986199) |
 | `main` | [`1f523a4a`](https://github.com/7sarus/PGRazor/actions/runs/48776558555) | docs(release): add release notes and changelog for v1.0.0-b.531 | ✅ Success | 2026-12-11 11:48 UTC (17:18 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48776558555/artifacts/16518771818) |
 | `main` | [`e613711f`](https://github.com/7sarus/PGRazor/actions/runs/48746328662) | Merge upstream/main (v0.3.18..v0.3.19, f4c2d7b) into main | ✅ Success | 2026-12-11 08:36 UTC (14:06 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48746328662/artifacts/16501685598) |
-| `main` | [`e613711f`](https://github.com/7sarus/PGRazor/actions/runs/48746328579) | Merge upstream/main (v0.3.18..v0.3.19, f4c2d7b) into main | ✅ Success | 2026-12-11 08:36 UTC (14:06 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48746328579/artifacts/16500718566) |
-| `main` | [`d84ad754`](https://github.com/7sarus/PGRazor/actions/runs/48742153896) | ci: bind run artifacts in README and run release workflow on main | ✅ Success | 2026-12-11 08:08 UTC (13:38 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48742153896/artifacts/16500017169) |
 
 ## Repository layout
 
