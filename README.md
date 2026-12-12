@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`f47428b2`](https://github.com/7sarus/PGRazor/actions/runs/49002774197) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 17:17 UTC (22:47 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49002774197/artifacts/16629141964) |
 | `main` | [`f47428b2`](https://github.com/7sarus/PGRazor/actions/runs/49002774228) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 17:17 UTC (22:47 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49002774228/artifacts/16628219971) |
 | `main` | [`41c10650`](https://github.com/7sarus/PGRazor/actions/runs/48992833800) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 15:40 UTC (21:10 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48992833800/artifacts/16624184212) |
 | `main` | [`41c10650`](https://github.com/7sarus/PGRazor/actions/runs/48992833845) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 15:40 UTC (21:10 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48992833845/artifacts/16624268782) |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`b98b5af3`](https://github.com/7sarus/PGRazor/actions/runs/48886474420) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 22:10 UTC (03:40 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48886474420/artifacts/16574417810) |
 | `main` | [`70d9a158`](https://github.com/7sarus/PGRazor/actions/runs/48879547260) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 21:28 UTC (02:58 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48879547260/artifacts/16571881746) |
 | `main` | [`70d9a158`](https://github.com/7sarus/PGRazor/actions/runs/48879547181) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 21:28 UTC (02:58 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48879547181/artifacts/16571349174) |
-| `main` | [`95da53b0`](https://github.com/7sarus/PGRazor/actions/runs/48829307662) | feat(sniper,transfer): add x/x/x custom IV rules and non-shiny sniper mode | ✅ Success | 2026-12-11 16:49 UTC (22:19 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48829307662/artifacts/16546792343) |
 
 ## Repository layout
 
