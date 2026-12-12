@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- **Shiny Sniper Exact IV:** An optional a/d/s pattern (0-15 or x, e.g. `0/15/15`) that overrides Min IV. The service filters by raw stats, and the inactive filter button is greyed; tapping it switches modes.
+
 ## v0.3.22
 
 [Full release notes](docs/releases/v0.3.22.md)

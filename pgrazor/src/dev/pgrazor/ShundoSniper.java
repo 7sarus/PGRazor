@@ -95,6 +95,8 @@ public final class ShundoSniper {
     private static int gapSeconds = DEFAULT_GAP;
     private static int maxKm;
     private static int minIv = 100;
+    private static String exactIv = "";
+    private static int[] exactIvPattern;
     // Minutes waited past the cooldown estimate before a held catch: the estimate is not the server's timer,
     // and a catch on the dot fled (Community Day report). Only the sniper uses it.
     static final int[] EXTRA_MINS = {0, 1, 2, 3, 5};
@@ -168,6 +170,9 @@ public final class ShundoSniper {
             gapSeconds = gap(p.getProperty("shundoGap", String.valueOf(DEFAULT_GAP)));
             maxKm = maxKm(p.getProperty("shundoMaxKm", "0"));
             minIv = minIv(p.getProperty("shundoMinIv", "100"));
+            String normExact = ShundoPacing.normalizeExactIv(p.getProperty("shundoExactIv", ""));
+            exactIv = normExact != null ? normExact : "";
+            exactIvPattern = ShundoPacing.parseExactIv(exactIv);
             catchAll = "true".equals(p.getProperty("shundoCatchAll"));
             extraMin = extraMin(p.getProperty("shundoExtraMin", String.valueOf(DEFAULT_EXTRA_MIN)));
             backgroundsOnly = "true".equals(p.getProperty("shundoBackgrounds"));
@@ -183,6 +188,7 @@ public final class ShundoSniper {
             p.setProperty("shundoGap", String.valueOf(gapSeconds));
             p.setProperty("shundoMaxKm", String.valueOf(maxKm));
             p.setProperty("shundoMinIv", String.valueOf(minIv));
+            p.setProperty("shundoExactIv", exactIv);
             p.setProperty("shundoCatchAll", String.valueOf(catchAll));
             p.setProperty("shundoExtraMin", String.valueOf(extraMin));
             p.setProperty("shundoBackgrounds", String.valueOf(backgroundsOnly));
@@ -210,10 +216,19 @@ public final class ShundoSniper {
             return "Min IV: " + MIN_IV_LABELS[0];
         }
     }
-    // Under LOCK: the IV words of the idle line ("100% IV ", "90%+ IV ", or nothing for any IV).
-    private static String ivWords() { return minIv >= 100 ? "100% IV " : minIv > 0 ? minIv + "%+ IV " : ""; }
-    // Under LOCK: whether a feed row's IV passes the floor (unknown IV passes only "Any IV").
-    private static boolean ivOk(boolean known, double iv) { return minIv <= 0 || (known && iv >= minIv); }
+    private static String exactIvLabel() {
+        synchronized (LOCK) { return "Exact IV: " + (exactIv.isEmpty() ? "Off" : exactIv); }
+    }
+    // Under LOCK: the IV words of the idle line ("0/15/15 IV ", "100% IV ", "90%+ IV ", or nothing for any IV).
+    private static String ivWords() {
+        if (!exactIv.isEmpty()) return exactIv + " IV ";
+        return minIv >= 100 ? "100% IV " : minIv > 0 ? minIv + "%+ IV " : "";
+    }
+    // Under LOCK: whether a feed row's IV passes the active IV rule (exact x/x/x overrides the percent floor).
+    private static boolean ivOk(boolean known, double iv, int atk, int def, int sta) {
+        if (exactIvPattern != null) return ShundoPacing.exactIvMatches(exactIvPattern, known, iv, atk, def, sta);
+        return minIv <= 0 || (known && iv >= minIv);
+    }
     private static String maxKmLabel() {
         synchronized (LOCK) {
             for (int i = 0; i < MAX_KMS.length; i++) if (MAX_KMS[i] == maxKm) return "Max distance from start: " + MAX_KM_LABELS[i];
@@ -288,6 +303,19 @@ public final class ShundoSniper {
         Control.saveSettings();
         if (after != null) after.run();
         Control.event("shundo-sniper", "min iv " + (value == 0 ? "any" : value + "%"));
+    }
+    static void setExactIv(String normalized, Runnable after) {
+        synchronized (LOCK) {
+            if (exactIv.equals(normalized)) { if (after != null) after.run(); return; }
+            exactIv = normalized;
+            exactIvPattern = ShundoPacing.parseExactIv(normalized);
+            candidates.clear();
+            lastFeed = lastLive = nextLive = nextPogo = nextMoonani = nextShared = 0; liveGen++; pogoTurn = 0;
+            if (enabled && target == null && !teleporting) status = looking();
+        }
+        Control.saveSettings();
+        if (after != null) after.run();
+        Control.event("shundo-sniper", "exact iv " + (normalized.isEmpty() ? "off" : normalized));
     }
     // Under LOCK: spawns that were left may be checked again (what is caught has changed).
     private static void offerPassed() {
@@ -381,13 +409,13 @@ public final class ShundoSniper {
     /**
      * "S1|<request>|<encounter id>|<go>|<running>|<keep>|<bg>" while a spawn is being checked, or for a spot
      * "S2|<request>|<dex>|<lat>|<lon>|<go>|<running>|<keep>|<bg>" (native finds that species nearest the point), else
-     * "S1|0|0|0|<running>|-1|0" (transport slot 19). keep is -1 for shinies only, else Min IV; bg 1 is backgrounds only. running blocks the player's own taps on map Pokémon,
+     * "S1|0|0|0|<running>|-1|0" (transport slot 19). keep is -1 for shinies only, else Min IV (or the Exact IV pattern's floor percent); bg 1 is backgrounds only. running blocks the player's own taps on map Pokémon,
      * PokéStops and gyms.
      */
     public static String config() {
         synchronized (LOCK) {
             if (!enabled || target == null) return "S1|0|0|0|" + (enabled ? 1 : 0) + "|-1|0";
-            int keep = catchAll ? minIv : -1, bg = backgroundsOnly ? 1 : 0;
+            int keep = catchAll ? (exactIvPattern != null ? ShundoPacing.exactIvFloor(exactIvPattern) : minIv) : -1, bg = backgroundsOnly ? 1 : 0;
             if (target.spot) return String.format(Locale.US, "S2|%d|%d|%.7f|%.7f|%d|1|%d|%d", request, target.dex, target.lat, target.lon, go ? 1 : 0, keep, bg);
             return "S1|" + request + "|" + target.encounter + "|" + (go ? 1 : 0) + "|1|" + keep + "|" + bg;
         }
@@ -661,7 +689,7 @@ public final class ShundoSniper {
                     }
                     int added = 0;
                     for (LiveFeedData.Entry e : s.entries) {
-                        boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv); }
+                        boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv); }
                         if (e.kind == LiveFeedData.Kind.POKEMON && ok) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "LivePokeMap", e.lat, e.lon, e.expiresAt, null);
                     }
                     liveNote = "LivePokeMap: " + added + " seen" + (floor < 100 ? " (within 5 km)" : "");
@@ -711,23 +739,21 @@ public final class ShundoSniper {
             try {
                 List<Integer> ids = pogoSpecies();
                 if (ids == null) { pogoNote = "PoGoCoordinates: chosen species not searchable"; return; }
-                double centerLat = lat, centerLon = lon; int limitKm, floor;
+                double centerLat = lat, centerLon = lon; int limitKm, floor; String exact;
                 synchronized (LOCK) {
-                    limitKm = maxKm; floor = minIv;
+                    limitKm = maxKm; floor = minIv; exact = exactIvPattern != null ? exactIv : "";
                     if (limitKm > 0 && CooldownState.valid(startLat, startLon)) { centerLat = startLat; centerLon = startLon; }
                 }
                 PogoFeedData.Snapshot s;
-                if (ids.isEmpty()) s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : 1000, floor);
+                if (ids.isEmpty() && exact.isEmpty()) s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : 1000, floor);
                 else {
-                    org.json.JSONObject f = new PogoFeedFilters().toViewportJson();
-                    f.put("min_iv", floor);
-                    f.put("species_filter_mode", PogoFeedFilters.MODE_ALLOWLIST);
-                    f.put("species_filter_list", new org.json.JSONArray(ids));
-                    s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : Double.POSITIVE_INFINITY, PogoFeedFilters.fromJson(f));
+                    // Exact IV goes to the server as raw a/d/s: a percent band returns only the nearest
+                    // few in band, so an exact pattern almost never appears in the page.
+                    s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : Double.POSITIVE_INFINITY, PogoFeedFilters.forSearch(exact, floor, 100, ids));
                 }
                 int added = 0;
                 for (PogoFeedData.Entry e : s.entries) {
-                    boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv); }
+                    boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv); }
                     if (e.kind == PogoFeedData.Kind.POKEMON && ok) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "PoGoCoordinates", e.lat, e.lon, e.expiresAt, e.revealCode);
                 }
                 pogoNote = "PoGoCoordinates: " + added + " seen" + (ids.size() == 1 ? " (" + speciesName(ids.get(0), "#" + ids.get(0)) + ")" : "");
@@ -764,10 +790,10 @@ public final class ShundoSniper {
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONArray r = rows.optJSONArray(i);
             if (r == null || r.length() < 9) continue;
-            int dex = r.optInt(1, 0), sum = r.optInt(6, -1) + r.optInt(7, -1) + r.optInt(8, -1);
+            int dex = r.optInt(1, 0), a = r.optInt(6, -1), d = r.optInt(7, -1), s = r.optInt(8, -1), sum = a + d + s;
             long expires = r.optLong(5, 0) * 1000 + SHARED_LIFE_MS;
             if (sum < 0 || expires <= now) continue;
-            boolean ok; synchronized (LOCK) { ok = ivOk(true, sum * 100.0 / 45); }
+            boolean ok; synchronized (LOCK) { ok = ivOk(true, sum * 100.0 / 45, a, d, s); }
             if (ok) added += add("pokemon:" + r.optString(0, ""), dex, speciesName(dex, dex > 0 ? "#" + dex : "Pokémon"), "PGRazor feed",
                 r.optDouble(3, Double.NaN), r.optDouble(4, Double.NaN), expires, null);
         }
@@ -1052,12 +1078,44 @@ public final class ShundoSniper {
             ShundoSniper::speciesList, ShundoSniper::setSpecies, () -> speciesButton.setText(speciesLabel())));
         android.widget.Button minIvButton = new android.widget.Button(ui); minIvButton.setAllCaps(false);
         minIvButton.setText(minIvLabel()); body.addView(minIvButton);
+        android.widget.Button exactIvButton = new android.widget.Button(ui); exactIvButton.setAllCaps(false);
+        exactIvButton.setText(exactIvLabel()); body.addView(exactIvButton);
+        boolean hasExact; synchronized (LOCK) { hasExact = !exactIv.isEmpty(); }
+        // Inactive IV filter is greyed (alpha) but still tappable: tapping it switches modes (below).
+        minIvButton.setAlpha(hasExact ? 0.45f : 1f);
+        exactIvButton.setAlpha(hasExact ? 1f : 0.45f);
         minIvButton.setOnClickListener(v -> {
             AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Min IV")
-                .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> setMinIv(MIN_IVS[i], () -> minIvButton.setText(minIvLabel())));
+                .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> {
+                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); exactIvButton.setAlpha(0.45f); minIvButton.setAlpha(1f); });
+                    setMinIv(MIN_IVS[i], () -> { minIvButton.setText(minIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
+                });
             DialogLifecycle.bind(activity, choose, null);
             choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
             choose.show();
+        });
+        exactIvButton.setOnClickListener(v -> {
+            android.widget.EditText edit = new android.widget.EditText(ui);
+            edit.setSingleLine(true);
+            edit.setHint("a/d/s (0–15 or x, e.g. 0/15/15)");
+            synchronized (LOCK) { edit.setText(exactIv); }
+            AlertDialog prompt = new AlertDialog.Builder(ui).setTitle("Exact IV (overrides Min IV)").setView(edit)
+                .setPositiveButton("Save", null).setNeutralButton("Clear", null).setNegativeButton("Cancel", null).create();
+            DialogLifecycle.bind(activity, prompt, null);
+            prompt.setOnShowListener(d -> {
+                MapTheme.style(edit); MapTheme.styleButtons(prompt);
+                prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
+                    String norm = ShundoPacing.normalizeExactIv(edit.getText().toString());
+                    if (norm == null) { edit.setError("Enter a/d/s with 0–15 or x (e.g. 0/15/15 or x/15/15)"); return; }
+                    setExactIv(norm, () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(norm.isEmpty() ? 1f : 0.45f); exactIvButton.setAlpha(norm.isEmpty() ? 0.45f : 1f); });
+                    prompt.dismiss();
+                });
+                prompt.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w -> {
+                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
+                    prompt.dismiss();
+                });
+            });
+            prompt.show();
         });
         CheckBox allBox = new CheckBox(ui); allBox.setText("Catch non-shiny too (needed for Zorua)");
         synchronized (LOCK) { allBox.setChecked(catchAll); }
