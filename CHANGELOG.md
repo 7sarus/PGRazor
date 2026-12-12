@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.3.21
+
+[Full release notes](docs/releases/v0.3.21.md)
 
 ### New features
 
@@ -9,6 +11,7 @@
 ### Improvements & fixes
 
 - **Stability:** A long Power Spot name (common in Japan) could quietly stop Shiny Sniper, VGP+ and other features until the game was restarted. This should no longer happen.
+- **Proximity pocket mode:** Should now black out the screen even if a pop-up appears while it waits, and the log shows what the sensor reads.
 - **Settings:** Larger, easier-to-read text, and a layout that fits tablets and foldables.
 
 ## v0.3.20
