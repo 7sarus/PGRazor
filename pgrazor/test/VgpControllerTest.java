@@ -119,8 +119,8 @@ public final class VgpControllerTest {
         Control.setVgpOptions(0);
         check(Control.toggleVgpPokestopsOnly() && Control.vgpOptions()==2,"Toggle from 0 switches to PokéStops only (2)");
         Control.setVgpOptions(-1);
-        check(Control.vgpOptions()==7,"Negative options mask clamped to 0..7");
-        check(Control.toggleVgpPokestopsOnly() && Control.vgpOptions()==6,"Toggle from clamped 7 switches to 6");
+        check(Control.vgpOptions()==15,"Negative options mask clamped to 0..15");
+        check(Control.toggleVgpPokestopsOnly() && Control.vgpOptions()==14,"Toggle from clamped 15 switches to 14 (Power Spots bit kept)");
 
         // Exercise the actual Java permission boundary, not a source slice evaluated as JS.
         Control.configureQuickSummary(true); Control.setQuickSummaryReady(true,"Ready");
