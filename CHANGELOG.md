@@ -8,6 +8,7 @@
 
 ### Improvements & fixes
 
+- **Stability:** A long Power Spot name (common in Japan) could quietly stop Shiny Sniper, VGP+ and other features until the game was restarted. This should no longer happen.
 - **Settings:** Larger, easier-to-read text, and a layout that fits tablets and foldables.
 
 ## v0.3.20
