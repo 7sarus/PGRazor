@@ -12,6 +12,7 @@
 #include <set>
 #include <unordered_map>
 #include <vector>
+#include <string>
 #include <stdexcept>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -210,6 +211,21 @@ static int nameplate_case(){
  std::puts("encounter_host: real Dobby Nameplate two-argument refresh + weather/MethodInfo forwarding + IV unwind + stopped passthrough PASS");return 0;
 }
 int main(int argc,char **argv){
+ // UTF-8 boundary handling: malformed bytes are skipped (never a hang, never a cut character).
+ {
+   char out[64];
+   auto esc=[&](const char *s){return std::string(out,utf8_to_escaped_json(s,out,sizeof(out)));};
+   assert(esc("plain")==std::string("plain"));
+   assert(esc("\x80" "lonely")==std::string("lonely"));                    // lone continuation byte dropped
+   assert(esc("a\xE2\x82" "b")==std::string("ab"));                       // truncated 3-byte sequence dropped
+   assert(esc("x\xE2\x82")==std::string("x"));                            // truncated at end of string
+   assert(esc("\xC0\x80")==std::string(""));                              // overlong encoding of NUL rejected
+   assert(esc("\xED\xA0\x80")==std::string(""));                         // surrogate half rejected
+   assert(esc("\xC3\xA9")==std::string("\xC3\xA9"));                    // valid 2-byte (e-acute) kept whole
+   assert(esc("\xF0\x9F\x98\x80")==std::string("\xF0\x9F\x98\x80")); // valid 4-byte kept whole
+   char tiny[10];
+   assert(std::string(tiny,utf8_to_escaped_json("\xC3\xA9\xC3\xA9",tiny,sizeof(tiny)))==std::string("\xC3\xA9"));
+ } // (cap 10: the second char needs pos+2+7 < 10, so it is never started half-cut)
  assert(argc>=2);void *lib=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);assert(lib);
  auto get=reinterpret_cast<const pgrazor_native_api_v2*(*)(uint32_t)>(dlsym(lib,"pgrazor_native_api"));assert(get);core=get(2);assert(core&&core->query_feature(63,1));
  host=static_cast<const PgrEncounterHostApi*>(fixture_encounter_host_api(1));g_api=static_cast<const pgr_berry_api_v1*>(core->query_feature(18,1));assert(g_api);
