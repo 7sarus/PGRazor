@@ -51,6 +51,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182202) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49018182202/artifacts/16635732508) |
 | `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182246) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49018182246/artifacts/16634954128) |
 | `pr/shundo-exact-iv` | [`7eef54d6`](https://github.com/7sarus/PGRazor/actions/runs/49011931629) | Shiny Sniper: Exact IV (a/d/s) filter | ✅ Success | 2026-12-12 18:45 UTC (00:15 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49011931629/artifacts/16633420799) |
 | `pr/shundo-exact-iv` | [`b10d107d`](https://github.com/7sarus/PGRazor/actions/runs/49011567529) | Shiny Sniper: Exact IV (a/d/s) filter | ✅ Success | 2026-12-12 18:42 UTC (00:12 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49011567529/artifacts/16632587070) |
@@ -58,7 +59,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`f47428b2`](https://github.com/7sarus/PGRazor/actions/runs/49002774228) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 17:17 UTC (22:47 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49002774228/artifacts/16628219971) |
 | `main` | [`41c10650`](https://github.com/7sarus/PGRazor/actions/runs/48992833800) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 15:40 UTC (21:10 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48992833800/artifacts/16624184212) |
 | `main` | [`41c10650`](https://github.com/7sarus/PGRazor/actions/runs/48992833845) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 15:40 UTC (21:10 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/48992833845/artifacts/16624268782) |
-| `main` | [`b98b5af3`](https://github.com/7sarus/PGRazor/actions/runs/48886474463) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-11 22:10 UTC (03:40 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48886474463/artifacts/16574278151) |
 
 ## Repository layout
 
