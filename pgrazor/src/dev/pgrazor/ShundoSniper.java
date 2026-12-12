@@ -536,9 +536,9 @@ public final class ShundoSniper {
         if (!note.equals(lastPogoLogged)) { lastPogoLogged = note; Control.event("shundo-sniper", note); }
     }
     private static void fetch(long now, double lat, double lon) {
-        PogoFeedClient pogoClient; int ivFloor, ivCeil;
+        PogoFeedClient pogoClient; int ivFloor, ivCeil; String exact;
         synchronized (LOCK) {
-            pogoClient = pogo;
+            pogoClient = pogo; exact = exactIvPattern != null ? exactIv : "";
             if (exactIvPattern != null) {
                 ivFloor = ShundoPacing.exactIvFloor(exactIvPattern);
                 ivCeil = ShundoPacing.exactIvCeiling(exactIvPattern);
@@ -561,10 +561,12 @@ public final class ShundoSniper {
                     if (limitKm > 0 && CooldownState.valid(startLat, startLon)) { centerLat = startLat; centerLon = startLon; }
                 }
                 PogoFeedData.Snapshot s;
-                if (ids.isEmpty() && ivCeil >= 100) s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : 1000, ivFloor);
+                if (ids.isEmpty() && ivCeil >= 100 && exact.isEmpty()) s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : 1000, ivFloor);
                 else {
                     org.json.JSONObject f = new PogoFeedFilters().toViewportJson();
-                    f.put("min_iv", ivFloor); f.put("max_iv", ivCeil);
+                    // Exact IV goes to the server as raw a/d/s (as Feeds does): a percent band returns only
+                    // the nearest ~25 in band, so an exact pattern almost never appears in the page.
+                    if (!exact.isEmpty()) f.put("exact_iv", exact); else { f.put("min_iv", ivFloor); f.put("max_iv", ivCeil); }
                     if (!ids.isEmpty()) {
                         f.put("species_filter_mode", PogoFeedFilters.MODE_ALLOWLIST);
                         f.put("species_filter_list", new org.json.JSONArray(ids));
