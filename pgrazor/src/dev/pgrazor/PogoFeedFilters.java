@@ -87,6 +87,21 @@ public final class PogoFeedFilters {
     }
 
     /**
+     * Search filters with broad defaults plus a percent band or an Exact IV pattern
+     * ({@code exactIv} empty = percent mode) and an optional species allowlist: the shape
+     * the sniper sends to the search service. Ids are copied as given (callers pre-filter
+     * them to 1..MAX_SPECIES_ID); an empty/null list means every species.
+     */
+    public static PogoFeedFilters forSearch(String exactIv, int minIv, int maxIv, List<Integer> speciesIds) {
+        boolean allow = speciesIds != null && !speciesIds.isEmpty();
+        return new PogoFeedFilters(false, minIv, maxIv, LEVEL_MIN, LEVEL_MAX, false, false, false, false,
+                false, false, allow ? MODE_ALLOWLIST : MODE_OFF,
+                allow ? speciesIds : Collections.<Integer>emptyList(),
+                false, false, false, DEFAULT_PVP_MAX_RANK, false, false, false, false,
+                exactIv == null ? "" : exactIv);
+    }
+
+    /**
      * Builds a validated, immutable filter set from a raw object. Missing keys fall back to the broad
      * defaults; unknown keys are ignored. Throws {@link JSONException} for a wrong-typed value, an
      * out-of-range number, an inverted min/max, an unrecognised species mode, or a species id outside

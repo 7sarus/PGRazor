@@ -107,6 +107,17 @@ public final class PogoFeedFiltersTest {
         check(wild.matchesExactIv(true, 100.0, 15, 15, 15), "x/15/15 matches 15/15/15");
         check(!wild.matchesExactIv(true, 64.4, 0, 14, 15), "x/15/15 rejects 0/14/15");
 
+        // --- forSearch (sniper search shape): exact pattern carried, band kept when no pattern ---
+        PogoFeedFilters searchExact = PogoFeedFilters.forSearch("0/14/11", 55, 56, java.util.Arrays.asList(333));
+        check(searchExact.hasExactIv() && "0/14/11".equals(searchExact.getExactIv()), "forSearch carries exact_iv for raw mode");
+        check(searchExact.getMinIv() == 55 && searchExact.getMaxIv() == 56, "forSearch keeps percent bounds alongside exact");
+        check(PogoFeedFilters.MODE_ALLOWLIST.equals(searchExact.getSpeciesMode())
+                && searchExact.getSpeciesList().equals(java.util.Arrays.asList(333)), "forSearch species allowlist");
+        PogoFeedFilters searchBand = PogoFeedFilters.forSearch("", 90, 100, java.util.Collections.<Integer>emptyList());
+        check(!searchBand.hasExactIv() && searchBand.getMinIv() == 90 && searchBand.getMaxIv() == 100, "forSearch without exact keeps percent band");
+        check("off".equals(searchBand.getSpeciesMode()) && searchBand.getSpeciesList().isEmpty(), "forSearch empty species means all");
+        check(PogoFeedFilters.forSearch(null, 0, 100, null).getMinIv() == 0, "forSearch nulls fall back to broad");
+
         PogoFeedFilters allWild = PogoFeedFilters.fromJson(new JSONObject().put("exact_iv", "X/x/X"));
         check("x/x/x".equals(allWild.getExactIv()), "x/x/x normalizes to lowercase");
         check(allWild.matchesExactIv(true, 55.6, 5, 10, 10), "x/x/x matches known stats");

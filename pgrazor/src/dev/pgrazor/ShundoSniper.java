@@ -563,17 +563,11 @@ public final class ShundoSniper {
                 PogoFeedData.Snapshot s;
                 if (ids.isEmpty() && ivCeil >= 100 && exact.isEmpty()) s = pogoClient.fetch(centerLat, centerLon, limitKm > 0 ? Math.min(limitKm, 1000) : 1000, ivFloor);
                 else {
-                    org.json.JSONObject f = new PogoFeedFilters().toViewportJson();
                     // Exact IV goes to the server as raw a/d/s (as Feeds does): a percent band returns only
                     // the nearest ~25 in band, so an exact pattern almost never appears in the page.
-                    if (!exact.isEmpty()) f.put("exact_iv", exact); else { f.put("min_iv", ivFloor); f.put("max_iv", ivCeil); }
-                    if (!ids.isEmpty()) {
-                        f.put("species_filter_mode", PogoFeedFilters.MODE_ALLOWLIST);
-                        f.put("species_filter_list", new org.json.JSONArray(ids));
-                    }
                     double radius = ids.isEmpty() ? (limitKm > 0 ? Math.min(limitKm, 1000) : 1000)
                         : (limitKm > 0 ? Math.min(limitKm, 1000) : Double.POSITIVE_INFINITY);
-                    s = pogoClient.fetch(centerLat, centerLon, radius, PogoFeedFilters.fromJson(f));
+                    s = pogoClient.fetch(centerLat, centerLon, radius, PogoFeedFilters.forSearch(exact, ivFloor, ivCeil, ids));
                 }
                 int added = 0;
                 for (PogoFeedData.Entry e : s.entries) {
@@ -655,21 +649,6 @@ public final class ShundoSniper {
                 candidates.values().removeIf(t -> t.spot && sameSpawn(t, added));  // the id is the better lead
             }
             candidates.put(encounter, added);
-            return 1;
-        }
-    }
-    /** A spawn a feed lists without an encounter id; skipped when a listed or tried spawn is the same one. */
-    private static int addSpot(String key, int dex, String source, double lat, double lon, long expiresAt) {
-        if (!FeedSpots.isKey(key) || dex <= 0 || !CooldownState.valid(lat, lon) || expiresAt <= System.currentTimeMillis()) return 0;
-        String name = speciesName(dex, "#" + dex);
-        synchronized (LOCK) {
-            if (attempted.containsKey(key) || !wanted(dex)) return 0;
-            if (candidates.containsKey(key)) return 1;
-            if (candidates.size() >= MAX_CANDIDATES) return 0;
-            Target spot = new Target(key, key, dex, name, source, lat, lon, expiresAt, null, true);
-            if (triedHere(spot)) return 0;
-            for (Target t : candidates.values()) if (t.located() && sameSpawn(t, spot)) return 0;
-            candidates.put(key, spot);
             return 1;
         }
     }
@@ -757,7 +736,8 @@ public final class ShundoSniper {
                 else candidates.remove(t.encounter);
             }
         } catch (Exception e) {
-            synchronized (LOCK) { candidates.remove(t.encounter); logPogoNote("PoGoCoordinates: couldn't reveal a location"); }
+            synchronized (LOCK) { candidates.remove(t.encounter); }
+            logPogoNote("PoGoCoordinates: couldn't reveal a location");
         }
     }
 
