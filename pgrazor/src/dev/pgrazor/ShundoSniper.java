@@ -123,6 +123,7 @@ public final class ShundoSniper {
     private static volatile boolean overlayShown;
     private static String status = "";
     private static volatile String pogoNote = "";
+    private static String lastPogoLogged = "";  // last pogoNote sent to the run log (worker thread only)
     private static ScheduledExecutorService worker;
     private static PogoFeedClient pogo;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -528,6 +529,12 @@ public final class ShundoSniper {
     }
 
     // Network on the worker thread, outside LOCK. Each feed keeps its own pace and backoff.
+    // Sets the PoGoCoordinates status line and sends it to the built-in run log when it changes,
+    // so fetch outcomes (signed out / seen count / errors) are visible outside the sniper card.
+    private static void logPogoNote(String note) {
+        pogoNote = note;
+        if (!note.equals(lastPogoLogged)) { lastPogoLogged = note; Control.event("shundo-sniper", note); }
+    }
     private static void fetch(long now, double lat, double lon) {
         PogoFeedClient pogoClient; int ivFloor, ivCeil;
         synchronized (LOCK) {
@@ -545,9 +552,9 @@ public final class ShundoSniper {
             // With a distance limit, both search only that far from the start, so every result (each costs a
             // reveal before its coordinates are known) can be used. Coordinates stay hidden until revealed.
             try {
-                if (!pogoClient.signedIn()) { pogoNote = "PoGoCoordinates: sign in under Feeds"; nextPogo = now + RETRY_MS; return; }
+                if (!pogoClient.signedIn()) { logPogoNote("PoGoCoordinates: sign in under Feeds"); nextPogo = now + RETRY_MS; return; }
                 List<Integer> ids = pogoSpecies();
-                if (ids == null) { pogoNote = "PoGoCoordinates: chosen species not searchable"; return; }
+                if (ids == null) { logPogoNote("PoGoCoordinates: chosen species not searchable"); return; }
                 double centerLat = lat, centerLon = lon; int limitKm;
                 synchronized (LOCK) {
                     limitKm = maxKm;
@@ -571,11 +578,11 @@ public final class ShundoSniper {
                     boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv); }
                     if (e.kind == PogoFeedData.Kind.POKEMON && ok) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "PoGoCoordinates", e.lat, e.lon, e.expiresAt, e.revealCode);
                 }
-                pogoNote = "PoGoCoordinates: " + added + " seen" + (ids.size() == 1 ? " (" + speciesName(ids.get(0), "#" + ids.get(0)) + ")" : "");
+                logPogoNote("PoGoCoordinates: " + added + " seen" + (ids.size() == 1 ? " (" + speciesName(ids.get(0), "#" + ids.get(0)) + ")" : ""));
             } catch (PogoFeedClient.FeedException e) {
-                pogoNote = "PoGoCoordinates: " + (e.getMessage() == null ? "unavailable" : e.getMessage());
+                logPogoNote("PoGoCoordinates: " + (e.getMessage() == null ? "unavailable" : e.getMessage()));
                 nextPogo = now + Math.max(POGO_MS, e.retryAfterMs);
-            } catch (Exception e) { pogoNote = "PoGoCoordinates: unavailable"; nextPogo = now + RETRY_MS; }
+            } catch (Exception e) { logPogoNote("PoGoCoordinates: unavailable"); nextPogo = now + RETRY_MS; }
         }
     }
     /** The species name from the bundled list (the feeds sometimes send only "#517"), else the feed's. */
@@ -748,7 +755,7 @@ public final class ShundoSniper {
                 else candidates.remove(t.encounter);
             }
         } catch (Exception e) {
-            synchronized (LOCK) { candidates.remove(t.encounter); pogoNote = "PoGoCoordinates: couldn't reveal a location"; }
+            synchronized (LOCK) { candidates.remove(t.encounter); logPogoNote("PoGoCoordinates: couldn't reveal a location"); }
         }
     }
 
