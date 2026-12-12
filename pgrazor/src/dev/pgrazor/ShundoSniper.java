@@ -829,10 +829,15 @@ public final class ShundoSniper {
         android.widget.Button exactIvButton = new android.widget.Button(ui); exactIvButton.setAllCaps(false);
         exactIvButton.setText(exactIvLabel()); body.addView(exactIvButton);
         boolean hasExact; synchronized (LOCK) { hasExact = !exactIv.isEmpty(); }
-        minIvButton.setEnabled(!hasExact);
+        // Inactive IV filter is greyed (alpha) but still tappable: tapping it switches modes (below).
+        minIvButton.setAlpha(hasExact ? 0.45f : 1f);
+        exactIvButton.setAlpha(hasExact ? 1f : 0.45f);
         minIvButton.setOnClickListener(v -> {
             AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Min IV")
-                .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> setMinIv(MIN_IVS[i], () -> minIvButton.setText(minIvLabel())));
+                .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> {
+                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); exactIvButton.setAlpha(0.45f); minIvButton.setAlpha(1f); });
+                    setMinIv(MIN_IVS[i], () -> { minIvButton.setText(minIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
+                });
             DialogLifecycle.bind(activity, choose, null);
             choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
             choose.show();
@@ -850,11 +855,11 @@ public final class ShundoSniper {
                 prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
                     String norm = ShundoPacing.normalizeExactIv(edit.getText().toString());
                     if (norm == null) { edit.setError("Enter a/d/s with 0–15 or x (e.g. 0/15/15 or x/15/15)"); return; }
-                    setExactIv(norm, () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setEnabled(norm.isEmpty()); });
+                    setExactIv(norm, () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(norm.isEmpty() ? 1f : 0.45f); exactIvButton.setAlpha(norm.isEmpty() ? 0.45f : 1f); });
                     prompt.dismiss();
                 });
                 prompt.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w -> {
-                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setEnabled(true); });
+                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
                     prompt.dismiss();
                 });
             });
