@@ -163,14 +163,6 @@ final class MenuIcon extends View {
                 canvas.drawLine(10, 13.5f, 14, 13.5f, paint);
                 break;
             }
-            case PIP: {
-                // A screen with a small filled window in its corner.
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.8f);
-                canvas.drawRoundRect(3, 5, 21, 19, 2, 2, paint);
-                paint.setStyle(Paint.Style.FILL);
-                canvas.drawRoundRect(12, 12, 18.5f, 16.5f, 1, 1, paint);
-                break;
-            }
             case BAG: {
                 // A backpack: body, top handle and a front pocket.
                 paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.8f);

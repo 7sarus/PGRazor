@@ -49,7 +49,8 @@ class LiveFeedJavaTests(unittest.TestCase):
         count = lambda name: int(re.search(r'QUICK_MENU_ENTRIES=(\d+);', source(name)).group(1))
         names = re.search(r'CUSTOMIZABLE = \{(.*?)\};', source('QuickMenu.java'), re.S).group(1)
         self.assertEqual(count('SettingsBackupRules.java'), count('Control.java'))
-        self.assertEqual(len(re.findall(r'"[^"]*"', names)), count('Control.java'))
+        # Mini window is hidden: its name is gone but its slot (count-1) stays in the persisted order space.
+        self.assertEqual(len(re.findall(r'"[^"]*"', names)), count('Control.java') - 1)
 
     def test_nearby(self):
         """Nearby model, merger, fixture and iFlowGo parsers, controller; offline, fake clock, no network."""

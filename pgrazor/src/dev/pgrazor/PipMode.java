@@ -1,18 +1,14 @@
 package dev.pgrazor;
 
 import android.app.Activity;
-import android.app.PictureInPictureParams;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
-import android.util.Rational;
-import android.widget.Toast;
 
 /**
- * The game in Android's picture-in-picture window. The patched build declares the game's activity as
- * supporting it; PGRazor Root runs in the official game, whose manifest does not, so the entry reports
- * that instead. Android's own controls on the small window (tap it, then the expand button) bring the
+ * Passive handling for the game in Android's picture-in-picture window. There is no entry point in
+ * the Root build (the quick-menu row is hidden); this only tracks the small window while Android
+ * shows it. Android's own controls on the small window (tap it, then the expand button) bring the
  * game back to full screen; so does a double tap, because those controls proved unreliable with an
  * emulator's mouse: a double tap resizes the small window, which {@link #watch} takes as the request.
  */
@@ -24,14 +20,8 @@ final class PipMode {
         return Build.VERSION.SDK_INT >= 24 && activity != null && activity.isInPictureInPictureMode();
     }
 
-    /** When the last request to shrink was accepted; the pause that follows it can arrive before Android reports the mode. */
-    private static volatile long enteredAt;
-
-    /** True when a pause of {@code activity} is the move into the small window, or happens inside it. */
-    static boolean keeps(Activity activity) {
-        long age = SystemClock.elapsedRealtime() - enteredAt;
-        return active(activity) || (enteredAt != 0 && age >= 0 && age < 3000);
-    }
+    /** True when a pause of {@code activity} happens inside the small window. */
+    static boolean keeps(Activity activity) { return active(activity); }
 
     private static int baseWidth, baseHeight;
     private static long settledAt;
@@ -64,32 +54,4 @@ final class PipMode {
         }
     }
 
-    /** Shrinks the game into the small window, or says why it cannot. */
-    static void enter(Activity activity) {
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        String problem = null;
-        if (Build.VERSION.SDK_INT < 26 || !activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            problem = "This device has no mini window";
-        } else {
-            try {
-                int w = activity.getWindow().getDecorView().getWidth(), h = activity.getWindow().getDecorView().getHeight();
-                PictureInPictureParams.Builder params = new PictureInPictureParams.Builder();
-                // Android accepts ratios between 1:2.39 and 2.39:1.
-                if (w > 0 && h > 0) {
-                    double ratio = Math.max(1 / 2.39, Math.min(2.39, (double) w / h));
-                    params.setAspectRatio(new Rational((int) Math.round(ratio * 1000), 1000));
-                }
-                enteredAt = SystemClock.elapsedRealtime();
-                if (!activity.enterPictureInPictureMode(params.build())) { enteredAt = 0; problem = "Mini window is turned off for this app"; }
-            } catch (IllegalStateException unsupported) {
-                enteredAt = 0;
-                problem = PgAssets.rooted() ? "Not available in PGRazor Root" : "Mini window is not available";
-            } catch (RuntimeException failed) {
-                enteredAt = 0;
-                problem = "Mini window is not available";
-            }
-        }
-        Control.event("pip", problem == null ? "entered" : "refused: " + problem);
-        if (problem != null) Toast.makeText(activity, problem, Toast.LENGTH_SHORT).show();
-    }
 }
