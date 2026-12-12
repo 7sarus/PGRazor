@@ -569,11 +569,14 @@ public final class ShundoSniper {
                         : (limitKm > 0 ? Math.min(limitKm, 1000) : Double.POSITIVE_INFINITY);
                     s = pogoClient.fetch(centerLat, centerLon, radius, PogoFeedFilters.forSearch(exact, ivFloor, ivCeil, ids));
                 }
-                int added = 0;
+                int added = 0, raw = 0, withStats = 0, withComponents = 0;
                 for (PogoFeedData.Entry e : s.entries) {
+                    if (e.kind == PogoFeedData.Kind.POKEMON) { raw++; if (e.hasStats) withStats++; if (e.attrs.hasIvComponents()) withComponents++; }
                     boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv); }
                     if (e.kind == PogoFeedData.Kind.POKEMON && ok) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "PoGoCoordinates", e.lat, e.lon, e.expiresAt, e.revealCode);
                 }
+                // Internal comparison vs Feeds: what the service returned (raw) vs what our IV rule kept (ok).
+                Control.event("shundo-sniper", "feed raw=" + raw + " stats=" + withStats + " components=" + withComponents + " ok=" + added + " | " + s.note.replace('\n', ' '));
                 logPogoNote("PoGoCoordinates: " + added + " seen" + (ids.size() == 1 ? " (" + speciesName(ids.get(0), "#" + ids.get(0)) + ")" : ""));
             } catch (PogoFeedClient.FeedException e) {
                 logPogoNote("PoGoCoordinates: " + (e.getMessage() == null ? "unavailable" : e.getMessage()));
