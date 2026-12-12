@@ -16,6 +16,10 @@ NEXT_LLM_PROMPT.txt
 *.apkm
 *.apks
 *.aab
+# Current game version input (0.441.1, device-pulled splits) and its builds.
+/pgrazor/build/input/pogo-0.441.1.apkm
+/dist/release/PGRazor-Root.apk
+/dist/release/PGRazor-Root-module.zip
 *.jks
 *.keystore
 *.p12
