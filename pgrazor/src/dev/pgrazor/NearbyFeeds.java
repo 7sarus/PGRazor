@@ -84,8 +84,8 @@ final class NearbyFeeds {
 
     private NearbyFeeds(Context app) {
         this.app = app;
-        // Every feed is always used (no per-feed switches).
-        feeds = new Feed[] { new Feed(new IflowNearbyClient()), new Feed(new LivePokeMapFeed(app)) };
+        // Every enabled feed is always used (no per-feed switches).
+        feeds = new Feed[] { new Feed(new IflowNearbyClient()) };
         pokemonIcons = new LiveFeedIcons(app);
         worker.execute(() -> {
             try (InputStream in = PgAssets.open(app, "pgrazor/map-icons/pokemon-names.json")) {
