@@ -12,6 +12,21 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 - Pushes to `feature/**` and `pr/**` trigger the release workflow and stamp the branch name and short commit SHA into the version string.
 - Community links in Settings and the release footer point to [Telegram](https://t.me/devvdump) instead of Discord.
 
+### Not included or changed
+
+- The Feeds chooser omits LivePokeMap and Hot Raids. This only describes the chooser; it does not remove other Hot Raids functionality.
+- Shiny Sniper is fork-specific: it searches PoGoCoordinates only, has no Discord sign-in gate, and adds exact A/D/S IV filtering. Upstream's catch-all, Zorua, and Backgrounds-only sniper changes are not carried over.
+- Upstream Area Catch, Radius Spin, reward bubbles/toasts, and the Auto Catch-to-Autopilot rename are not included.
+- Mini window / picture-in-picture is not available from the quick menu.
+
+### Added or customized in this fork
+
+- Road-following map routing adds walk-via-roads and double-tap teleport modes.
+- Instant map loading and Battery Minimal map controls adjust map refresh and rendering.
+- External gamepad support adds joystick and button input.
+- The root installer adds a Quick Settings tile and separate launch actions for vanilla Pokémon GO and PGRazor.
+- Pokémon export supports PvPoke CSV and JSON formats.
+
 ## Root installation
 
 You need an `arm64-v8a` rooted Android device running KernelSU, APatch, or Magisk with Zygisk enabled.
