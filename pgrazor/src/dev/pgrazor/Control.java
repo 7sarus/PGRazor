@@ -1876,7 +1876,9 @@ public final class Control {
         if("map-auto-throw".equals(kind)){
             try{org.json.JSONObject result=new org.json.JSONObject(detail);
                 long caughtAt=android.os.SystemClock.elapsedRealtime();
-                mapCatchStatus.event(result.optString("encounterId"),result.optString("phase"),result.optInt("value"),caughtAt);
+                String phase=result.optString("phase");
+                if("not-caught".equals(phase)&&result.optString("message").contains("No supported balls"))phase="no-balls";
+                mapCatchStatus.event(result.optString("encounterId"),phase,result.optInt("value"),caughtAt);
                 if("catch-result".equals(result.optString("phase"))){
                     int status=result.optInt("value");
                     int streak=mapCatchStatus.streak(caughtAt);

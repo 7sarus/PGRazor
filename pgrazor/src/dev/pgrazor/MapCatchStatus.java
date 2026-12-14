@@ -34,6 +34,7 @@ final class MapCatchStatus {
             case "caught": if (running.containsKey(id)) finish(id, "CAUGHT", now); break;
             case "fled": finish(id, "FLED", now); break;
             case "stopped": case "gone": case "not-caught": finish(id, "STOPPED", now); break;
+            case "no-balls": finish(id, "NO BALLS", now); break;
             default: break; // Readiness, fallback and duplicate taps cannot start or prolong a catch.
         }
     }
