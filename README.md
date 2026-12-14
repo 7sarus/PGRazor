@@ -66,6 +66,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`b4b37553`](https://github.com/7sarus/PGRazor/actions/runs/49345417776) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-14 17:15 UTC (22:45 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49345417776/artifacts/16788002428) |
 | `main` | [`b4b37553`](https://github.com/7sarus/PGRazor/actions/runs/49345417765) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-14 17:15 UTC (22:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49345417765/artifacts/16786347419) |
 | `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182202) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49018182202/artifacts/16635732508) |
 | `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182246) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49018182246/artifacts/16634954128) |
@@ -73,7 +74,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `pr/shundo-exact-iv` | [`b10d107d`](https://github.com/7sarus/PGRazor/actions/runs/49011567529) | Shiny Sniper: Exact IV (a/d/s) filter | ✅ Success | 2026-12-12 18:42 UTC (00:12 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49011567529/artifacts/16632587070) |
 | `main` | [`f47428b2`](https://github.com/7sarus/PGRazor/actions/runs/49002774197) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 17:17 UTC (22:47 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49002774197/artifacts/16629141964) |
 | `main` | [`f47428b2`](https://github.com/7sarus/PGRazor/actions/runs/49002774228) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 17:17 UTC (22:47 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49002774228/artifacts/16628219971) |
-| `main` | [`41c10650`](https://github.com/7sarus/PGRazor/actions/runs/48992833800) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 15:40 UTC (21:10 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/48992833800/artifacts/16624184212) |
 
 ## Repository layout
 
