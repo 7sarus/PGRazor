@@ -980,6 +980,8 @@ public final class Pad {
                 }
                 card.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
                 card.setContentDescription(name+(subtitle.isEmpty()?"":", "+subtitle));
+                card.setClickable(true);card.setFocusable(true);
+                card.setOnClickListener(v->PogoFeedDialog.showResultDetails(activity,entry));
                 LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(dp(210),-1);cardLp.setMargins(dp(4),dp(4),dp(4),dp(4));
                 feedResultsContent.addView(card,cardLp);
             }

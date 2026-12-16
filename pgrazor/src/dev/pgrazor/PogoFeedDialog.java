@@ -81,6 +81,14 @@ public final class PogoFeedDialog {
         show(activity, null);
     }
 
+    static void showResultDetails(Activity activity, PogoFeedData.Entry entry) {
+        if (activity == null || entry == null || activity.isFinishing() || activity.isDestroyed()) return;
+        Context ui = FeedTheme.wrap(activity);
+        Controller controller = new Controller(activity, ui,
+            new AlertDialog.Builder(ui).create(), new LinearLayout(ui), null);
+        controller.showStandaloneDetails(entry);
+    }
+
     static void show(Activity activity, Consumer<List<PogoFeedData.Entry>> popout) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Context ui = FeedTheme.wrap(activity);
@@ -134,6 +142,8 @@ public final class PogoFeedDialog {
         private volatile org.json.JSONObject speciesNames;
         private final List<AlertDialog> children = new ArrayList<>();
         private final Runnable tick = this::tick;
+        private boolean standaloneDetails;
+        private android.app.Application.ActivityLifecycleCallbacks standaloneLifecycle;
 
         // All of the following are touched on the main thread only.
         /** The found-Pokémon list. Lives in {@link #STORE} so closing the feed doesn't empty it;
@@ -1412,10 +1422,27 @@ public final class PogoFeedDialog {
                     AlertDialog confirmation=TeleportDialog.confirm(activity,e.lat,e.lon,(lat,lon)->{
                         applyMove(e,true,detail);return true;
                     });
-                    if(confirmation!=null&&!children.contains(confirmation))children.add(confirmation);
+                    if(confirmation!=null&&!children.contains(confirmation))trackOwn(confirmation);
                 });
             });
             detail.show();
+        }
+
+        private void showStandaloneDetails(PogoFeedData.Entry entry) {
+            standaloneDetails = true;
+            standaloneLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
+                public void onActivityPaused(Activity a) { if (a == activity) close(); }
+                public void onActivityDestroyed(Activity a) { if (a == activity) close(); }
+                public void onActivityCreated(Activity a, android.os.Bundle b) {}
+                public void onActivityStarted(Activity a) {}
+                public void onActivityResumed(Activity a) {}
+                public void onActivityStopped(Activity a) {}
+                public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) {}
+            };
+            activity.getApplication().registerActivityLifecycleCallbacks(standaloneLifecycle);
+            rebuildVisible();
+            openDetails(entry);
+            if (children.isEmpty()) close();
         }
 
         /** Detail for a row without coordinates: one "Get coords" button that calls /reveal on demand. */
@@ -1485,7 +1512,7 @@ public final class PogoFeedDialog {
                 AlertDialog map = WorldMapDialog.show(activity, e.lat, e.lon,
                     (lat, lon) -> { if (!Control.canEnable()) { toast("Location adapter is not ready."); return false; } Control.teleport(lat, lon); return true; },
                     (lat, lon) -> { if (!Control.canEnable()) { toast("Location adapter is not ready."); return false; } Control.walkTo(lat, lon); return true; });
-                if (map != null) children.add(map); // dismissed with this dialog on close()
+                if (map != null) trackOwn(map); // dismissed with this dialog on close()
             } catch (RuntimeException ex) {
                 toast("Couldn't open the map for that result.");
                 return;
@@ -1553,6 +1580,9 @@ public final class PogoFeedDialog {
                     children.remove(d); v.removeOnAttachStateChangeListener(this);
                 }
             });
+            if (standaloneDetails) d.setOnDismissListener(x -> main.post(() -> {
+                if (!closed && children.isEmpty()) close();
+            }));
         }
 
         private void toast(String message) {
@@ -1563,6 +1593,10 @@ public final class PogoFeedDialog {
             if (closed) return;
             closed = true;
             generation++;
+            if (standaloneLifecycle != null) {
+                activity.getApplication().unregisterActivityLifecycleCallbacks(standaloneLifecycle);
+                standaloneLifecycle = null;
+            }
             main.removeCallbacksAndMessages(null);
             for (AlertDialog d : new ArrayList<>(children)) { try { d.dismiss(); } catch (RuntimeException ignored) {} }
             children.clear();
