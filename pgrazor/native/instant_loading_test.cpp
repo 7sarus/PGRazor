@@ -194,7 +194,7 @@ int tr_sample(PgrRuntimeTransportSample *out) {
   return 0;
 }
 int tr_get_string(uint32_t slot, char *buf, uint32_t cap, uint32_t *out_len) {
-  assert(slot == 31);
+  assert(slot == 32);
   *out_len = uint32_t(cfg.size());
   if (cap < *out_len) return -1;
   if (*out_len) std::memcpy(buf, cfg.data(), *out_len);

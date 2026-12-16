@@ -43,5 +43,7 @@ int main(){
   forget_unlisted(handled,listed,"pending");forget_unlisted(failed,listed,"pending");
   assert(handled==(std::set<std::string>{"listed","pending"})&&failed.size()==1&&failed.count("listed"));}
  std::puts("PASS research policy: wire config bounds, claim-before-remove, selected templates only, bonus/special/claimed tasks protected, bounded retries, unlisted ids forgotten");
+  assert(handled==(std::set<std::string>{"listed","pending"})&&failed.size()==1&&failed.count("listed"));}  // a re-granted id is acted on again
+ std::puts("PASS research policy: wire config bounds, claim-before-remove, selected templates only, bonus/special/claimed tasks protected, bounded removal retries, unlisted ids forgotten");
  return 0;
 }

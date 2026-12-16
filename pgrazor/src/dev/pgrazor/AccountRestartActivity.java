@@ -135,6 +135,8 @@ public final class AccountRestartActivity extends Activity {
             if (sourcePid <= 0 || sourcePid == Process.myPid()) throw new IllegalStateException("Invalid source process");
             for (ActivityManager.RunningAppProcessInfo info : running) {
                 if (info.pid == sourcePid && info.uid == Process.myUid() && getPackageName().equals(info.processName)) {
+                    // Process death is asynchronous: a large game process can stay listed well past
+                    // the first check. Keep waiting before offering Retry.
                     if (waitStartedMs == 0L) waitStartedMs = SystemClock.elapsedRealtime();
                     if (SystemClock.elapsedRealtime() - waitStartedMs < OLD_PROCESS_WAIT_MS) {
                         handler.postDelayed(this::launchGame, OLD_PROCESS_POLL_MS);

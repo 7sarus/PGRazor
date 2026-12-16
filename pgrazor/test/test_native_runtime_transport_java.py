@@ -46,6 +46,7 @@ def control_shell():
     specs.append(('nearbyConfig', '', 'String'))
     specs.append(('pokemonDumpConfig', '', 'String'))
     specs.append(('concealUsernameConfig', '', 'String'))
+    specs.append(('bulkTransferConfig', '', 'String'))
     specs.append(('instantLoadingConfig', '', 'String'))
     methods = []
     for name, params, expected_result in specs:
@@ -90,6 +91,8 @@ def control_shell():
             body = 'reads++;return "U2|1|Player42";'
         elif name == 'instantLoadingConfig':
             body = 'reads++;return "I1|1";'
+        elif name == 'bulkTransferConfig':
+            body = 'reads++;return "B1|1";'
         elif name == 'routeGiftConfig':
             body = 'reads++;return "M1|1";'
         elif name == 'evolveTransferConfig':

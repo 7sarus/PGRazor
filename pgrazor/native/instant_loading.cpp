@@ -172,7 +172,7 @@ TransportState read_transport() {
     double lat = 0.0, lon = 0.0;
     int active = 0, map = 0, has_lat = 0, has_lon = 0;
     if (tr->sample(&a) || !a.snapshot_fresh || a.fault) return state;
-    const int rc_str = tr->get_string(31, text, sizeof(text), &len);
+    const int rc_str = tr->get_string(32, text, sizeof(text), &len);
     const int rc_active = tr->get_bool(3, &active);
     const int rc_map = tr->get_bool(38, &map);
     const int rc_lat = tr->get_double(0, &lat, &has_lat);

@@ -8,7 +8,7 @@ struct PgrSharedMetadataOutput;
 // Instant map loading: lowers MapContentHandler.fetchThrottle (SpaceTimeThrottle) intervals to
 // 0 s min / 5 s max / 10 m distance while enabled (restoring the game's original values when turned
 // off or stopped), and triggers an immediate map refresh when toggled on or after a >= 100 m jump.
-// Setting rides transport string slot 31 ("I1|0" or "I1|1"). Unity owner thread only.
+// Setting rides transport string slot 32 ("I1|0" or "I1|1"). Unity owner thread only.
 void pgr_instant_loading_tick(uint64_t tid, const PgrSharedMetadataOutput *metadata);
 void pgr_instant_loading_stop(uint64_t tid);
 

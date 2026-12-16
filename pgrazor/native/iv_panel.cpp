@@ -170,12 +170,18 @@ Line find_line(void *anchor,void *cp_text){
 }
 
 // League crest sprites and background badge made from bundled PNGs. Unity can unload them despite a GC handle.
+// League crest sprites (Great, Ultra, Master) and the background badge icon (3), made once from the
+// bundled PNGs and kept for the process. Resources.UnloadUnusedAssets (which the game runs from time to
+// time) destroys made textures and sprites unless they are flagged DontUnloadUnusedAsset: a GC handle is
+// not a use. An Image left with a destroyed sprite draws a plain white box, invisible on the panel, so the
+// crests vanished for the rest of the session. A destroyed sprite is also made again.
 uintptr_t sprites[4]={0,0,0,0};
 bool alive(void *o){
  static void *m=nullptr;if(!m)m=overload("UnityEngine","Object","op_Implicit","UnityEngine.Object");
  void *a[]={o};return unbox<bool>(invoke(m,nullptr,a));
 }
 void keep_loaded(void *o){int keep=32;void *a[]={&keep};call(o,"set_hideFlags",1,a);}
+void keep_loaded(void *o){int keep=32;void *a[]={&keep};call(o,"set_hideFlags",1,a);}  // HideFlags.DontUnloadUnusedAsset
 void *sprite(int crest){
  require(crest>=0&&crest<4,"PvP crest");
  if(sprites[crest]){
@@ -201,6 +207,7 @@ void *sprite(int crest){
  }
  void *value=fn<void*(*)(uintptr_t)>(boot.runtime.gchandle_get_target)(sprites[crest]);require(value,"PvP crest sprite");return value;
 }
+// Puts sprite(index) on an existing Image unless it already shows it (it may hold a destroyed one).
 void use_sprite(void *image,int index){
  void *s=sprite(index);if(call(image,"get_sprite")==s)return;
  void *a[]={s};call(image,"set_sprite",1,a);

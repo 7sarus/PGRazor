@@ -264,6 +264,8 @@ bool add_pvp_pieces(Label &l,int league){
   void *copy_args[]={l.text,panel_transform};void *rank=invoke(instantiate,nullptr,copy_args);require(rank&&klass(rank)==klass(l.text),"PvP rank copy");
   void *name[]={managed_string(kRankNames[league])};call(call(rank,"get_gameObject"),"set_name",1,name);call(rank,"set_raycastTarget",1,hit_args);l.rank[league]=rank;
  }
+ // Asked on every show: the crest is made again if Unity unloaded it, and a cell's Image holding the
+ // destroyed one (a plain white box, invisible on the panel) gets the new one.
  void *crest=pgr_pvp_crest?pgr_pvp_crest(league):nullptr;if(!crest)return false;
  if(!l.icon[league]){
   void *types=fn<void*(*)(void*,uintptr_t)>(boot.runtime.array_new)(class_of("System","Type"),2);require(types,"PvP icon types");
@@ -276,6 +278,8 @@ bool add_pvp_pieces(Label &l,int league){
   call(l.icon[league],"set_raycastTarget",1,hit_args);bool keep=true;void *aspect[]={&keep};call(l.icon[league],"set_preserveAspect",1,aspect);
   }
   if(call(l.icon[league],"get_sprite")!=crest){void *sprite_args[]={crest};call(l.icon[league],"set_sprite",1,sprite_args);}
+ }
+ if(call(l.icon[league],"get_sprite")!=crest){void *sprite_args[]={crest};call(l.icon[league],"set_sprite",1,sprite_args);}
  return true;
 }
 void size_label(void *cell,void *cp_text,const Label &l,int m,const bool shown[3]){
@@ -340,6 +344,9 @@ void render(void *cell,void *pokemon){
  if(!l.panel)return;
  bool show=m!=0&&pokemon;void *active[]={&show};call(l.panel,"SetActive",1,active);
  if(!show)return;
+ // The game tints some cells' CP text red, and a label copied from one then stayed red for every Pokemon the
+ // reused cell showed later: always the cells' ordinary ink.
+ float ink[4]={68/255.f,105/255.f,108/255.f,1.f};void *ink_args[]={ink};call(l.text,"set_color",1,ink_args);
  const int atk=field<int>(pokemon,PGR_GAME_QUICKBALL_METADATA_H_INDIVIDUALATTACK__NAME,"System.Int32");
  const int def=field<int>(pokemon,PGR_GAME_QUICKBALL_METADATA_H_INDIVIDUALDEFENSE__NAME,"System.Int32");
  const int sta=field<int>(pokemon,PGR_GAME_QUICKBALL_METADATA_H_INDIVIDUALSTAMINA__NAME,"System.Int32");

@@ -133,7 +133,6 @@ final class SettingsSearch {
         put(RENAMES, "Heal when", "Heal threshold");
         put(RENAMES, "Items", "Healing items");
         put(RENAMES, "Priority", "Incubator priority");
-        put(RENAMES, "VGP+", "VGP+ mode");
 
         put(DESCRIPTIONS, "Location spoofing", "Use the spoofed location instead of the device GPS.");
         put(DESCRIPTIONS, "Coordinates & speed", "Set the latitude, longitude and walking speed.");
@@ -163,7 +162,8 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Auto ball", "Pick the cheapest ball that reaches your target catch chance.");
         put(DESCRIPTIONS, "Auto ball target", "Catch chance target used by Auto ball.");
         put(DESCRIPTIONS, "Auto throw", "Throw automatically using your ball, berry and throw settings.");
-        put(DESCRIPTIONS, "Catch on map (tap Pokémon)", "Catch a tapped wild, lure or incense Pokémon without opening it.");
+        put(DESCRIPTIONS, "Catch on map (tap Pokémon)", "Catch a tapped wild, lure or incense Pokémon without opening it. Hold one to open it instead.");
+        put(DESCRIPTIONS, "Area catch", "Tapping a Pokémon also catches every Pokémon around it.");
         put(DESCRIPTIONS, "Catch berries & overlay", "Use berries automatically and show the berry picker overlay.");
         put(DESCRIPTIONS, "Berry priority", "Choose the berry order for automatic catching.");
         put(DESCRIPTIONS, "Transfer new catches", "Transfer new catches below the IV cutoff after the catch summary.");
@@ -182,32 +182,36 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Storage list IV display", "Show IV details in the Pokémon storage list.");
         put(DESCRIPTIONS, "Mass Evolve", "Evolve many Pokémon in one run.");
         put(DESCRIPTIONS, "Export owned Pokemon", "Export owned Pokémon to JSON and PvPoke CSV.");
-        put(DESCRIPTIONS, "VGP overlay", "Show the Virtual Go Plus button and status on the map.");
-        put(DESCRIPTIONS, "VGP status overlay", "Show the Virtual Go Plus status pill under the VGP button. When off, it still appears while VGP+ is paused.");
-        put(DESCRIPTIONS, "VGP+ mode", "Extended Virtual Go Plus ball, berry and throw control.");
-        put(DESCRIPTIONS, "VGP+ auto ball", "Pick a ball by catch chance for VGP+.");
-        put(DESCRIPTIONS, "VGP+ auto ball target", "Catch chance target used by VGP+ auto ball.");
-        put(DESCRIPTIONS, "Standard ball", "Ball used by VGP+ when auto ball is off.");
-        put(DESCRIPTIONS, "Standard berry", "Up to 3 berries in order; VGP+ uses the first one in stock.");
+        put(DESCRIPTIONS, "Autopilot button", "Show the Autopilot button and status on the map.");
+        put(DESCRIPTIONS, "Autopilot status", "Show the status pill under the Autopilot button. When off, it still shows while Autopilot is paused.");
+        put(DESCRIPTIONS, "Ball by catch chance", "Pick the Autopilot ball by catch chance.");
+        put(DESCRIPTIONS, "Catch chance target", "Target for Ball by catch chance.");
+        put(DESCRIPTIONS, "Standard ball", "Ball Autopilot throws when Ball by catch chance is off.");
+        put(DESCRIPTIONS, "Standard berry", "Up to 3 berries in order; Autopilot uses the first one in stock.");
         put(DESCRIPTIONS, "High CP threshold", "Use the premium ball and berry above this CP.");
         put(DESCRIPTIONS, "High level threshold", "Use the premium ball and berry above this level.");
-        put(DESCRIPTIONS, "Curveball", "Curve VGP+ throws.");
-        put(DESCRIPTIONS, "Catch speed", "How long VGP+ waits before each throw and scan.");
-        put(DESCRIPTIONS, "Auto-spin Gym discs", "Spin nearby Gym discs while VGP is running.");
+        put(DESCRIPTIONS, "Curveball", "Curve Autopilot throws.");
+        put(DESCRIPTIONS, "Catch speed", "How long Autopilot waits before each throw and scan, or Ludicrous: as fast as the server answers.");
+        put(DESCRIPTIONS, "Auto-spin Gym discs", "Spin nearby Gym discs while Autopilot is running.");
         put(DESCRIPTIONS, "Candy species (Pinap)", "Species that receive Pinap berries.");
         put(DESCRIPTIONS, "Catch only shinies", "Open every Pokémon but throw only at shinies.");
         put(DESCRIPTIONS, "Catch only backgrounds", "Throw only at Pokémon with a location or special background.");
         put(DESCRIPTIONS, "Catch only", "Catch only the selected species.");
-        put(DESCRIPTIONS, "Nearby Pokémon", "Let Virtual Go Plus catch nearby Pokémon.");
-        put(DESCRIPTIONS, "Nearby PokéStops", "Let Virtual Go Plus spin nearby PokéStops.");
-        put(DESCRIPTIONS, "Push notifications", "Notify when Virtual Go Plus acts.");
-        put(DESCRIPTIONS, "Nearby Power Spots (Max Particles)", "Let Virtual Go Plus collect Max Particles at Power Spots within 30 m, without opening them.");
-        put(DESCRIPTIONS, "Stop on cooldown (estimated)", "Pause Virtual Go Plus during the estimated cooldown.");
+
+        put(DESCRIPTIONS, "Nearby Pokémon", "Let Autopilot catch nearby Pokémon.");
+        put(DESCRIPTIONS, "Nearby PokéStops", "Let Autopilot spin nearby PokéStops.");
+        put(DESCRIPTIONS, "Push notifications", "Notify when Autopilot acts.");
+        put(DESCRIPTIONS, "Nearby Power Spots (Max Particles)", "Let Autopilot collect Max Particles at Power Spots within 30 m, without opening them.");
+        put(DESCRIPTIONS, "Stop on cooldown (estimated)", "Pause Autopilot during the estimated cooldown.");
+
+
         put(DESCRIPTIONS, "Quick spin", "Spin PokéStops automatically.");
+        put(DESCRIPTIONS, "Area spin", "Tap a PokéStop to spin it and every PokéStop in range, without opening it.");
+        put(DESCRIPTIONS, "Show rewards", "The game's item bubbles over tapped stops and its Stardust and Candy toasts after catches on the map.");
         put(DESCRIPTIONS, "Auto Lucky Egg", "Use a Lucky Egg whenever none is active.");
         put(DESCRIPTIONS, "Auto Star Piece", "Use a Star Piece whenever none is active.");
         put(DESCRIPTIONS, "Auto-transfer items", "Trim inventory items down to limits you choose.");
-        put(DESCRIPTIONS, "Smart battling", "Fill teams with counters and swap to the best counter.");
+        put(DESCRIPTIONS, "Smart battling", "Counters, swaps, the better charged attack, and smarter shields and dodges.");
         put(DESCRIPTIONS, "Smart healing", "Heal and revive automatically between battles.");
         put(DESCRIPTIONS, "Heal timing", "Choose when Smart healing runs.");
         put(DESCRIPTIONS, "Heal threshold", "Choose how much HP missing starts healing.");
@@ -251,6 +255,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "UI scale", "Resize the joystick and map overlays.");
         put(DESCRIPTIONS, "Lucky Egg on Ultra and Best Friends", "Use a Lucky Egg to double the friendship XP when you reach Ultra or Best Friends.");
         put(DESCRIPTIONS, "Skip cutscenes", "Skip repeatable cutscenes and hatch animations, the daily Stay Aware screen, and the speed and weather warnings.");
+        put(DESCRIPTIONS, "Bulk transfer any Pokémon", "Multi-select and transfer shiny, lucky, legendary and mythical Pokémon.");
         put(DESCRIPTIONS, "Conceal username", "Replace your trainer name on game screens with PGRazor or a custom alphanumeric name.");
         put(DESCRIPTIONS, "Replacement name", "Custom 1 to 24 letter or digit name shown when Conceal username is on.");
         put(DESCRIPTIONS, "Lower resolution", "Draw the map and Pokémon at half resolution.");
@@ -273,6 +278,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Keep shadow Pokemon", "Never auto-transfer shadow Pokémon.");
         put(DESCRIPTIONS, "Keep Dynamax Pokemon", "Never auto-transfer Dynamax Pokémon.");
         put(DESCRIPTIONS, "Keep Gigantamax Pokemon", "Never auto-transfer Gigantamax Pokémon.");
+        put(DESCRIPTIONS, "Keep raid Pokemon", "Never auto-transfer Pokémon caught in raids.");
 
         put(SYNONYMS, "Location spoofing", "fake gps mock location teleport");
         put(SYNONYMS, "Coordinates & speed", "lat lon latitude longitude kmh walking speed");
@@ -294,10 +300,17 @@ final class SettingsSearch {
         put(SYNONYMS, "Encounter IV display", "iv overlay catch screen stats");
         put(SYNONYMS, "Pokémon stats IV display", "iv overlay stats screen");
         put(SYNONYMS, "Storage list IV display", "iv overlay storage list");
-        put(SYNONYMS, "VGP overlay", "go plus virtual vgp button");
+
+        put(SYNONYMS, "Autopilot button", "auto catch go plus virtual vgp vgp+ overlay");
+        put(SYNONYMS, "Autopilot status", "auto catch banner hide status pill overlay virtual go plus vgp");
+
         put(SYNONYMS, "VGP status overlay", "banner hide status pill virtual go plus");
+
         put(SYNONYMS, "Nearby Power Spots (Max Particles)", "max particles mp power spot powerspot dynamax collect vgp");
         put(SYNONYMS, "Quick spin", "pokestop spin stop");
+        put(SYNONYMS, "Area spin", "radius spin pokestop stops range nearby");
+        put(SYNONYMS, "Smart battling", "charged attack shield dodge counter swap raid rocket");
+        put(SYNONYMS, "Catch speed", "ludicrous turbo fast quick parallel autopilot");
         put(SYNONYMS, "Auto Lucky Egg", "xp boost double xp egg");
         put(SYNONYMS, "Auto Star Piece", "stardust boost dust");
         put(SYNONYMS, "Catch preview", "caught fled broke free result toast");
@@ -307,6 +320,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Send & Open Gifts", "vivillon scatterbug postcard pin unpin medal");
         put(SYNONYMS, "Friends", "friend code add bulk pool share accept request prune remove inactive delete");
         put(SYNONYMS, "Dark theme", "light mode appearance");
+        put(SYNONYMS, "Bulk transfer any Pokémon", "mass transfer multi select multiselect batch release shiny lucky legendary mythical ultra beast mega special");
         put(SYNONYMS, "Conceal username", "hide trainer player name streamer incognito mask");
         put(SYNONYMS, "Replacement name", "conceal username custom alphanumeric trainer name");
         put(SYNONYMS, "UI scale", "size resize scale overlays");
@@ -320,7 +334,10 @@ final class SettingsSearch {
         put(SYNONYMS, "Run log / export", "log txt diagnostics export");
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
         put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
-        put(SYNONYMS, "Shiny Sniper (Experimental)", "shiny sniper shundo teleport");
+
+        put(SYNONYMS, "Shiny Sniper (Experimental)", "shiny sniper shundo teleport non-shiny zorua species background");
+
         put(SYNONYMS, "Instant map loading", "instant loading map refresh spawns fetch throttle fast");
+
     }
 }

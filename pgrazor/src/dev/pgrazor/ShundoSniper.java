@@ -77,7 +77,7 @@ public final class ShundoSniper {
 
     private static final Object LOCK = new Object();
     private static volatile boolean enabled;
-    private static boolean catchNonShiny;
+    private static boolean catchNonShiny, backgroundsOnly;
     // The species to search for (dex numbers); empty means every species.
     private static final java.util.TreeSet<Integer> species = new java.util.TreeSet<>();
     private static int gapSeconds = DEFAULT_GAP;
@@ -101,7 +101,7 @@ public final class ShundoSniper {
     private static Target target;
     private static boolean teleporting;
     // A shiny found and held in its encounter; go once a catch here needs no cooldown.
-    private static boolean holding, go, targetShiny;
+    private static boolean holding, go, targetShiny, targetBackground;
     // The wild Pokemon the last "not found" saw, and where: the same ones seen again after a jump of over
     // 1 km mean the game stopped following teleports (seen after some fresh launches; a restart fixes it).
     private static Set<String> lastMissingSeen = new HashSet<>();
@@ -111,6 +111,7 @@ public final class ShundoSniper {
     // kept until shortly after its spawn despawns (it cannot appear again) and is saved per account, so a
     // game restart does not check live spawns twice.
     private static final Map<String, Long> attempted = new LinkedHashMap<>();
+    private static final ArrayDeque<Target> passed = new ArrayDeque<>();
     // Where spawns already picked were (dex, lat, lon, despawn), so a spot that a feed with ids (or another
     // spot feed) already sent the sniper to is not checked twice. In memory only; ids cover restarts.
     private static final ArrayDeque<double[]> triedPlaces = new ArrayDeque<>();
@@ -144,7 +145,8 @@ public final class ShundoSniper {
             String normExact = ShundoPacing.normalizeExactIv(p.getProperty("shundoExactIv", ""));
             exactIv = normExact != null ? normExact : "";
             exactIvPattern = ShundoPacing.parseExactIv(exactIv);
-            catchNonShiny = "true".equals(p.getProperty("shundoCatchNonShiny"));
+            catchNonShiny = "true".equals(p.getProperty("shundoCatchAll", p.getProperty("shundoCatchNonShiny")));
+            backgroundsOnly = "true".equals(p.getProperty("shundoBackgrounds"));
             extraMin = extraMin(p.getProperty("shundoExtraMin", String.valueOf(DEFAULT_EXTRA_MIN)));
         }
     }
@@ -155,7 +157,9 @@ public final class ShundoSniper {
             p.setProperty("shundoMaxKm", String.valueOf(maxKm));
             p.setProperty("shundoMinIv", String.valueOf(minIv));
             p.setProperty("shundoExactIv", exactIv);
-            p.setProperty("shundoCatchNonShiny", String.valueOf(catchNonShiny));
+            p.setProperty("shundoCatchNonShiny", String.valueOf(catchNonShiny)); // legacy backup key
+            p.setProperty("shundoCatchAll", String.valueOf(catchNonShiny));
+            p.setProperty("shundoBackgrounds", String.valueOf(backgroundsOnly));
             p.setProperty("shundoExtraMin", String.valueOf(extraMin));
         }
     }
@@ -294,9 +298,10 @@ public final class ShundoSniper {
     /** A wild Zorua copies the buddy's look, shiny flag included, so its own shininess can't be checked. */
     static final int ZORUA = 570;
     // Under LOCK: whether a spawn of this species is wanted (an unknown species is not, once a list is set).
-    private static boolean wanted(int dex) { return dex != ZORUA && (species.isEmpty() || species.contains(dex)); }
+    private static boolean wanted(int dex) { return (catchNonShiny || dex != ZORUA) && (species.isEmpty() || species.contains(dex)); }
     // Under LOCK: the idle line, naming the species filter when one is set.
     private static String looking() {
+        if (!catchNonShiny && species.size() == 1 && species.first() == ZORUA) return "Zorua needs \"Catch non-shiny too\"";
         String within = maxKm > 0 ? " within " + maxKm + " km" : "";
         String iv = ivWords();
         return species.isEmpty() ? "Looking for " + iv + "Pokémon" + within
@@ -323,20 +328,54 @@ public final class ShundoSniper {
         Control.event("shundo-sniper", "black screen " + (on ? "ON" : "OFF"));
     }
 
-    /**
-     * "S1|<request>|<encounter id>|<go>|<running>" while a spawn is being checked, or for a spot
-     * "S2|<request>|<dex>|<lat>|<lon>|<go>|<running>" (native finds that species nearest the point), else
-     * "S1|0|0|0|<running>" (transport slot 19). running blocks the player's own taps on map Pokémon,
-     * PokéStops and gyms.
-     */
+    /** Transport slot 19: request, held target, keep-IV floor, and optional background filter. */
     public static String config() {
         synchronized (LOCK) {
-            if (!enabled || target == null) return "S1|0|0|0|" + (enabled ? 1 : 0);
-            String suffix = catchNonShiny ? "|1" : "";
-            if (target.spot) return String.format(Locale.US, "S2|%d|%d|%.7f|%.7f|%d|1", request, target.dex, target.lat, target.lon, go ? 1 : 0) + suffix;
-            return "S1|" + request + "|" + target.encounter + "|" + (go ? 1 : 0) + "|1" + suffix;
+            int keep = catchNonShiny ? (exactIvPattern != null ? ShundoPacing.exactIvFloor(exactIvPattern) : minIv) : -1;
+            int bg = backgroundsOnly ? 1 : 0;
+            if (!enabled || target == null) return "S1|0|0|0|" + (enabled ? 1 : 0) + "|" + keep + "|" + bg;
+            if (target.spot) return String.format(Locale.US, "S2|%d|%d|%.7f|%.7f|%d|1|%d|%d", request, target.dex, target.lat, target.lon, go ? 1 : 0, keep, bg);
+            return "S1|" + request + "|" + target.encounter + "|" + (go ? 1 : 0) + "|1|" + keep + "|" + bg;
         }
     }
+
+    static void setCatchNonShiny(boolean on) {
+        synchronized (LOCK) {
+            if (catchNonShiny == on) return;
+            catchNonShiny = on;
+            if (on) { offerPassed(); candidates.clear(); nextPogo = 0; }
+            else if (target != null && holding && !targetShiny && !go) { pass(); done(target.name + " · let go"); }
+            if (enabled && target == null && !teleporting) status = looking();
+        }
+        Control.saveSettings();
+        Control.event("shundo-sniper", "catch non-shiny " + (on ? "ON" : "OFF"));
+    }
+    static void setBackgroundsOnly(boolean on) {
+        synchronized (LOCK) {
+            if (backgroundsOnly == on) return;
+            backgroundsOnly = on;
+            if (!on) { offerPassed(); candidates.clear(); nextPogo = 0; }
+            else if (target != null && holding && !targetBackground && !go) { pass(); done(target.name + " · let go"); }
+            if (enabled && target == null && !teleporting) status = looking();
+        }
+        Control.saveSettings();
+        Control.event("shundo-sniper", "backgrounds only " + (on ? "ON" : "OFF"));
+    }
+    private static void pass() { passed.addLast(target); while (passed.size() > MAX_TRIED_PLACES) passed.removeFirst(); }
+    private static void offerPassed() {
+        for (Target t : passed) {
+            attempted.remove(t.encounter);
+            triedPlaces.removeIf(place -> (int) place[0] == t.dex && place[1] == t.lat && place[2] == t.lon);
+        }
+        passed.clear(); saveTried();
+    }
+    private static String checkedNote(String message) {
+        if (message.equals("No background")) return "shiny, no background";
+        if (message.equals("Below Min IV or no background")) return "below Min IV or no background";
+        if (message.equals("Below Min IV")) return "below Min IV";
+        return message;
+    }
+    private static String held() { return (targetShiny ? "Shiny " : "") + target.name + (targetBackground ? " (background)" : "") + (targetShiny ? "!" : ":"); }
 
     static void setEnabled(Context context, boolean on) {
         if(on&&!Control.desiredEnabled()){Toast.makeText(context,Control.NEEDS_SPOOFING,Toast.LENGTH_SHORT).show();return;}
@@ -423,14 +462,16 @@ public final class ShundoSniper {
                     }
                     case "not-hundo": missed++; done(name + " " + ivs(o) + " · not the 100% IV one"); return;
                     case "looking": targetSince = System.currentTimeMillis(); status = "Checking " + name + " (" + target.source + ")"; return;
-                    case "shiny": case "match": {
-                        boolean isShiny = "shiny".equals(phase) || o.optBoolean("shiny", false);
-                        targetShiny = isShiny;
-                        if (isShiny) shinies++;
-                        holding = true; go = false; targetSince = System.currentTimeMillis();
-                        status = (isShiny ? "Shiny " : "") + name + "! Waiting for cooldown"; return;
+                    case "shiny": {
+                        targetShiny = true; targetBackground = o.optBoolean("background"); shinies++; holding = true; go = false; targetSince = System.currentTimeMillis();
+                        status = held() + " Waiting for cooldown"; return;
                     }
-                    case "checked": checked++; lastMissingSeen = new HashSet<>(); lastMissingLat = lastMissingLon = Double.NaN; emptyStops.reset(); done(name + " " + ivs(o) + " · not shiny"); return;
+                    case "keep": {
+                        checked++; targetShiny = false; targetBackground = o.optBoolean("background");
+                        if (!catchNonShiny) { pass(); done(name + " " + ivs(o) + " · not shiny"); return; }
+                        holding = true; go = false; targetSince = System.currentTimeMillis(); status = held() + " Waiting for cooldown"; return;
+                    }
+                    case "checked": checked++; lastMissingSeen = new HashSet<>(); lastMissingLat = lastMissingLon = Double.NaN; emptyStops.reset(); pass(); done(name + " " + ivs(o) + " · " + checkedNote(message)); return;
                     case "caught": caught++; done(name + (targetShiny ? " · shiny, caught (" : " · caught (") + message + ")"); return;
                     case "fled": done(name + (targetShiny ? " · shiny, " : " · ") + message.toLowerCase(Locale.US)); return;
                     case "missing": {
@@ -482,7 +523,7 @@ public final class ShundoSniper {
     // Under LOCK: the check is over; the next target waits a moment for the game to settle.
     private static void done(String line) {
         recent.addFirst(line); while (recent.size() > RECENT) recent.removeLast();
-        target = null; holding = go = targetShiny = false; status = looking(); nextPick = System.currentTimeMillis() + SETTLE_MS;
+        target = null; holding = go = targetShiny = targetBackground = false; status = looking(); nextPick = System.currentTimeMillis() + SETTLE_MS;
     }
 
     private static void tick() {
@@ -537,10 +578,9 @@ public final class ShundoSniper {
     private static void hold(long now) {
         if (go) return;
         long wait = Cooldown.remainingWith(extraMin * 60_000L);
-        String prefix = targetShiny ? "Shiny " : "";
-        if (wait <= 0) { go = true; targetSince = now; status = prefix + target.name + "! Catching…"; return; }
+        if (wait <= 0) { go = true; targetSince = now; status = held() + " Catching…"; return; }
         long seconds = (wait + 999) / 1000;
-        status = String.format(Locale.US, "%s%s! Catching in %d:%02d (cooldown)", prefix, target.name, seconds / 60, seconds % 60);
+        status = String.format(Locale.US, "%s Catching in %d:%02d (cooldown)", held(), seconds / 60, seconds % 60);
     }
 
     // Network on the worker thread, outside LOCK. Each feed keeps its own pace and backoff.
@@ -588,7 +628,7 @@ public final class ShundoSniper {
                 for (PogoFeedData.Entry e : s.entries) {
                     if (e.kind == PogoFeedData.Kind.POKEMON) { raw++; if (e.hasStats) withStats++; if (e.attrs.hasIvComponents()) withComponents++; }
                     boolean ok; synchronized (LOCK) { ok = ivOk(e.hasStats, e.iv, e.attrs.atkIv, e.attrs.defIv, e.attrs.staIv); }
-                    if (e.kind == PogoFeedData.Kind.POKEMON && ok) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "PoGoCoordinates", e.lat, e.lon, e.expiresAt, e.revealCode);
+                    if (e.kind == PogoFeedData.Kind.POKEMON && ok && wanted(e.dexId)) added += add(e.id, e.dexId, speciesName(e.dexId, e.name), "PoGoCoordinates", e.lat, e.lon, e.expiresAt, e.revealCode);
                 }
                 // Internal comparison vs Feeds: what the service returned (raw) vs what our IV rule kept (ok).
                 Control.event("shundo-sniper", "feed raw=" + raw + " stats=" + withStats + " components=" + withComponents + " ok=" + added + " | " + s.note.replace('\n', ' '));
@@ -817,9 +857,13 @@ public final class ShundoSniper {
         CheckBox on = new CheckBox(ui); on.setText("Shiny Sniper on"); on.setChecked(enabled); body.addView(on);
         TextView help = new TextView(ui);
         help.setText("Teleports to Pokémon matching your IV filter and checks each (shiny only unless Catch non-shiny is on). Held in encounter until your cooldown ends, then caught. VGP+ pauses while this runs.");
-        CheckBox catchNonShinyBox = new CheckBox(ui); catchNonShinyBox.setText("Catch non-shiny (IV match)");
+        CheckBox catchNonShinyBox = new CheckBox(ui); catchNonShinyBox.setText("Catch non-shiny too (needed for Zorua)");
         synchronized (LOCK) { catchNonShinyBox.setChecked(catchNonShiny); }
         body.addView(help); body.addView(catchNonShinyBox);
+        CheckBox backgroundBox = new CheckBox(ui); backgroundBox.setText("Backgrounds only");
+        synchronized (LOCK) { backgroundBox.setChecked(backgroundsOnly); }
+        body.addView(backgroundBox);
+        TextView backgroundHelp = new TextView(ui); backgroundHelp.setText("Catches only Pokémon with a location or special background."); body.addView(backgroundHelp);
         android.widget.Button speciesButton = new android.widget.Button(ui); speciesButton.setAllCaps(false);
         speciesButton.setText(speciesLabel()); body.addView(speciesButton);
         speciesButton.setOnClickListener(v -> SmartCatchSpeciesDialog.show(activity, "Shiny Sniper species", "species", MAX_SPECIES,
@@ -911,10 +955,9 @@ public final class ShundoSniper {
             setEnabled(activity, checked); if (checked != enabled) on.setChecked(enabled); state.setText(statusText());
         });
         catchNonShinyBox.setOnCheckedChangeListener((v, checked) -> {
-            synchronized (LOCK) { catchNonShiny = checked; }
-            Control.saveSettings();
-            Control.event("shundo-sniper", "catch non-shiny " + (checked ? "ON" : "OFF"));
+            setCatchNonShiny(checked);
         });
+        backgroundBox.setOnCheckedChangeListener((v, checked) -> setBackgroundsOnly(checked));
 
         ScrollView scroll = new ScrollView(ui); scroll.addView(body);
         AlertDialog dialog = new AlertDialog.Builder(ui).setTitle("Shiny Sniper (Experimental)").setView(scroll).setPositiveButton("Done", null).create();
