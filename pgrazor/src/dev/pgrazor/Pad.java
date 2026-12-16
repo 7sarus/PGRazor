@@ -46,6 +46,7 @@ public final class Pad {
     private NearbyOverlay nearbyOverlay;
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
+    private TextView feedResultsHandle,feedResultsHint;private HorizontalScrollView feedResultsStrip;private OverlayDrag feedResultsDrag;
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
     private TextView encounterBadge;private OverlayDrag encounterDrag;
     // Shiny Sniper's black screen: above the game, below PGRazor's overlays. Its hint fades after a few s.
@@ -100,6 +101,9 @@ public final class Pad {
         for(TextView pill:new TextView[]{gymAutomationStatus,buddyEmotionStatus,automationStatus,catchChance,vgpActivity,encounterBadge,shinyBadge,rewardsPill}){
             if(pill!=null){pill.setBackground(SettingsUi.pillBackground(activity));pill.setTextColor(ink());}
         }
+        if(feedResultsHandle!=null){feedResultsHandle.setBackground(SettingsUi.pillBackground(activity));feedResultsHandle.setTextColor(ink());}
+        if(feedResultsStrip!=null)feedResultsStrip.setBackground(SettingsUi.rounded(activity,surface(),12));
+        if(feedResultsHint!=null)feedResultsHint.setTextColor(muted());
         if(transferToggle!=null)transferToggle.invalidate();
         if(gameRoutesOverlay!=null)gameRoutesOverlay.invalidate();
         if(quickMenu!=null)quickMenu.applyTheme();
@@ -242,13 +246,31 @@ public final class Pad {
         launcher.setContentDescription("Open PGRazor quick menu. Drag to reposition.");
         stickBanner=text("",24,Color.WHITE);stickBanner.setTypeface(Typeface.DEFAULT_BOLD);stickBanner.setGravity(Gravity.CENTER);stickBanner.setShadowLayer(dp(6),0,dp(2),0xe6000000);stickBanner.setClickable(false);stickBanner.setFocusable(false);stickBanner.setPadding(dp(12),dp(4),dp(12),dp(4));
         FrameLayout.LayoutParams stickBannerLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);stickBannerLayout.topMargin=dp(64);overlays.addView(stickBanner,stickBannerLayout);stickBanner.setVisibility(View.GONE);
+        // Empty PoGo feed patch: PogoFeedDialog opens it; OverlayDrag keeps its strip movable and persistent.
+        feedResultsHandle=text("Feed results · drag to move · tap to hide",12,ink());feedResultsHandle.setSingleLine(true);
+        feedResultsHandle.setEllipsize(android.text.TextUtils.TruncateAt.END);feedResultsHandle.setGravity(Gravity.CENTER_VERTICAL);
+        feedResultsHandle.setPadding(dp(12),0,dp(12),0);feedResultsHandle.setContentDescription("Feed results popout. Drag to move; tap to hide.");
+        feedResultsHandle.setBackground(SettingsUi.pillBackground(activity));
+        FrameLayout.LayoutParams feedHandleLayout=new FrameLayout.LayoutParams(-1,dp(28),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        feedHandleLayout.leftMargin=feedHandleLayout.rightMargin=dp(12);feedHandleLayout.topMargin=dp(128);
+        overlays.addView(feedResultsHandle,feedHandleLayout);feedResultsHandle.setVisibility(View.GONE);
+        feedResultsStrip=new HorizontalScrollView(activity);feedResultsStrip.setFillViewport(true);feedResultsStrip.setHorizontalScrollBarEnabled(true);
+        feedResultsStrip.setClipToPadding(false);feedResultsStrip.setBackground(SettingsUi.rounded(activity,surface(),12));
+        feedResultsHint=text("Feed results will appear here",12,muted());feedResultsHint.setGravity(Gravity.CENTER);
+        feedResultsStrip.addView(feedResultsHint,new HorizontalScrollView.LayoutParams(-1,-1));
+        int feedStripHeight=Math.max(dp(72),activity.getResources().getDisplayMetrics().heightPixels/6-dp(34));
+        FrameLayout.LayoutParams feedStripLayout=new FrameLayout.LayoutParams(-1,feedStripHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        feedStripLayout.leftMargin=feedStripLayout.rightMargin=dp(12);feedStripLayout.topMargin=dp(162);
+        overlays.addView(feedResultsStrip,feedStripLayout);feedResultsStrip.setVisibility(View.GONE);
+        feedResultsHandle.setOnClickListener(v->setFeedResultsPopout(false));
+        feedResultsDrag=OverlayDrag.attach(overlays,feedResultsHandle,feedResultsStrip,"feed-results");
         // The R launcher now toggles the compact quick menu; Settings there opens this panel full screen.
         quickMenu=new QuickMenu(host,parent,launcher,new QuickMenu.Listener(){
             public void onMap(){openWorldMap();}
             public double onCycleWalkSpeed(){double s=Control.cycleWalkSpeed();refresh();return s;}
             public void onAutoWalk(){stick.release(true);AutoWalkDialog.show(activity);}
             public void onGameRoutes(){stick.release(true);GameRoutesDialog.show(activity);}
-            public void onFeeds(){stick.release(true);FeedChooser.show(activity);}
+            public void onFeeds(){stick.release(true);FeedChooser.show(activity,Pad.this::showFeedResultsPopout);}
             public void onFavorites(){stick.release(true);QuickLocationDialogs.showFavorites(activity,Pad.this::quickTeleport,Pad.this::quickWalk);}
             public void onTeleport(){stick.release(true);QuickLocationDialogs.showTeleport(activity,Pad.this::quickTeleport,Pad.this::quickWalk);}
             public void onHotspots(){stick.release(true);HotspotsDialog.showQuick(activity,Pad.this::quickTeleport,Pad.this::quickWalk);}
@@ -896,6 +918,7 @@ public final class Pad {
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationStatus!=null){overlays.removeView(automationStatus);automationStatus=null;}
         if(catchChanceDrag!=null){catchChanceDrag.detach();catchChanceDrag=null;}if(catchChance!=null){overlays.removeView(catchChance);catchChance=null;}
+        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsHandle!=null){overlays.removeView(feedResultsHandle);feedResultsHandle=null;}if(feedResultsStrip!=null){overlays.removeView(feedResultsStrip);feedResultsStrip=null;}feedResultsHint=null;
         if(gymFeedDrag!=null){gymFeedDrag.detach();gymFeedDrag=null;}
         SessionStats.flush();if(encounterDrag!=null){encounterDrag.detach();encounterDrag=null;}if(encounterBadge!=null){overlays.removeView(encounterBadge);encounterBadge=null;}
         if(shinyPopup!=null){shinyPopup.dismiss();shinyPopup=null;}if(shinyMark!=null){overlays.removeView(shinyMark);shinyMark=null;}if(nonShinyMarks!=null){overlays.removeView(nonShinyMarks);nonShinyMarks=null;}if(areaRing!=null){overlays.removeView(areaRing);areaRing=null;}
@@ -920,6 +943,12 @@ public final class Pad {
         stick.release();
         Control.event("panel-closed", "Runtime suspended on activity change; desiredEnabled=" + Control.desiredEnabled() + "; movement stopped");
     }
+    private void setFeedResultsPopout(boolean visible){
+        if(feedResultsHandle==null||feedResultsStrip==null)return;
+        int state=visible?View.VISIBLE:View.GONE;feedResultsHandle.setVisibility(state);feedResultsStrip.setVisibility(state);
+        if(visible&&feedResultsDrag!=null)feedResultsDrag.refreshBounds();
+    }
+    void showFeedResultsPopout(){if(!closed)setFeedResultsPopout(true);}
     private final class Stick extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final JoystickLock.State lockState = new JoystickLock.State();

@@ -77,6 +77,10 @@ public final class PogoFeedDialog {
 
     /** Entry point wired by the coordinator from the quick menu / {@link Pad}. */
     public static void show(Activity activity) {
+        show(activity, null);
+    }
+
+    static void show(Activity activity, Runnable popout) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Context ui = FeedTheme.wrap(activity);
         LinearLayout root = new LinearLayout(ui);
@@ -86,7 +90,7 @@ public final class PogoFeedDialog {
             .setView(root)
             .setNegativeButton("Close", null)
             .create();
-        Controller controller = new Controller(activity, ui, dialog, root);
+        Controller controller = new Controller(activity, ui, dialog, root, popout);
         bindLifecycle(activity, dialog, controller);
         dialog.setOnShowListener(d -> controller.attach());
         dialog.show();
@@ -125,6 +129,7 @@ public final class PogoFeedDialog {
         });
         private final PogoFeedClient client;
         private final PogoFeedIcons icons;
+        private final Runnable popout;
         private volatile org.json.JSONObject speciesNames;
         private final List<AlertDialog> children = new ArrayList<>();
         private final Runnable tick = this::tick;
@@ -160,8 +165,8 @@ public final class PogoFeedDialog {
         private EditText radiusInput;
         private TextView feedStatus;
 
-        Controller(Activity activity, Context ui, AlertDialog dialog, LinearLayout root) {
-            this.activity = activity; this.ui = ui; this.dialog = dialog; this.root = root;
+        Controller(Activity activity, Context ui, AlertDialog dialog, LinearLayout root, Runnable popout) {
+            this.activity = activity; this.ui = ui; this.dialog = dialog; this.root = root; this.popout = popout;
             prefs = AccountProfiles.preferences(activity,"pgrazor-pogofeed");
             mode = PogoFeedModes.Mode.byName(prefs.getString("feedMode", "POKEMON"));
             if (prefs.contains("radiusKm")) {
@@ -616,7 +621,10 @@ public final class PogoFeedDialog {
             updateRows();
 
             // RESULTS: its own header (with Refresh); the rows below form one white card.
-            top.addView(header("Results", "↻ Refresh", this::requestFetch));
+            LinearLayout resultsHeader = (LinearLayout) header("Results", "↻ Refresh", this::requestFetch);
+            if (popout != null) resultsHeader.addView(headerAction("Popout", this::popoutResults),
+                new LinearLayout.LayoutParams(-2, -2));
+            top.addView(resultsHeader);
             ListView list = new ListView(ui);
             list.setDivider(null); // rows draw their own inset hairline inside the card
             list.setVerticalScrollBarEnabled(false);
@@ -691,15 +699,20 @@ public final class PogoFeedDialog {
             TextView t = new TextView(ui); t.setText(title);
             h.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             feedHeaders.add(t);
-            if (action != null) {
-                TextView a = new TextView(ui); a.setText(action); a.setPadding(dp(10), dp(4), dp(4), dp(4));
-                a.setClickable(true); a.setFocusable(true); a.setBackground(FeedTheme.rowRipple(ui));
-                a.setOnClickListener(v -> onAction.run());
-                a.setTag("action");
-                h.addView(a, new LinearLayout.LayoutParams(-2, -2));
-                feedHeaders.add(a);
-            }
+            if (action != null) h.addView(headerAction(action, onAction), new LinearLayout.LayoutParams(-2, -2));
             return h;
+        }
+
+        private TextView headerAction(String text, Runnable action) {
+            TextView v = new TextView(ui); v.setText(text); v.setPadding(dp(10), dp(4), dp(4), dp(4));
+            v.setClickable(true); v.setFocusable(true); v.setBackground(FeedTheme.rowRipple(ui));
+            v.setOnClickListener(x -> action.run()); v.setTag("action"); feedHeaders.add(v); return v;
+        }
+
+        private void popoutResults() {
+            if (closed || popout == null) return;
+            popout.run();
+            dialog.dismiss();
         }
 
         /** A white game card added to the page. */

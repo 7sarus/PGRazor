@@ -8,12 +8,16 @@ final class FeedChooser {
     private FeedChooser() {}
 
     static void show(Activity activity) {
+        show(activity, null);
+    }
+
+    static void show(Activity activity, Runnable popout) {
         String[] labels = {"Nearby\nPokémon, raids and places from the game and iFlowGo; optional overlay",
                            "PoGoCoordinates\nPokémon search by IV, PvP rank and more; sign in with Discord"};
         AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(MapTheme.wrap(activity)).setTitle("Feeds")
             .setNegativeButton("Cancel", null).create(), labels, which -> {
                 if (which == 0) NearbyDialog.show(activity);
-                else if (which == 1) PogoFeedDialog.show(activity);
+                else if (which == 1) PogoFeedDialog.show(activity, popout);
             });
         DialogLifecycle.bind(activity, choose, null);
         choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
