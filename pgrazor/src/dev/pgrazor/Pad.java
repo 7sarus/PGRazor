@@ -46,7 +46,7 @@ public final class Pad {
     private NearbyOverlay nearbyOverlay;
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
-    private TextView feedResultsHandle,feedResultsHint;private HorizontalScrollView feedResultsStrip;private OverlayDrag feedResultsDrag;
+    private TextView feedResultsHandle,feedResultsHint;private HorizontalScrollView feedResultsStrip;private LinearLayout feedResultsContent;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
     private TextView encounterBadge;private OverlayDrag encounterDrag;
     // Shiny Sniper's black screen: above the game, below PGRazor's overlays. Its hint fades after a few s.
@@ -246,7 +246,7 @@ public final class Pad {
         launcher.setContentDescription("Open PGRazor quick menu. Drag to reposition.");
         stickBanner=text("",24,Color.WHITE);stickBanner.setTypeface(Typeface.DEFAULT_BOLD);stickBanner.setGravity(Gravity.CENTER);stickBanner.setShadowLayer(dp(6),0,dp(2),0xe6000000);stickBanner.setClickable(false);stickBanner.setFocusable(false);stickBanner.setPadding(dp(12),dp(4),dp(12),dp(4));
         FrameLayout.LayoutParams stickBannerLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);stickBannerLayout.topMargin=dp(64);overlays.addView(stickBanner,stickBannerLayout);stickBanner.setVisibility(View.GONE);
-        // Empty PoGo feed patch: PogoFeedDialog opens it; OverlayDrag keeps its strip movable and persistent.
+        // PoGo feed results use this movable horizontal strip.
         feedResultsHandle=text("Feed results · drag to move · tap to hide",12,ink());feedResultsHandle.setSingleLine(true);
         feedResultsHandle.setEllipsize(android.text.TextUtils.TruncateAt.END);feedResultsHandle.setGravity(Gravity.CENTER_VERTICAL);
         feedResultsHandle.setPadding(dp(12),0,dp(12),0);feedResultsHandle.setContentDescription("Feed results popout. Drag to move; tap to hide.");
@@ -256,8 +256,10 @@ public final class Pad {
         overlays.addView(feedResultsHandle,feedHandleLayout);feedResultsHandle.setVisibility(View.GONE);
         feedResultsStrip=new HorizontalScrollView(activity);feedResultsStrip.setFillViewport(true);feedResultsStrip.setHorizontalScrollBarEnabled(true);
         feedResultsStrip.setClipToPadding(false);feedResultsStrip.setBackground(SettingsUi.rounded(activity,surface(),12));
-        feedResultsHint=text("Feed results will appear here",12,muted());feedResultsHint.setGravity(Gravity.CENTER);
-        feedResultsStrip.addView(feedResultsHint,new HorizontalScrollView.LayoutParams(-1,-1));
+        feedResultsContent=new LinearLayout(activity);feedResultsContent.setGravity(Gravity.CENTER_VERTICAL);
+        feedResultsStrip.addView(feedResultsContent,new HorizontalScrollView.LayoutParams(-2,-1));
+        feedResultsHint=text("No feed results",12,muted());feedResultsHint.setGravity(Gravity.CENTER);
+        feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
         int feedStripHeight=Math.max(dp(72),activity.getResources().getDisplayMetrics().heightPixels/6-dp(34));
         FrameLayout.LayoutParams feedStripLayout=new FrameLayout.LayoutParams(-1,feedStripHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         feedStripLayout.leftMargin=feedStripLayout.rightMargin=dp(12);feedStripLayout.topMargin=dp(162);
@@ -918,7 +920,7 @@ public final class Pad {
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationStatus!=null){overlays.removeView(automationStatus);automationStatus=null;}
         if(catchChanceDrag!=null){catchChanceDrag.detach();catchChanceDrag=null;}if(catchChance!=null){overlays.removeView(catchChance);catchChance=null;}
-        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsHandle!=null){overlays.removeView(feedResultsHandle);feedResultsHandle=null;}if(feedResultsStrip!=null){overlays.removeView(feedResultsStrip);feedResultsStrip=null;}feedResultsHint=null;
+        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsHandle!=null){overlays.removeView(feedResultsHandle);feedResultsHandle=null;}if(feedResultsStrip!=null){overlays.removeView(feedResultsStrip);feedResultsStrip=null;}feedResultsHint=null;feedResultsContent=null;feedResultsIcons=null;
         if(gymFeedDrag!=null){gymFeedDrag.detach();gymFeedDrag=null;}
         SessionStats.flush();if(encounterDrag!=null){encounterDrag.detach();encounterDrag=null;}if(encounterBadge!=null){overlays.removeView(encounterBadge);encounterBadge=null;}
         if(shinyPopup!=null){shinyPopup.dismiss();shinyPopup=null;}if(shinyMark!=null){overlays.removeView(shinyMark);shinyMark=null;}if(nonShinyMarks!=null){overlays.removeView(nonShinyMarks);nonShinyMarks=null;}if(areaRing!=null){overlays.removeView(areaRing);areaRing=null;}
@@ -948,7 +950,39 @@ public final class Pad {
         int state=visible?View.VISIBLE:View.GONE;feedResultsHandle.setVisibility(state);feedResultsStrip.setVisibility(state);
         if(visible&&feedResultsDrag!=null)feedResultsDrag.refreshBounds();
     }
-    void showFeedResultsPopout(){if(!closed)setFeedResultsPopout(true);}
+    void showFeedResultsPopout(java.util.List<PogoFeedData.Entry> results){
+        if(closed||feedResultsContent==null)return;
+        feedResultsContent.removeAllViews();
+        if(results==null||results.isEmpty()){
+            feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
+        }else{
+            if(feedResultsIcons==null)feedResultsIcons=new PogoFeedIcons(activity);
+            long now=System.currentTimeMillis();
+            for(PogoFeedData.Entry entry:results){
+                if(entry==null||entry.expired(now))continue;
+                LinearLayout card=new LinearLayout(activity);card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(10),dp(8),dp(10),dp(8));card.setBackground(SettingsUi.rounded(activity,surface(),12));
+                String name=entry.name==null||entry.name.isEmpty()?(entry.kind==null?"Result":entry.kind.name()):entry.name;
+                TextView title=text(name,14,ink());title.setTypeface(Typeface.DEFAULT_BOLD);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                String subtitle=entry.subtitle(now);
+                if(subtitle.isEmpty()&&entry.cp>0)subtitle="CP "+entry.cp;
+                TextView detail=text(subtitle,11,muted());detail.setMaxLines(2);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout labels=new LinearLayout(activity);labels.setOrientation(LinearLayout.VERTICAL);labels.addView(title);labels.addView(detail);
+                android.graphics.Bitmap icon=feedResultsIcons.iconFor(entry,now);
+                if(icon!=null){
+                    ImageView image=new ImageView(activity);image.setImageBitmap(icon);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    LinearLayout.LayoutParams imageLp=new LinearLayout.LayoutParams(dp(42),dp(42));imageLp.rightMargin=dp(8);card.addView(image,imageLp);
+                }
+                card.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+                card.setContentDescription(name+(subtitle.isEmpty()?"":", "+subtitle));
+                LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(dp(210),-1);cardLp.setMargins(dp(4),dp(4),dp(4),dp(4));
+                feedResultsContent.addView(card,cardLp);
+            }
+            if(feedResultsContent.getChildCount()==0)
+                feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
+        }
+        setFeedResultsPopout(true);
+    }
     private final class Stick extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final JoystickLock.State lockState = new JoystickLock.State();

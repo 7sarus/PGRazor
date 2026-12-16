@@ -2,6 +2,7 @@ package dev.pgrazor;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import java.util.function.Consumer;
 
 /** The quick menu's Feeds entry. */
 final class FeedChooser {
@@ -11,7 +12,7 @@ final class FeedChooser {
         show(activity, null);
     }
 
-    static void show(Activity activity, Runnable popout) {
+    static void show(Activity activity, Consumer<java.util.List<PogoFeedData.Entry>> popout) {
         String[] labels = {"Nearby\nPokémon, raids and places from the game and iFlowGo; optional overlay",
                            "PoGoCoordinates\nPokémon search by IV, PvP rank and more; sign in with Discord"};
         AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(MapTheme.wrap(activity)).setTitle("Feeds")

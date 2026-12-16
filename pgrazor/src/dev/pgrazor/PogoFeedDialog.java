@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -80,7 +81,7 @@ public final class PogoFeedDialog {
         show(activity, null);
     }
 
-    static void show(Activity activity, Runnable popout) {
+    static void show(Activity activity, Consumer<List<PogoFeedData.Entry>> popout) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Context ui = FeedTheme.wrap(activity);
         LinearLayout root = new LinearLayout(ui);
@@ -129,7 +130,7 @@ public final class PogoFeedDialog {
         });
         private final PogoFeedClient client;
         private final PogoFeedIcons icons;
-        private final Runnable popout;
+        private final Consumer<List<PogoFeedData.Entry>> popout;
         private volatile org.json.JSONObject speciesNames;
         private final List<AlertDialog> children = new ArrayList<>();
         private final Runnable tick = this::tick;
@@ -165,7 +166,7 @@ public final class PogoFeedDialog {
         private EditText radiusInput;
         private TextView feedStatus;
 
-        Controller(Activity activity, Context ui, AlertDialog dialog, LinearLayout root, Runnable popout) {
+        Controller(Activity activity, Context ui, AlertDialog dialog, LinearLayout root, Consumer<List<PogoFeedData.Entry>> popout) {
             this.activity = activity; this.ui = ui; this.dialog = dialog; this.root = root; this.popout = popout;
             prefs = AccountProfiles.preferences(activity,"pgrazor-pogofeed");
             mode = PogoFeedModes.Mode.byName(prefs.getString("feedMode", "POKEMON"));
@@ -711,7 +712,7 @@ public final class PogoFeedDialog {
 
         private void popoutResults() {
             if (closed || popout == null) return;
-            popout.run();
+            popout.accept(new ArrayList<>(visible));
             dialog.dismiss();
         }
 
