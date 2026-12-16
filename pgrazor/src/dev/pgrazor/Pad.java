@@ -46,7 +46,7 @@ public final class Pad {
     private NearbyOverlay nearbyOverlay;
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
-    private TextView feedResultsHandle,feedResultsRefresh,feedResultsHint;private HorizontalScrollView feedResultsStrip;private LinearLayout feedResultsHeader,feedResultsContent;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;
+    private TextView feedResultsRefresh,feedResultsClose,feedResultsHint;private HorizontalScrollView feedResultsStrip;private FeedResultsBox feedResultsBox;private LinearLayout feedResultsContent;private GradientDrawable feedResultsBg,feedResultsRefreshBg,feedResultsCloseBg;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;
     private static boolean feedResultsVisible;
     private static java.util.List<PogoFeedData.Entry> feedResultsEntries=java.util.Collections.emptyList();
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
@@ -103,11 +103,8 @@ public final class Pad {
         for(TextView pill:new TextView[]{gymAutomationStatus,buddyEmotionStatus,automationStatus,catchChance,vgpActivity,encounterBadge,shinyBadge,rewardsPill}){
             if(pill!=null){pill.setBackground(SettingsUi.pillBackground(activity));pill.setTextColor(ink());}
         }
-        if(feedResultsHeader!=null)feedResultsHeader.setBackground(SettingsUi.pillBackground(activity));
-        if(feedResultsHandle!=null)feedResultsHandle.setTextColor(ink());
-        if(feedResultsRefresh!=null)feedResultsRefresh.setTextColor(accent());
-        if(feedResultsStrip!=null)feedResultsStrip.setBackground(SettingsUi.rounded(activity,surface(),12));
-        if(feedResultsHint!=null)feedResultsHint.setTextColor(muted());
+        applyFeedResultsTheme();
+        if(feedResultsVisible)renderFeedResultsPopout(feedResultsEntries);
         if(transferToggle!=null)transferToggle.invalidate();
         if(gameRoutesOverlay!=null)gameRoutesOverlay.invalidate();
         if(quickMenu!=null)quickMenu.applyTheme();
@@ -250,32 +247,33 @@ public final class Pad {
         launcher.setContentDescription("Open PGRazor quick menu. Drag to reposition.");
         stickBanner=text("",24,Color.WHITE);stickBanner.setTypeface(Typeface.DEFAULT_BOLD);stickBanner.setGravity(Gravity.CENTER);stickBanner.setShadowLayer(dp(6),0,dp(2),0xe6000000);stickBanner.setClickable(false);stickBanner.setFocusable(false);stickBanner.setPadding(dp(12),dp(4),dp(12),dp(4));
         FrameLayout.LayoutParams stickBannerLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);stickBannerLayout.topMargin=dp(64);overlays.addView(stickBanner,stickBannerLayout);stickBanner.setVisibility(View.GONE);
-        // PoGo feed results use this movable horizontal strip.
-        feedResultsHeader=new LinearLayout(activity);feedResultsHeader.setGravity(Gravity.CENTER_VERTICAL);feedResultsHeader.setPadding(dp(12),0,dp(5),0);
-        feedResultsHeader.setBackground(SettingsUi.pillBackground(activity));
-        feedResultsHandle=text("Feed results · drag to move · tap to hide",12,ink());feedResultsHandle.setSingleLine(true);
-        feedResultsHandle.setEllipsize(android.text.TextUtils.TruncateAt.END);feedResultsHandle.setGravity(Gravity.CENTER_VERTICAL);
-        feedResultsHeader.addView(feedResultsHandle,new LinearLayout.LayoutParams(0,-1,1));
-        feedResultsRefresh=text("↻",20,accent());feedResultsRefresh.setGravity(Gravity.CENTER);feedResultsRefresh.setMinWidth(dp(40));
-        feedResultsRefresh.setContentDescription("Refresh feed results");feedResultsRefresh.setClickable(true);feedResultsRefresh.setFocusable(true);
-        feedResultsHeader.addView(feedResultsRefresh,new LinearLayout.LayoutParams(-2,-1));
-        feedResultsHeader.setContentDescription("Feed results popout. Drag to move; tap the title to hide.");
-        FrameLayout.LayoutParams feedHandleLayout=new FrameLayout.LayoutParams(-1,dp(28),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        feedHandleLayout.leftMargin=feedHandleLayout.rightMargin=dp(12);feedHandleLayout.topMargin=dp(128);
-        overlays.addView(feedResultsHeader,feedHandleLayout);feedResultsHeader.setVisibility(View.GONE);
-        feedResultsStrip=new HorizontalScrollView(activity);feedResultsStrip.setFillViewport(true);feedResultsStrip.setHorizontalScrollBarEnabled(true);
-        feedResultsStrip.setClipToPadding(false);feedResultsStrip.setBackground(SettingsUi.rounded(activity,surface(),12));
+        // PoGo feed results match the Nearby overlay look while keeping horizontal scroll.
+        feedResultsBox=new FeedResultsBox(activity);feedResultsBox.setPadding(dp(4),dp(4),dp(4),dp(4));
+        feedResultsBg=new GradientDrawable();feedResultsBg.setCornerRadius(dp(10));feedResultsBox.setBackground(feedResultsBg);
+        feedResultsBox.setContentDescription("Feed results overlay. Swipe to scroll; drag vertically to move.");
+        feedResultsStrip=new HorizontalScrollView(activity);feedResultsStrip.setFillViewport(true);feedResultsStrip.setHorizontalScrollBarEnabled(true);feedResultsStrip.setClipToPadding(false);
         feedResultsContent=new LinearLayout(activity);feedResultsContent.setGravity(Gravity.CENTER_VERTICAL);
         feedResultsStrip.addView(feedResultsContent,new HorizontalScrollView.LayoutParams(-2,-1));
-        feedResultsHint=text("No feed results",12,muted());feedResultsHint.setGravity(Gravity.CENTER);
+        feedResultsHint=text("No feed results",10,MapTheme.muted());feedResultsHint.setGravity(Gravity.CENTER);
         feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
-        int feedStripHeight=Math.max(dp(72),activity.getResources().getDisplayMetrics().heightPixels/6-dp(34));
-        FrameLayout.LayoutParams feedStripLayout=new FrameLayout.LayoutParams(-1,feedStripHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        feedStripLayout.leftMargin=feedStripLayout.rightMargin=dp(12);feedStripLayout.topMargin=dp(162);
-        overlays.addView(feedResultsStrip,feedStripLayout);feedResultsStrip.setVisibility(View.GONE);
-        feedResultsHeader.setOnClickListener(v->setFeedResultsPopout(false));
+        feedResultsBox.addView(feedResultsStrip,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout feedControls=new LinearLayout(activity);feedControls.setGravity(Gravity.CENTER_VERTICAL);
+        feedResultsRefresh=new TextView(activity);feedResultsRefresh.setText("↻");feedResultsRefresh.setTextSize(11);feedResultsRefresh.setGravity(Gravity.CENTER);feedResultsRefresh.setIncludeFontPadding(false);
+        feedResultsRefreshBg=new GradientDrawable();feedResultsRefreshBg.setShape(GradientDrawable.OVAL);feedResultsRefresh.setBackground(feedResultsRefreshBg);
+        feedResultsRefresh.setContentDescription("Refresh feed results");feedResultsRefresh.setClickable(true);feedResultsRefresh.setFocusable(true);
+        feedControls.addView(feedResultsRefresh,new LinearLayout.LayoutParams(dp(20),dp(20)));
+        feedResultsClose=new TextView(activity);feedResultsClose.setText("✕");feedResultsClose.setTextSize(10);feedResultsClose.setGravity(Gravity.CENTER);feedResultsClose.setIncludeFontPadding(false);
+        feedResultsCloseBg=new GradientDrawable();feedResultsCloseBg.setShape(GradientDrawable.OVAL);feedResultsClose.setBackground(feedResultsCloseBg);
+        feedResultsClose.setContentDescription("Hide feed results");feedResultsClose.setClickable(true);feedResultsClose.setFocusable(true);
+        LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(dp(20),dp(20));closeLp.leftMargin=dp(4);feedControls.addView(feedResultsClose,closeLp);
+        feedResultsBox.addView(feedControls,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+        FrameLayout.LayoutParams feedBoxLayout=new FrameLayout.LayoutParams(-1,dp(60),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        feedBoxLayout.leftMargin=feedBoxLayout.rightMargin=dp(12);feedBoxLayout.topMargin=dp(128);
+        overlays.addView(feedResultsBox,feedBoxLayout);feedResultsBox.setVisibility(View.GONE);
+        applyFeedResultsTheme();
+        feedResultsClose.setOnClickListener(v->setFeedResultsPopout(false));
         feedResultsRefresh.setOnClickListener(v->refreshFeedResults());
-        feedResultsDrag=OverlayDrag.attach(overlays,feedResultsHeader,feedResultsStrip,"feed-results");
+        feedResultsDrag=OverlayDrag.attach(overlays,feedResultsBox,"feed-results");
         if(feedResultsVisible)showFeedResultsPopout(feedResultsEntries);
         // The R launcher now toggles the compact quick menu; Settings there opens this panel full screen.
         quickMenu=new QuickMenu(host,parent,launcher,new QuickMenu.Listener(){
@@ -931,7 +929,7 @@ public final class Pad {
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationStatus!=null){overlays.removeView(automationStatus);automationStatus=null;}
         if(catchChanceDrag!=null){catchChanceDrag.detach();catchChanceDrag=null;}if(catchChance!=null){overlays.removeView(catchChance);catchChance=null;}
-        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsHeader!=null){overlays.removeView(feedResultsHeader);feedResultsHeader=null;}feedResultsHandle=null;feedResultsRefresh=null;if(feedResultsStrip!=null){overlays.removeView(feedResultsStrip);feedResultsStrip=null;}feedResultsHint=null;feedResultsContent=null;feedResultsIcons=null;feedRefreshInFlight=false;
+        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsBox!=null){overlays.removeView(feedResultsBox);feedResultsBox=null;}feedResultsRefresh=null;feedResultsClose=null;feedResultsStrip=null;feedResultsHint=null;feedResultsContent=null;feedResultsBg=null;feedResultsRefreshBg=null;feedResultsCloseBg=null;feedResultsIcons=null;feedRefreshInFlight=false;
         if(gymFeedDrag!=null){gymFeedDrag.detach();gymFeedDrag=null;}
         SessionStats.flush();if(encounterDrag!=null){encounterDrag.detach();encounterDrag=null;}if(encounterBadge!=null){overlays.removeView(encounterBadge);encounterBadge=null;}
         if(shinyPopup!=null){shinyPopup.dismiss();shinyPopup=null;}if(shinyMark!=null){overlays.removeView(shinyMark);shinyMark=null;}if(nonShinyMarks!=null){overlays.removeView(nonShinyMarks);nonShinyMarks=null;}if(areaRing!=null){overlays.removeView(areaRing);areaRing=null;}
@@ -956,10 +954,24 @@ public final class Pad {
         stick.release();
         Control.event("panel-closed", "Runtime suspended on activity change; desiredEnabled=" + Control.desiredEnabled() + "; movement stopped");
     }
+    private void applyFeedResultsTheme(){
+        if(feedResultsBg==null)return;
+        int s=MapTheme.surface();
+        feedResultsBg.setColor(Color.argb(Math.round(50*2.55f),Color.red(s),Color.green(s),Color.blue(s)));
+        int disc=Color.argb(Math.round(60*2.55f),Color.red(s),Color.green(s),Color.blue(s));
+        if(feedResultsRefreshBg!=null)feedResultsRefreshBg.setColor(disc);
+        if(feedResultsCloseBg!=null)feedResultsCloseBg.setColor(disc);
+        if(feedResultsRefresh!=null)feedResultsRefresh.setTextColor(MapTheme.ink());
+        if(feedResultsClose!=null)feedResultsClose.setTextColor(MapTheme.ink());
+        if(feedResultsHint!=null){feedResultsHint.setTextColor(MapTheme.muted());applyFeedTextShadow(feedResultsHint);}
+    }
+    private void applyFeedTextShadow(TextView t){
+        if(MapTheme.dark())t.setShadowLayer(dp(2),0,dp(0.5f),0xC0000000);else t.setShadowLayer(0,0,0,0);
+    }
     private void setFeedResultsPopout(boolean visible){
-        if(feedResultsHeader==null||feedResultsStrip==null)return;
+        if(feedResultsBox==null)return;
         feedResultsVisible=visible;
-        int state=visible?View.VISIBLE:View.GONE;feedResultsHeader.setVisibility(state);feedResultsStrip.setVisibility(state);
+        feedResultsBox.setVisibility(visible?View.VISIBLE:View.GONE);
         if(visible&&feedResultsDrag!=null)feedResultsDrag.refreshBounds();
     }
     private void refreshFeedResults(){
@@ -986,34 +998,103 @@ public final class Pad {
         feedResultsEntries=results==null?java.util.Collections.emptyList():new java.util.ArrayList<>(results);
         feedResultsContent.removeAllViews();
         if(feedResultsEntries.isEmpty()){
+            feedResultsContent.setPadding(0,0,0,0);
             feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
         }else{
+            feedResultsContent.setPadding(0,0,dp(46),0);
             if(feedResultsIcons==null)feedResultsIcons=new PogoFeedIcons(activity);
             long now=System.currentTimeMillis();
             for(PogoFeedData.Entry entry:feedResultsEntries){
                 if(entry==null||entry.expired(now))continue;
-                LinearLayout card=new LinearLayout(activity);card.setGravity(Gravity.CENTER_VERTICAL);
-                card.setPadding(dp(7),dp(5),dp(7),dp(5));card.setBackground(SettingsUi.rounded(activity,surface(),10));
-                String name=entry.name==null||entry.name.isEmpty()?(entry.kind==null?"Result":entry.kind.name()):entry.name;
-                TextView title=text(name,13,ink());title.setTypeface(Typeface.DEFAULT_BOLD);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                String subtitle=entry.subtitle(now);
-                if(subtitle.isEmpty()&&entry.cp>0)subtitle="CP "+entry.cp;
-                TextView detail=text(subtitle,10,muted());detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                LinearLayout labels=new LinearLayout(activity);labels.setOrientation(LinearLayout.VERTICAL);labels.addView(title);labels.addView(detail);
+                LinearLayout tile=new LinearLayout(activity);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(2),dp(1),dp(2),dp(1));
+                FrameLayout holder=new FrameLayout(activity);
                 android.graphics.Bitmap icon=feedResultsIcons.iconFor(entry,now);
                 if(icon!=null){
                     ImageView image=new ImageView(activity);image.setImageBitmap(icon);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    LinearLayout.LayoutParams imageLp=new LinearLayout.LayoutParams(dp(34),dp(34));imageLp.rightMargin=dp(6);card.addView(image,imageLp);
+                    holder.addView(image,new FrameLayout.LayoutParams(-1,-1));
+                }else{
+                    TextView fallback=new TextView(activity);fallback.setGravity(Gravity.CENTER);fallback.setTextColor(Color.WHITE);fallback.setTextSize(11f);
+                    GradientDrawable shape=new GradientDrawable();shape.setShape(GradientDrawable.OVAL);shape.setColor(PogoFeedDialog.kindColor(entry.kind));
+                    fallback.setBackground(shape);fallback.setText(PogoFeedDialog.glyphLetter(entry.kind));
+                    holder.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
                 }
-                card.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-                card.setContentDescription(name+(subtitle.isEmpty()?"":", "+subtitle));
-                card.setClickable(true);card.setFocusable(true);
-                card.setOnClickListener(v->PogoFeedDialog.showResultDetails(activity,entry));
-                LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(dp(176),dp(62));cardLp.setMargins(dp(3),dp(3),dp(3),dp(3));
-                feedResultsContent.addView(card,cardLp);
+                tile.addView(holder,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                TextView label=text(feedCompactLine(entry,now),10,MapTheme.ink());
+                label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                label.setGravity(Gravity.CENTER_HORIZONTAL);applyFeedTextShadow(label);
+                tile.addView(label,new LinearLayout.LayoutParams(-1,-2));
+                String name=entry.name==null||entry.name.isEmpty()?PogoFeedDialog.kindLabel(entry.kind):entry.name;
+                String subtitle=entry.subtitle(now);
+                tile.setContentDescription(name+(subtitle.isEmpty()?"":", "+subtitle));
+                tile.setClickable(true);tile.setFocusable(true);
+                tile.setOnClickListener(v->PogoFeedDialog.showResultDetails(activity,entry));
+                feedResultsContent.addView(tile,new LinearLayout.LayoutParams(dp(50),dp(52)));
             }
-            if(feedResultsContent.getChildCount()==0)
+            if(feedResultsContent.getChildCount()==0){
+                feedResultsContent.setPadding(0,0,0,0);
                 feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
+            }
+        }
+    }
+    private static String feedCompactLine(PogoFeedData.Entry entry,long now){
+        if(entry.kind==null)return "";
+        switch(entry.kind){
+            case POKEMON:
+                if(entry.iv>=0)return Math.round(entry.iv)+"%";
+                if(entry.cp>0)return "CP "+entry.cp;
+                if(entry.expiresAt>now)return PogoFeedDialog.countdown(entry.expiresAt-now);
+                return entry.name!=null&&!entry.name.isEmpty()?entry.name:"?";
+            case RAID:{
+                long target=entry.raidHatchAt>now?entry.raidHatchAt:entry.expiresAt;
+                if(target>now){
+                    String time=PogoFeedDialog.countdown(target-now);
+                    return entry.level>0?"T"+Math.round(entry.level)+"·"+time:time;
+                }
+                return entry.level>0?"T"+Math.round(entry.level):"Raid";
+            }
+            case STATION:{
+                String tier=entry.level>0?Math.round(entry.level)+"★":"Max";
+                return entry.expiresAt>now?tier+"·"+PogoFeedDialog.countdown(entry.expiresAt-now):tier;
+            }
+            case ROCKET:
+                return entry.expiresAt>now?PogoFeedDialog.countdown(entry.expiresAt-now):"Rocket";
+            default:
+                if(entry.expiresAt>now)return PogoFeedDialog.countdown(entry.expiresAt-now);
+                return entry.name!=null&&!entry.name.isEmpty()?entry.name:PogoFeedDialog.kindLabel(entry.kind);
+        }
+    }
+    private final class FeedResultsBox extends FrameLayout {
+        private MotionEvent down;
+        FeedResultsBox(Activity context){super(context);}
+        @Override public boolean onInterceptTouchEvent(MotionEvent e){
+            if(feedResultsDrag==null)return false;
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    if(down!=null)down.recycle();
+                    down=MotionEvent.obtain(e);
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if(down!=null){
+                        float dx=Math.abs(e.getRawX()-down.getRawX()),dy=Math.abs(e.getRawY()-down.getRawY());
+                        if(Math.hypot(dx,dy)>ViewConfiguration.get(getContext()).getScaledTouchSlop()&&dy>dx){
+                            feedResultsDrag.onTouch(this,down);
+                            down.recycle();down=null;
+                            return true;
+                        }
+                    }
+                    return false;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if(down!=null){down.recycle();down=null;}
+                    return false;
+                default:
+                    return false;
+            }
+        }
+        @Override protected void onDetachedFromWindow(){
+            if(down!=null){down.recycle();down=null;}
+            super.onDetachedFromWindow();
         }
     }
     private final class Stick extends View {

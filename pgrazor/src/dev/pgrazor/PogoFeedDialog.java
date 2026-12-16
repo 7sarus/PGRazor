@@ -1704,12 +1704,12 @@ public final class PogoFeedDialog {
         return String.format(Locale.US, "%.1f km", meters / 1000);
     }
 
-    private static String countdown(long millis) {
+    static String countdown(long millis) {
         long total = Math.max(0, millis) / 1000;
         return String.format(Locale.US, "%d:%02d", total / 60, total % 60);
     }
 
-    private static String glyphLetter(PogoFeedData.Kind kind) {
+    static String glyphLetter(PogoFeedData.Kind kind) {
         if (kind == null) return "?";
         switch (kind) {
             case POKEMON: return "P";
@@ -1724,7 +1724,7 @@ public final class PogoFeedDialog {
         }
     }
 
-    private static int kindColor(PogoFeedData.Kind kind) {
+    static int kindColor(PogoFeedData.Kind kind) {
         if (kind == null) return Color.rgb(120, 120, 120);
         switch (kind) {
             case POKEMON: return Color.rgb(46, 160, 100);
@@ -1739,7 +1739,7 @@ public final class PogoFeedDialog {
         }
     }
 
-    private static String kindLabel(PogoFeedData.Kind kind) {
+    static String kindLabel(PogoFeedData.Kind kind) {
         if (kind == null) return "Result";
         switch (kind) {
             case POKEMON: return "Pokémon";
