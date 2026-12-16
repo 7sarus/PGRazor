@@ -46,7 +46,7 @@ public final class Pad {
     private NearbyOverlay nearbyOverlay;
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
-    private TextView feedResultsRefresh,feedResultsClose,feedResultsHint;private HorizontalScrollView feedResultsStrip;private FeedResultsBox feedResultsBox;private LinearLayout feedResultsContent,feedResultsControls;private GradientDrawable feedResultsBg,feedResultsRefreshBg,feedResultsCloseBg;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;
+    private TextView feedResultsRefresh,feedResultsClose,feedResultsHint;private HorizontalScrollView feedResultsStrip;private FeedResultsBox feedResultsBox;private LinearLayout feedResultsContent,feedResultsControls;private GradientDrawable feedResultsBg,feedResultsRefreshBg,feedResultsCloseBg;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;private Runnable feedRefreshCancel;
     private static boolean feedResultsVisible;
     private static java.util.List<PogoFeedData.Entry> feedResultsEntries=java.util.Collections.emptyList();
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
@@ -928,7 +928,7 @@ public final class Pad {
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationStatus!=null){overlays.removeView(automationStatus);automationStatus=null;}
         if(catchChanceDrag!=null){catchChanceDrag.detach();catchChanceDrag=null;}if(catchChance!=null){overlays.removeView(catchChance);catchChance=null;}
-        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsBox!=null){overlays.removeView(feedResultsBox);feedResultsBox=null;}feedResultsRefresh=null;feedResultsClose=null;feedResultsStrip=null;feedResultsHint=null;feedResultsContent=null;feedResultsControls=null;feedResultsBg=null;feedResultsRefreshBg=null;feedResultsCloseBg=null;feedResultsIcons=null;feedRefreshInFlight=false;
+        if(feedRefreshCancel!=null){feedRefreshCancel.run();feedRefreshCancel=null;}if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsBox!=null){overlays.removeView(feedResultsBox);feedResultsBox=null;}feedResultsRefresh=null;feedResultsClose=null;feedResultsStrip=null;feedResultsHint=null;feedResultsContent=null;feedResultsControls=null;feedResultsBg=null;feedResultsRefreshBg=null;feedResultsCloseBg=null;feedResultsIcons=null;feedRefreshInFlight=false;
         if(gymFeedDrag!=null){gymFeedDrag.detach();gymFeedDrag=null;}
         SessionStats.flush();if(encounterDrag!=null){encounterDrag.detach();encounterDrag=null;}if(encounterBadge!=null){overlays.removeView(encounterBadge);encounterBadge=null;}
         if(shinyPopup!=null){shinyPopup.dismiss();shinyPopup=null;}if(shinyMark!=null){overlays.removeView(shinyMark);shinyMark=null;}if(nonShinyMarks!=null){overlays.removeView(nonShinyMarks);nonShinyMarks=null;}if(areaRing!=null){overlays.removeView(areaRing);areaRing=null;}
@@ -981,22 +981,31 @@ public final class Pad {
         if(feedResultsDrag!=null)feedResultsDrag.refreshBounds();
     }
     private void refreshFeedResults(){
-        if(closed||feedRefreshInFlight)return;
-        feedRefreshInFlight=true;feedResultsRefresh.setEnabled(false);feedResultsRefresh.setText("…");
-        PogoFeedDialog.refreshPopout(activity,results->{
+        if(closed)return;
+        if(feedRefreshInFlight){
+            Runnable cancel=feedRefreshCancel;
+            feedRefreshCancel=null;
+            feedRefreshInFlight=false;
+            if(feedResultsRefresh!=null)feedResultsRefresh.setText("↻");
+            if(cancel!=null)cancel.run();
+            Toast.makeText(activity,"Search stopped.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        feedRefreshInFlight=true;feedResultsRefresh.setText("■");
+        Runnable cancel=PogoFeedDialog.refreshPopout(activity,results->{
             if(closed)return;
-            feedRefreshInFlight=false;feedResultsRefresh.setEnabled(true);feedResultsRefresh.setText("↻");
+            feedRefreshCancel=null;feedRefreshInFlight=false;feedResultsRefresh.setText("↻");
             boolean visible=feedResultsVisible;
             renderFeedResultsPopout(results);
             if(visible)setFeedResultsPopout(true);
         },message->{
             if(closed)return;
-            feedRefreshInFlight=false;feedResultsRefresh.setEnabled(true);feedResultsRefresh.setText("↻");
+            feedRefreshCancel=null;feedRefreshInFlight=false;feedResultsRefresh.setText("↻");
             Toast.makeText(activity,message,Toast.LENGTH_SHORT).show();
         });
+        if(feedRefreshInFlight)feedRefreshCancel=cancel;
     }
     void showFeedResultsPopout(java.util.List<PogoFeedData.Entry> results){
-        if(feedResultsBox!=null)feedResultsBox.ensureSized();
         renderFeedResultsPopout(results);
         setFeedResultsPopout(true);
     }
@@ -1139,7 +1148,7 @@ public final class Pad {
             boolean changed=r!=rows||Math.round(th)!=Math.round(tileH)||Math.round(tw)!=Math.round(tileW)
                 ||Math.round(ico)!=Math.round(iconSize)||Math.round(txt*2)!=Math.round(textSize*2);
             rows=r;tileH=th;tileW=tw;iconSize=ico;textSize=txt;
-            if(changed&&feedResultsVisible)renderFeedResultsPopout(feedResultsEntries);
+            if(resizing&&changed&&feedResultsVisible)renderFeedResultsPopout(feedResultsEntries);
         }
         @Override protected void dispatchDraw(Canvas canvas){
             super.dispatchDraw(canvas);

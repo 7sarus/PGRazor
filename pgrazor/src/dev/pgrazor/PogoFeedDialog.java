@@ -32,6 +32,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Full-screen PoGoCoordinates feed. Shows a login form while the saved session is unsigned, then a
@@ -89,15 +90,15 @@ public final class PogoFeedDialog {
         controller.showStandaloneDetails(entry);
     }
 
-    static void refreshPopout(Activity activity, Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
+    static Runnable refreshPopout(Activity activity, Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             onError.accept("Can't refresh feed results right now.");
-            return;
+            return null;
         }
         Context ui = FeedTheme.wrap(activity);
         Controller controller = new Controller(activity, ui,
             new AlertDialog.Builder(ui).create(), new LinearLayout(ui), null);
-        controller.refreshPopout(onResults, onError);
+        return controller.refreshPopout(onResults, onError);
     }
 
     static void show(Activity activity, Consumer<List<PogoFeedData.Entry>> popout) {
@@ -170,7 +171,9 @@ public final class PogoFeedDialog {
         private final FeedAdapter adapter = new FeedAdapter();
         private boolean closed;
         private boolean showingLogin;
-        private int generation;               // bumped on radius/min-IV change, logout and close
+        private int generation;               // bumped on radius/min-IV change, logout, stop and close
+        private int restartFromGeneration = -1, activeFetchGeneration = -1;
+        private Future<?> activeFetch;
         private boolean fetchInFlight, loginInFlight;
         private long lastFetchStartedElapsed; // SystemClock.elapsedRealtime
         private long lastUpdated;             // System.currentTimeMillis of last applied snapshot
@@ -248,7 +251,7 @@ public final class PogoFeedDialog {
         private void render() {
             root.removeAllViews();
             feedStatus = null; modeButtons = null; globalBtn = null; radiusInput = null;
-            radiusRow = filtersRow = intervalRow = null; feedCards.clear(); feedHeaders.clear();
+            radiusRow = filtersRow = intervalRow = null; refreshAction = stopAction = null; feedCards.clear(); feedHeaders.clear();
             if (showingLogin) buildLogin(); else buildFeed();
             // The game's round close button, centred at the bottom of the page.
             FeedTheme.CloseButton close = new FeedTheme.CloseButton(ui);
@@ -645,9 +648,13 @@ public final class PogoFeedDialog {
             search.addView(feedStatus);
             updateRows();
 
-            // RESULTS: its own header (with Refresh); the rows below form one white card.
-            LinearLayout resultsHeader = (LinearLayout) header("Results", "↻ Refresh", this::requestFetch);
-            if (popout != null) resultsHeader.addView(headerAction("Popout", this::popoutResults),
+            // RESULTS: its own header (with Refresh, Stop, Enable overlay); the rows below form one white card.
+            LinearLayout resultsHeader = (LinearLayout) header("Results", null, null);
+            refreshAction = headerAction("↻ Refresh", this::requestFetch);
+            stopAction = headerAction("Stop", this::stopSearch);
+            resultsHeader.addView(refreshAction, new LinearLayout.LayoutParams(-2, -2));
+            resultsHeader.addView(stopAction, new LinearLayout.LayoutParams(-2, -2));
+            if (popout != null) resultsHeader.addView(headerAction("Enable overlay", this::popoutResults),
                 new LinearLayout.LayoutParams(-2, -2));
             top.addView(resultsHeader);
             ListView list = new ListView(ui);
@@ -688,6 +695,7 @@ public final class PogoFeedDialog {
         private void selectMode(PogoFeedModes.Mode next) {
             if (next == null || next == mode) return;
             mode = next; prefs.edit().putString("feedMode", next.name()).apply();
+            if (fetchInFlight) restartFromGeneration = generation;
             generation++;
             entries = listFor(mode);
             lastError = null;
@@ -729,9 +737,32 @@ public final class PogoFeedDialog {
         }
 
         private TextView headerAction(String text, Runnable action) {
-            TextView v = new TextView(ui); v.setText(text); v.setPadding(dp(10), dp(4), dp(4), dp(4));
+            TextView v = new TextView(ui); v.setText(text); v.setSingleLine(true); v.setPadding(dp(8), dp(4), dp(4), dp(4));
             v.setClickable(true); v.setFocusable(true); v.setBackground(FeedTheme.rowRipple(ui));
             v.setOnClickListener(x -> action.run()); v.setTag("action"); feedHeaders.add(v); return v;
+        }
+        private TextView refreshAction, stopAction;
+        private void updateSearchButtons() {
+            if (refreshAction != null) {
+                refreshAction.setEnabled(!fetchInFlight);
+                refreshAction.setAlpha(fetchInFlight ? 0.45f : 1f);
+            }
+            if (stopAction != null) {
+                stopAction.setEnabled(fetchInFlight);
+                stopAction.setAlpha(fetchInFlight ? 1f : 0.45f);
+            }
+        }
+        private void stopSearch() {
+            if (closed || !fetchInFlight) return;
+            restartFromGeneration = -1;
+            activeFetchGeneration = -1;
+            generation++;
+            fetchInFlight = false;
+            if (activeFetch != null) { activeFetch.cancel(true); activeFetch = null; }
+            try { client.cancel(); } catch (RuntimeException ignored) {}
+            note = "Search stopped.";
+            updateSearchButtons();
+            updateStatus();
         }
 
         private void popoutResults() {
@@ -763,6 +794,7 @@ public final class PogoFeedDialog {
             }
             for (Button b : new Button[]{radiusRow, filtersRow, intervalRow})
                 if (b != null && b.getParent() instanceof View) FeedUi.styleTree(ui, (View) b.getParent());
+            updateSearchButtons();
             if (feedStatus != null) { feedStatus.setTextColor(FeedTheme.muted()); feedStatus.setTextSize(12.5f); }
             if (emptyCard != null) { emptyCard.setTextColor(FeedTheme.muted()); emptyCard.setTextSize(14); emptyCard.setVisibility(visible.isEmpty() ? View.VISIBLE : View.GONE); }
         }
@@ -847,6 +879,7 @@ public final class PogoFeedDialog {
             if (km > MAX_RADIUS_KM) km = 0;
             if (km == radiusKm) { highlightAll(); return; }
             radiusKm = km; prefs.edit().putFloat("radiusKm", (float) km).apply();
+            if (fetchInFlight) restartFromGeneration = generation;
             generation++; highlightAll(); updateRows();
             toast(km > 0 ? "Radius: " + formatKm(km) + " km" : "Radius: Global");
             // The radius only changes what the next searches look for; the list is kept.
@@ -875,6 +908,7 @@ public final class PogoFeedDialog {
             filters = next;
             // New search criteria do NOT clear the list: found Pokémon stay until their despawn hits 0.
             saveFilters(); updateRows();
+            if (fetchInFlight) restartFromGeneration = generation;
             generation++;
             rebuildVisible(); adapter.notifyDataSetChanged();
             requestFetch();
@@ -907,6 +941,7 @@ public final class PogoFeedDialog {
                 if (closed) return;
                 PogoFeedModes.save(prefs, m, edited);
                 if (mode != m) return;
+                if (fetchInFlight) restartFromGeneration = generation;
                 generation++;
                 note = PogoFeedModes.summary(m, edited); updateRows();
                 updateStatus();
@@ -947,7 +982,12 @@ public final class PogoFeedDialog {
         // ------------------------------------------------------------------ session
 
         private void logout() {
+            restartFromGeneration = -1;
+            activeFetchGeneration = -1;
             generation++;                 // reject any in-flight login/fetch result
+            fetchInFlight = false;
+            if (activeFetch != null) { activeFetch.cancel(true); activeFetch = null; }
+            updateSearchButtons();
             backoffUntilElapsed = 0; lastError = null; note = ""; lastUpdated = 0;
             STORE.clear(); MODE_STORE.clear(); MODE_UPDATED.clear(); visible.clear(); distCache = new HashMap<>();
             saveStore(); // Log out is the one action that empties the found-Pokémon list
@@ -980,14 +1020,18 @@ public final class PogoFeedDialog {
             long nowE = SystemClock.elapsedRealtime();
             if (nowE < backoffUntilElapsed) { updateStatus(); return; }
             fetchInFlight = true;
+            updateSearchButtons();
             lastFetchStartedElapsed = nowE;
             final int g = generation;
+            activeFetchGeneration = g;
             // PGRazorX: a radius search is centred on the current location (the spoofed one while the spoof is on,
             // otherwise the real one the game sees), never on a stale spoof point.
             final double lat = Control.currentLatitude(), lon = Control.currentLongitude();
             final double radiusKm = this.radiusKm > 0 ? this.radiusKm : Double.POSITIVE_INFINITY; // ∞ → Global
             if (radiusKm <= PogoFeedClient.MAX_SEARCH_RADIUS_KM && !(Double.isFinite(lat) && Double.isFinite(lon))) {
                 fetchInFlight = false;
+                activeFetchGeneration = -1;
+                updateSearchButtons();
                 note = "Current location not known yet. Move in the game or choose Global.";
                 updateStatus();
                 return;
@@ -999,17 +1043,20 @@ public final class PogoFeedDialog {
 
             final List<PogoFeedFilters> bulkRuns = PogoFeedClient.bulkSearchPlan(f);
             if (!bulkRuns.isEmpty()) {
-                net.execute(() -> {
+                activeFetch = net.submit(() -> {
+                    Thread.interrupted();
                     for (int i = 0; i < bulkRuns.size(); i++) {
+                        if (g != generation || Thread.currentThread().isInterrupted()) return;
                         final PogoFeedFilters gf = bulkRuns.get(i);
                         final boolean last = i == bulkRuns.size() - 1;
                         final String tag = "bulk:" + (i + 1) + "/" + bulkRuns.size() + ":" + gf.getExactIv();
                         try {
                             if (i > 0) Thread.sleep(SEARCH_GAP_MS);
+                            if (g != generation || Thread.currentThread().isInterrupted()) return;
                             PogoFeedData.Snapshot snap = client.fetch(lat, lon, radiusKm, gf);
                             main.post(() -> onSnapshot(g, snap, last, tag));
                         } catch (InterruptedException ie) {
-                            return; // dialog closed
+                            return; // dialog closed or search stopped
                         } catch (PogoFeedClient.FeedException fe) {
                             main.post(() -> onFetchError(g, fe.status, fe.retryAfterMs, safeMessage(fe, "Search failed.")));
                             return;
@@ -1026,16 +1073,19 @@ public final class PogoFeedDialog {
             // Order: IV search (priority, when IV/level filters are set) → Great League → Ultra League.
             final List<String> runs = PogoFeedClient.searchPlan(f);
             final boolean multi = runs.size() > 1;
-            net.execute(() -> {
+            activeFetch = net.submit(() -> {
+                Thread.interrupted();
                 for (int i = 0; i < runs.size(); i++) {
+                    if (g != generation || Thread.currentThread().isInterrupted()) return;
                     final String league = runs.get(i);
                     final boolean last = i == runs.size() - 1;
                     try {
                         if (i > 0) Thread.sleep(SEARCH_GAP_MS); // 10 s between IV / GL / UL searches
+                        if (g != generation || Thread.currentThread().isInterrupted()) return;
                         PogoFeedData.Snapshot snap = client.fetchLeague(lat, lon, radiusKm, f, league);
                         main.post(() -> onSnapshot(g, snap, last, multi ? (league == null ? "iv" : league) : null));
                     } catch (InterruptedException ie) {
-                        return; // dialog closed
+                        return; // dialog closed or search stopped
                     } catch (PogoFeedClient.FeedException fe) {
                         main.post(() -> onFetchError(g, fe.status, fe.retryAfterMs, safeMessage(fe, "Search failed.")));
                         return;
@@ -1053,11 +1103,14 @@ public final class PogoFeedDialog {
             String missing = PogoFeedModes.missing(m, spec, lat, lon, radiusKm);
             if (missing != null) {
                 fetchInFlight = false;
+                activeFetchGeneration = -1;
+                updateSearchButtons();
                 note = missing; updateStatus();
                 return;
             }
             updateStatus();
-            net.execute(() -> {
+            activeFetch = net.submit(() -> {
+                Thread.interrupted();
                 try {
                     PogoFeedData.Snapshot snap = client.fetchMode(m, spec, lat, lon, radiusKm);
                     main.post(() -> onModeSnapshot(g, m, spec, snap));
@@ -1070,9 +1123,17 @@ public final class PogoFeedDialog {
         }
 
         private void onModeSnapshot(int g, PogoFeedModes.Mode m, org.json.JSONObject spec, PogoFeedData.Snapshot snap) {
-            fetchInFlight = false;
+            if (g == activeFetchGeneration) {
+                fetchInFlight = false;
+                activeFetch = null;
+                activeFetchGeneration = -1;
+                updateSearchButtons();
+            }
             if (closed || showingLogin) return;
-            if (g != generation) { requestFetch(); return; } // mode/filters/radius changed meanwhile
+            if (g != generation) {
+                if (g == restartFromGeneration) { restartFromGeneration = -1; requestFetch(); }
+                return;
+            }
             long now = System.currentTimeMillis();
             List<PogoFeedData.Entry> list = listFor(m);
             HashMap<String, PogoFeedData.Entry> old = new HashMap<>();
@@ -1099,12 +1160,20 @@ public final class PogoFeedDialog {
          * leagues) until their despawn timer hits 0; a row already revealed keeps its coordinates.
          */
         private void onSnapshot(int g, PogoFeedData.Snapshot snap, boolean last, String league) {
-            if (last) fetchInFlight = false;
+            if (last && g == activeFetchGeneration) {
+                fetchInFlight = false;
+                activeFetch = null;
+                activeFetchGeneration = -1;
+                updateSearchButtons();
+            }
             if (closed || showingLogin) return;
             // Results of a search started before a parameter change are still real spawns: add them
             // too, then start the search with the new parameters once this run is over.
             boolean stale = g != generation;
-            if (stale && last) main.post(this::requestFetch);
+            if (stale && last && g == restartFromGeneration) {
+                restartFromGeneration = -1;
+                main.post(this::requestFetch);
+            }
             long now = System.currentTimeMillis();
             int added = 0;
             final List<PogoFeedData.Entry> store = STORE; // Pokémon rows, even if another mode is showing
@@ -1178,10 +1247,18 @@ public final class PogoFeedDialog {
         }
 
         private void onFetchError(int g, int status, long retryAfterMs, String message) {
-            fetchInFlight = false;
+            if (g == activeFetchGeneration) {
+                fetchInFlight = false;
+                activeFetch = null;
+                activeFetchGeneration = -1;
+                updateSearchButtons();
+            }
             if (closed) return;
             if (status == 429) backoffUntilElapsed = SystemClock.elapsedRealtime() + Math.max(retryAfterMs, MIN_BACKOFF_MS);
-            if (g != generation) { requestFetch(); return; }
+            if (g != generation) {
+                if (g == restartFromGeneration) { restartFromGeneration = -1; requestFetch(); }
+                return;
+            }
             if (popoutRefreshError != null) {
                 failPopoutRefresh(status == 401 ? "Session expired. Open the feed to sign in again." : message);
                 return;
@@ -1198,7 +1275,7 @@ public final class PogoFeedDialog {
             updateStatus();
         }
 
-        private void refreshPopout(Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
+        private Runnable refreshPopout(Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
             popoutRefreshResults = onResults;
             popoutRefreshError = onError;
             refreshLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
@@ -1217,7 +1294,15 @@ public final class PogoFeedDialog {
                     : SystemClock.elapsedRealtime() < backoffUntilElapsed ? "PoGoCoordinates is rate-limiting searches. Try again shortly."
                     : note == null || note.isEmpty() ? "Couldn't start the feed refresh." : note;
                 failPopoutRefresh(message);
+                return null;
             }
+            return this::cancelPopoutRefresh;
+        }
+
+        private void cancelPopoutRefresh() {
+            if (closed) return;
+            stopSearch();
+            finishPopoutRefresh();
         }
 
         private void finishPopoutRefresh() {
@@ -1685,7 +1770,10 @@ public final class PogoFeedDialog {
         void close() {
             if (closed) return;
             closed = true;
+            restartFromGeneration = -1;
+            activeFetchGeneration = -1;
             generation++;
+            if (activeFetch != null) { activeFetch.cancel(true); activeFetch = null; }
             if (standaloneLifecycle != null) {
                 activity.getApplication().unregisterActivityLifecycleCallbacks(standaloneLifecycle);
                 standaloneLifecycle = null;

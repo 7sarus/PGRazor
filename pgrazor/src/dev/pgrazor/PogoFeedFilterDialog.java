@@ -457,10 +457,7 @@ public final class PogoFeedFilterDialog {
                     apply.setOnClickListener(v -> {
                         JSONObject p = presets.optJSONObject(n);
                         if (p != null) {
-                            editingPreset = null;
-                            copyAll(p, working);
-                            if (!p.has("exact_iv")) put("exact_iv", "");
-                            populate();
+                            loadPresetIntoWorking(p, null);
                             status.setText("Preset \"" + n + "\" loaded. Apply to use it.");
                         }
                         manager.dismiss();
@@ -468,10 +465,7 @@ public final class PogoFeedFilterDialog {
                     edit.setOnClickListener(v -> {
                         JSONObject p = presets.optJSONObject(n);
                         if (p != null) {
-                            editingPreset = n;
-                            copyAll(p, working);
-                            if (!p.has("exact_iv")) put("exact_iv", "");
-                            populate();
+                            loadPresetIntoWorking(p, n);
                             status.setText("Editing preset \"" + n + "\". Change the filters, then tap Save to \"" + n + "\".");
                         }
                         manager.dismiss();
@@ -527,6 +521,14 @@ public final class PogoFeedFilterDialog {
 
             manager.setOnShowListener(d -> { FeedTheme.style(body); FeedTheme.styleGameButtons(body); FeedTheme.styleButtons(manager); FeedTheme.gameFooter(manager, null); rebuild[0].run(); });
             manager.show();
+        }
+
+        private void loadPresetIntoWorking(JSONObject p, String editing) {
+            editingPreset = editing;
+            copyAll(p, working);
+            if (!p.has("exact_iv")) put("exact_iv", "");
+            if (!p.has("bulk_targets")) put("bulk_targets", new JSONArray());
+            populate();
         }
 
         private JSONObject readPresets() {

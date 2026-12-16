@@ -202,6 +202,7 @@ public final class PogoFeedFiltersTest {
                 "Alolan Ninetales,0/14/12\n"
                         + "ninetalesalola,0/13/12\n"
                         + "ninetalesalola-shadow,0/15/15\n"
+                        + "Ninetales Alolan Shadow,0/12/12\n"
                         + "Ninetales (Alolan),1/15/15\n"
                         + "Galarian Stunfisk,0/12/15\n"
                         + "stunfiskgalarian,0/13/15\n"
@@ -210,13 +211,13 @@ public final class PogoFeedFiltersTest {
                         + "urshifurapidstrike,15/15/15\n"
                         + "mewtwoa,10/14/14\n"
                         + "nidoran_f,0/15/15\n", names);
-        check(variants.size() == 11
+        check(variants.size() == 12
                 && variants.get(0).speciesId == 38 && variants.get(1).speciesId == 38
                 && variants.get(2).speciesId == 38 && variants.get(3).speciesId == 38
-                && variants.get(4).speciesId == 618 && variants.get(5).speciesId == 618
-                && variants.get(6).speciesId == 258 && variants.get(7).speciesId == 386
-                && variants.get(8).speciesId == 892 && variants.get(9).speciesId == 150
-                && variants.get(10).speciesId == 29,
+                && variants.get(4).speciesId == 38 && variants.get(5).speciesId == 618
+                && variants.get(6).speciesId == 618 && variants.get(7).speciesId == 258
+                && variants.get(8).speciesId == 386 && variants.get(9).speciesId == 892
+                && variants.get(10).speciesId == 150 && variants.get(11).speciesId == 29,
                 "PvPoke speciesIds, regional, parenthesized, and shadow variants resolve to base species IDs");
 
         StringBuilder atCap = new StringBuilder();

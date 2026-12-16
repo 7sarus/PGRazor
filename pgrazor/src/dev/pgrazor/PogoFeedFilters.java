@@ -453,15 +453,6 @@ public final class PogoFeedFilters {
                 }
             }
         }
-        for (String suffix : PVPOKE_FORM_SUFFIXES) {
-            if (lower.endsWith(suffix) && cur.length() > suffix.length()) {
-                char prev = cur.charAt(cur.length() - suffix.length() - 1);
-                if (prev == ' ' || prev == '-' || prev == '_') {
-                    id = lookupWithVariants(cur.substring(0, cur.length() - suffix.length() - 1), byExact, byKey);
-                    if (id != null) return id;
-                }
-            }
-        }
 
         String key = normalizeSpeciesKey(cur);
         if (key.endsWith("shadow") && key.length() > 6) {
