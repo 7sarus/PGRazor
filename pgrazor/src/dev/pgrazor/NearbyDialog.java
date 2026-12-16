@@ -80,7 +80,7 @@ final class NearbyDialog {
         private void build() {
             int pad = dp(14);
             root.setPadding(pad, dp(4), pad, 0);
-            root.addView(label("Wild Pokémon, raids and places around you, from the game's own map, iFlowGo, and (optional) NYCPokeMap. "
+            root.addView(label("Wild Pokémon, raids and places around you, from the game's own map, iFlowGo, and (optional) City Maps (NYC/SYD/SG/VAN/LON). "
                 + "Feeds send your map location, and their numbers are other players' sightings (unverified).", 12));
 
             showButtons = toggles(SHOW_LABELS, i -> { feeds.setShow(feeds.show() ^ SHOW_BITS[i]); highlight(); render(); });
@@ -157,7 +157,7 @@ final class NearbyDialog {
             minIvButton.setText(minIv <= 0 ? "Any" : minIv + "% or better");
             mark(minIvButton, minIv > 0);
             boolean nyc = feeds.nycEnabled();
-            nycButton.setText(nyc ? "NYCPokeMap: On" : "NYCPokeMap: Off");
+            nycButton.setText(nyc ? "City Maps: On" : "City Maps: Off");
             mark(nycButton, nyc);
             boolean overlay = feeds.overlay() != NearbyFeeds.OVERLAY_OFF;
             overlayButton.setText(overlay ? "On" : "Off");

@@ -13,9 +13,9 @@ final class FeedChooser {
     }
 
     static void show(Activity activity, Consumer<java.util.List<PogoFeedData.Entry>> popout) {
-        String[] labels = {"Nearby\nPokémon, raids and places from the game, iFlowGo, and NYCPokeMap; optional overlay",
+        String[] labels = {"Nearby\nPokémon, raids and places from the game, iFlowGo, and City Maps; optional overlay",
                            "PoGoCoordinates\nPokémon search by IV, PvP rank and more; sign in with Discord",
-                           "NYCPokeMap\nNYC live spawns and raids by IV or bulk CSV; no sign-in required"};
+                           "City Maps\nNYC · Sydney · Singapore · Vancouver · London (IV, Bulk CSV & raids; no sign-in)"};
         AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(MapTheme.wrap(activity)).setTitle("Feeds")
             .setNegativeButton("Cancel", null).create(), labels, which -> {
                 if (which == 0) NearbyDialog.show(activity);

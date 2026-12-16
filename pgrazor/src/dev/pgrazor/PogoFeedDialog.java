@@ -55,7 +55,7 @@ public final class PogoFeedDialog {
     /** Supported feed sources sharing this dialog and the overlay popout. */
     private enum FeedSource {
         POGOCOORDINATES("PoGoCoordinates", "pgrazor-pogofeed", "found_pokemon_v1"),
-        NYCPOKEMAP("NYCPokeMap", "pgrazor-nycpokemap", "found_pokemon_nyc_v1");
+        NYCPOKEMAP("City Maps", "pgrazor-nycpokemap", "found_pokemon_nyc_v1");
         final String title, prefsName, storeKey;
         final List<PogoFeedData.Entry> store = new ArrayList<>();
         final java.util.EnumMap<PogoFeedModes.Mode, List<PogoFeedData.Entry>> modeStore =
@@ -207,6 +207,7 @@ public final class PogoFeedDialog {
          *  searches only run from the Refresh button or when the filters/radius are changed. */
         private boolean manualMode;
         private PogoFeedFilters filters;      // immutable; replaced wholesale on Apply
+        private NycPokeMapClient.City selectedCity; // null = All 5 cities (NYC/SYD/SG/VAN/LON)
         private Button[] modeButtons;
         private Button globalBtn;
         private EditText radiusInput;
@@ -221,6 +222,8 @@ public final class PogoFeedDialog {
             mode = PogoFeedModes.Mode.byName(prefs.getString("feedMode", "POKEMON"));
             if (source == FeedSource.NYCPOKEMAP && mode != PogoFeedModes.Mode.POKEMON && mode != PogoFeedModes.Mode.RAIDS)
                 mode = PogoFeedModes.Mode.POKEMON;
+            selectedCity = source == FeedSource.NYCPOKEMAP
+                ? NycPokeMapClient.City.byName(prefs.getString("selectedCity", "ALL")) : null;
             if (prefs.contains("radiusKm")) {
                 radiusKm = Math.max(0, prefs.getFloat("radiusKm", 0f));
             } else { // migrate the old preset buttons (default was Global / All NYC)
@@ -276,7 +279,7 @@ public final class PogoFeedDialog {
         private void render() {
             root.removeAllViews();
             feedStatus = null; modeButtons = null; globalBtn = null; radiusInput = null;
-            radiusRow = filtersRow = intervalRow = null; refreshAction = stopAction = null; feedCards.clear(); feedHeaders.clear();
+            cityRow = radiusRow = filtersRow = intervalRow = null; refreshAction = stopAction = null; feedCards.clear(); feedHeaders.clear();
             if (showingLogin) buildLogin(); else buildFeed();
             // The game's round close button, centred at the bottom of the page.
             FeedTheme.CloseButton close = new FeedTheme.CloseButton(ui);
@@ -665,6 +668,11 @@ public final class PogoFeedDialog {
                 });
                 dlg.show();
             });
+            if (source == FeedSource.NYCPOKEMAP) {
+                cityRow = FeedUi.button(ui, "City");
+                cityRow.setOnClickListener(v -> pickCity());
+                search.addView(cityRow, new LinearLayout.LayoutParams(-1, -2));
+            }
             search.addView(radiusRow, new LinearLayout.LayoutParams(-1, -2));
             search.addView(filtersRow, new LinearLayout.LayoutParams(-1, -2));
             search.addView(intervalRow, new LinearLayout.LayoutParams(-1, -2));
@@ -750,7 +758,7 @@ public final class PogoFeedDialog {
             return t == null ? 0 : t;
         }
 
-        private Button radiusRow, filtersRow, intervalRow;
+        private Button cityRow, radiusRow, filtersRow, intervalRow;
         private final List<View> feedCards = new ArrayList<>();
         private final List<TextView> feedHeaders = new ArrayList<>();
 
@@ -834,7 +842,7 @@ public final class PogoFeedDialog {
                 if ("action".equals(t.getTag())) { t.setTextColor(FeedTheme.accent()); t.setTypeface(FeedTheme.bold()); t.setTextSize(13.5f); }
                 else FeedTheme.sectionHeader(t);
             }
-            for (Button b : new Button[]{radiusRow, filtersRow, intervalRow})
+            for (Button b : new Button[]{cityRow, radiusRow, filtersRow, intervalRow})
                 if (b != null && b.getParent() instanceof View) FeedUi.styleTree(ui, (View) b.getParent());
             updateSearchButtons();
             if (feedStatus != null) { feedStatus.setTextColor(FeedTheme.muted()); feedStatus.setTextSize(12.5f); }
@@ -846,11 +854,46 @@ public final class PogoFeedDialog {
         }
 
         private String globalLabel() {
-            return source == FeedSource.NYCPOKEMAP ? "All NYC" : "Global";
+            if (source != FeedSource.NYCPOKEMAP) return "Global";
+            return selectedCity == null ? "All Cities" : "All " + selectedCity.tag;
+        }
+
+        private String cityLabel() {
+            return selectedCity == null ? "All 5 (NYC/SYD/SG/VAN/LON)" : selectedCity.tag + " · " + selectedCity.label;
+        }
+
+        private void pickCity() {
+            if (closed) return;
+            NycPokeMapClient.City[] all = NycPokeMapClient.City.values();
+            String[] names = new String[all.length + 1];
+            names[0] = "All 5 cities (NYC · SYD · SG · VAN · LON)" + (selectedCity == null ? "   \u2713" : "");
+            for (int i = 0; i < all.length; i++) {
+                names[i + 1] = all[i].tag + " · " + all[i].label + (all[i] == selectedCity ? "   \u2713" : "");
+            }
+            AlertDialog dlg = FeedTheme.showListDialog(ui, "City Map", names, (d, which) -> {
+                NycPokeMapClient.City next = which == 0 ? null : all[which - 1];
+                if (next == selectedCity) return;
+                selectedCity = next;
+                prefs.edit().putString("selectedCity", next == null ? "ALL" : next.name()).apply();
+                clearQueuedCooldown();
+                if (fetchInFlight) restartFromGeneration = generation;
+                generation++;
+                updateRows();
+                updateStatus();
+                requestFetch();
+            });
+            trackOwn(dlg);
+            dlg.setOnShowListener(x -> {
+                FeedTheme.styleButtons(dlg); FeedTheme.gameFooter(dlg, null);
+                if (dlg.getWindow() != null) tintTick(dlg.getWindow().getDecorView());
+            });
+            dlg.show();
         }
 
         /** Current values on the SEARCH rows. */
         private void updateRows() {
+            if (cityRow instanceof FeedUi.RowButton)
+                ((FeedUi.RowButton) cityRow).setValue(cityLabel());
             if (radiusRow instanceof FeedUi.RowButton)
                 ((FeedUi.RowButton) radiusRow).setValue(radiusKm > 0 ? formatKm(radiusKm) + " km" : globalLabel());
             if (intervalRow instanceof FeedUi.RowButton)
@@ -892,7 +935,7 @@ public final class PogoFeedDialog {
             if (radiusKm > 0) radiusInput.setText(formatKm(radiusKm));
             body.addView(radiusInput, new LinearLayout.LayoutParams(-1, dp(46)));
             TextView hint = label(source == FeedSource.NYCPOKEMAP
-                ? "Up to " + formatKm(maxRadiusKm()) + " km around your NYC location. All NYC searches citywide."
+                ? "Up to " + formatKm(maxRadiusKm()) + " km around your location in a supported city. " + globalLabel() + " searches citywide."
                 : "Up to " + formatKm(maxRadiusKm()) + " km around your current location. Global searches worldwide.", 12);
             hint.setPadding(0, dp(8), 0, 0);
             body.addView(hint);
@@ -1080,29 +1123,57 @@ public final class PogoFeedDialog {
             clearQueuedCooldown();
             long nowE = SystemClock.elapsedRealtime();
             if (nowE < backoffUntilElapsed) { updateStatus(); return; }
+            final double lat = Control.currentLatitude(), lon = Control.currentLongitude();
+            final double radiusKm = this.radiusKm > 0 ? this.radiusKm : Double.POSITIVE_INFINITY; // ∞ → Global / All Cities
+            if (radiusKm <= maxRadiusKm() && !(Double.isFinite(lat) && Double.isFinite(lon))) {
+                note = "Current location not known yet. Move in the game or choose " + globalLabel() + ".";
+                updateStatus();
+                return;
+            }
+            final PogoFeedFilters f = filters;
+            final NycPokeMapClient.City chosenCity = this.selectedCity;
+            List<NycPokeMapClient.City> cityTargets = null;
             if (source == FeedSource.NYCPOKEMAP) {
+                if (mode == PogoFeedModes.Mode.POKEMON) {
+                    String missing = NycPokeMapClient.missingSearchRequirement(chosenCity, f, lat, lon, this.radiusKm);
+                    if (missing != null) { note = missing; updateStatus(); return; }
+                } else if (this.radiusKm > 0 && NycPokeMapClient.targetCities(chosenCity, lat, lon, this.radiusKm).isEmpty()) {
+                    note = chosenCity != null
+                        ? "Current location is outside " + chosenCity.tag + ". Choose All " + chosenCity.tag + " or move there."
+                        : "Current location is outside supported cities (NYC/SYD/SG/VAN/LON). Tap All Cities.";
+                    updateStatus();
+                    return;
+                }
+                cityTargets = NycPokeMapClient.targetCities(chosenCity, lat, lon, this.radiusKm);
                 NycPokeMapClient.Endpoint ep = mode == PogoFeedModes.Mode.RAIDS
                     ? NycPokeMapClient.Endpoint.RAIDS : NycPokeMapClient.Endpoint.POKEMON;
                 long nowMono = NycPokeMapClient.monotonicMs();
-                long waitMs = NycPokeMapClient.FEED_LIMITER.remainingWaitMs(ep, nowMono);
-                if (waitMs > 0) {
-                    if (NycPokeMapClient.FEED_LIMITER.isServerBackedOff(nowMono)) {
-                        backoffUntilElapsed = nowE + waitMs;
+                boolean anyReady = false, allBackedOff = !cityTargets.isEmpty();
+                long minWait = Long.MAX_VALUE;
+                for (NycPokeMapClient.City c : cityTargets) {
+                    long w = c.feedLimiter.remainingWaitMs(ep, nowMono);
+                    if (w == 0) anyReady = true;
+                    else minWait = Math.min(minWait, w);
+                    if (!c.feedLimiter.isServerBackedOff(nowMono)) allBackedOff = false;
+                }
+                if (!anyReady && minWait < Long.MAX_VALUE) {
+                    if (allBackedOff) {
+                        backoffUntilElapsed = nowE + minWait;
                     } else {
-                        long s = (waitMs + 999) / 1000;
+                        long s = (minWait + 999) / 1000;
                         if (popoutRefreshResults == null) {
-                            note = "NYCPokeMap cooling down (" + s + "s) — queued.";
+                            note = source.title + " cooling down (" + s + "s) — queued.";
                             queuedCooldownFetch = () -> {
                                 queuedCooldownFetch = null;
                                 if (!closed && !fetchInFlight) requestFetch();
                             };
-                            main.postDelayed(queuedCooldownFetch, waitMs + 250L);
+                            main.postDelayed(queuedCooldownFetch, minWait + 250L);
                             updateSearchButtons();
                         } else {
-                            note = "NYCPokeMap cooling down (" + s + "s before next request).";
+                            note = source.title + " cooling down (" + s + "s before next request).";
                         }
                     }
-                    Control.event("nyc-feed", "cooldown waitMs=" + waitMs + " mode=" + mode.name());
+                    Control.event("nyc-feed", "cooldown waitMs=" + minWait + " mode=" + mode.name());
                     updateStatus();
                     return;
                 }
@@ -1112,45 +1183,25 @@ public final class PogoFeedDialog {
             lastFetchStartedElapsed = nowE;
             final int g = generation;
             activeFetchGeneration = g;
-            // PGRazorX: a radius search is centred on the current location (the spoofed one while the spoof is on,
-            // otherwise the real one the game sees), never on a stale spoof point.
-            final double lat = Control.currentLatitude(), lon = Control.currentLongitude();
-            final double radiusKm = this.radiusKm > 0 ? this.radiusKm : Double.POSITIVE_INFINITY; // ∞ → Global / All NYC
-            if (radiusKm <= maxRadiusKm() && !(Double.isFinite(lat) && Double.isFinite(lon))) {
-                fetchInFlight = false;
-                activeFetchGeneration = -1;
-                updateSearchButtons();
-                note = "Current location not known yet. Move in the game or choose " + globalLabel() + ".";
-                updateStatus();
-                return;
-            }
-            final PogoFeedFilters f = filters;
-            if (mode != PogoFeedModes.Mode.POKEMON) { fetchMode(mode, g, lat, lon, radiusKm); return; }
+            if (mode != PogoFeedModes.Mode.POKEMON) { fetchMode(mode, g, lat, lon, radiusKm, cityTargets); return; }
             if (source == FeedSource.NYCPOKEMAP) {
-                String missing = NycPokeMapClient.missingSearchRequirement(f, lat, lon, this.radiusKm);
-                if (missing != null) {
-                    fetchInFlight = false;
-                    activeFetchGeneration = -1;
-                    updateSearchButtons();
-                    note = missing;
-                    updateStatus();
-                    return;
-                }
+                final List<NycPokeMapClient.City> batchCities = cityTargets;
                 source.newIds.clear();
                 updateStatus();
                 activeFetch = net.submit(() -> {
                     Thread.interrupted();
                     try {
-                        PogoFeedData.Snapshot snap = nycClient.fetchPokemon(lat, lon, this.radiusKm, f, speciesNames);
+                        PogoFeedData.Snapshot snap = nycClient.fetchPokemonBatch(batchCities, lat, lon, this.radiusKm, f, speciesNames);
                         int n = snap != null && snap.entries != null ? snap.entries.size() : 0;
-                        Control.event("nyc-feed", "pokemon count=" + n + " radiusKm=" + this.radiusKm + " bulk=" + f.getBulkTargets().size());
+                        Control.event("nyc-feed", "pokemon count=" + n + " cities=" + batchCities.size()
+                            + " radiusKm=" + this.radiusKm + " bulk=" + f.getBulkTargets().size());
                         main.post(() -> onSnapshot(g, snap, true, null));
                     } catch (NycPokeMapClient.RequestException re) {
                         Control.event("nyc-feed", "pokemon error status=" + re.status + " msg=" + re.getMessage());
                         main.post(() -> onFetchError(g, re.status, re.retryAfterMs, re.getMessage()));
                     } catch (Exception e) {
                         Control.event("nyc-feed", "pokemon unexpected error=" + e.getClass().getSimpleName());
-                        main.post(() -> onFetchError(g, 0, 0, "Could not read NYCPokeMap results."));
+                        main.post(() -> onFetchError(g, 0, 0, "Could not read " + source.title + " results."));
                     }
                 });
                 return;
@@ -1215,31 +1266,24 @@ public final class PogoFeedDialog {
         }
 
         /** One search in a non-Pokémon mode; its rows replace that mode's list (revealed coords kept). */
-        private void fetchMode(PogoFeedModes.Mode m, int g, double lat, double lon, double radiusKm) {
+        private void fetchMode(PogoFeedModes.Mode m, int g, double lat, double lon, double radiusKm,
+                               List<NycPokeMapClient.City> batchCities) {
             final org.json.JSONObject spec = PogoFeedModes.load(prefs, m);
             if (source == FeedSource.NYCPOKEMAP) {
-                if (this.radiusKm > 0 && !NycPokeMapClient.inNyc(lat, lon)) {
-                    fetchInFlight = false;
-                    activeFetchGeneration = -1;
-                    updateSearchButtons();
-                    note = "Current location is outside NYC. Tap All NYC or move into NYC.";
-                    updateStatus();
-                    return;
-                }
                 updateStatus();
                 activeFetch = net.submit(() -> {
                     Thread.interrupted();
                     try {
-                        PogoFeedData.Snapshot snap = nycClient.fetchRaids(lat, lon, this.radiusKm, spec, speciesNames);
+                        PogoFeedData.Snapshot snap = nycClient.fetchRaidsBatch(batchCities, lat, lon, this.radiusKm, spec, speciesNames);
                         int n = snap != null && snap.entries != null ? snap.entries.size() : 0;
-                        Control.event("nyc-feed", "raids count=" + n + " radiusKm=" + this.radiusKm);
+                        Control.event("nyc-feed", "raids count=" + n + " cities=" + batchCities.size() + " radiusKm=" + this.radiusKm);
                         main.post(() -> onModeSnapshot(g, m, spec, snap));
                     } catch (NycPokeMapClient.RequestException re) {
                         Control.event("nyc-feed", "raids error status=" + re.status + " msg=" + re.getMessage());
                         main.post(() -> onFetchError(g, re.status, re.retryAfterMs, re.getMessage()));
                     } catch (Exception e) {
                         Control.event("nyc-feed", "raids unexpected error=" + e.getClass().getSimpleName());
-                        main.post(() -> onFetchError(g, 0, 0, "Could not read NYCPokeMap raids."));
+                        main.post(() -> onFetchError(g, 0, 0, "Could not read " + source.title + " raids."));
                     }
                 });
                 return;

@@ -8,6 +8,7 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -19,23 +20,78 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Minimal, rate-limited HTTPS client and pure JSON parsers for NYCPokeMap ({@code nycpokemap.com}).
+ * Minimal, rate-limited HTTPS client and pure JSON parsers for the {@code query2.php}/{@code raids.php}
+ * public city map family ({@code nycpokemap.com}, {@code sydneypogomap.com}, {@code sgpokemap.com},
+ * {@code vanpokemap.com}, {@code londonpogomap.com}).
  *
- * <p>Covers both NYC Nearby enrichment ({@code query2.php?bounds=...}, active only when coordinates are
- * inside NYC) and user-triggered Feeds searches (Pokémon via {@code query2.php} and Raids via
- * {@code raids.php}). Shares one global rate limiter so combined Nearby + Feeds usage strictly honours
- * at least the site's own 30 s Pokémon cadence (60 s for city-wide raids), drops expired/malformed rows,
- * and backs off on HTTP 429/403 without any anti-bot bypass. Zero Android dependencies so it tests offline.
+ * <p>Every city enforces its own 30 s Pokémon cooldown (60 s for city-wide raids), 5 s intra-client
+ * gap, 2 s cross-caller spacing, and shared per-host HTTP 429/403 exponential backoff. Zero Android
+ * dependencies so all bounds, URLs, rate-limiters, and parsers run offline on the JVM.
  */
 final class NycPokeMapClient {
-    static final String NAME = "NYCPokeMap";
-    private static final String BASE_URL = "https://nycpokemap.com";
-    private static final String REFERER = "https://nycpokemap.com/";
+    static final String NAME = "CityMaps";
     private static final String USER_AGENT = "PGRazor/0.1 (+https://github.com/jpitty03/PGRazor)";
 
-    /** Generous bounding box covering the five NYC boroughs + immediate waterfront. */
-    static final double NYC_MIN_LAT = 40.45, NYC_MAX_LAT = 41.00;
-    static final double NYC_MIN_LON = -74.35, NYC_MAX_LON = -73.55;
+    enum City {
+        NYC("NYC", "NYCPokeMap", "https://nycpokemap.com", 40.45, 41.00, -74.35, -73.55),
+        SYDNEY("SYD", "SydneyPogoMap", "https://sydneypogomap.com", -34.10, -33.65, 150.80, 151.40),
+        SINGAPORE("SG", "SGPokeMap", "https://sgpokemap.com", 1.15, 1.50, 103.60, 104.10),
+        VANCOUVER("VAN", "VanPokeMap", "https://vanpokemap.com", 49.05, 49.38, -123.35, -122.75),
+        LONDON("LON", "LondonPogoMap", "https://londonpogomap.com", 51.35, 51.68, -0.35, 0.15);
+
+        final String tag, label, baseUrl, referer;
+        final double minLat, maxLat, minLon, maxLon;
+        final BackoffState backoff = new BackoffState();
+        final RateLimiter nearbyLimiter = new RateLimiter(backoff);
+        final RateLimiter feedLimiter = new RateLimiter(backoff);
+
+        City(String tag, String label, String baseUrl, double minLat, double maxLat, double minLon, double maxLon) {
+            this.tag = tag;
+            this.label = label;
+            this.baseUrl = baseUrl;
+            this.referer = baseUrl + "/";
+            this.minLat = minLat;
+            this.maxLat = maxLat;
+            this.minLon = minLon;
+            this.maxLon = maxLon;
+        }
+
+        boolean inBounds(double lat, double lon) {
+            return NearbyData.validPosition(lat, lon)
+                && lat >= minLat && lat <= maxLat
+                && lon >= minLon && lon <= maxLon;
+        }
+
+        String boundsParam(double lat, double lon, double radiusKm) {
+            double r = Math.max(0.1, Math.min(MAX_SEARCH_RADIUS_KM, radiusKm));
+            double dLat = r / 111.0;
+            double cosLat = Math.max(0.2, Math.cos(Math.toRadians(lat)));
+            double dLon = r / (111.0 * cosLat);
+            double south = Math.max(minLat, lat - dLat), north = Math.min(maxLat, lat + dLat);
+            double west = Math.max(minLon, lon - dLon), east = Math.min(maxLon, lon + dLon);
+            return String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f", west, east, south, north);
+        }
+
+        String nearbyUrl(double lat, double lon, double radiusKm, long nowUnixMs) {
+            double r = Math.max(0.2, Math.min(NEARBY_MAX_RADIUS_KM, radiusKm));
+            return baseUrl + "/query2.php?bounds=" + boundsParam(lat, lon, r) + "&since=0&time=" + Math.max(0L, nowUnixMs);
+        }
+
+        String raidsUrl(long nowUnixMs) {
+            return baseUrl + "/raids.php?time=" + Math.max(0L, nowUnixMs);
+        }
+
+        static City forPosition(double lat, double lon) {
+            for (City c : values()) if (c.inBounds(lat, lon)) return c;
+            return null;
+        }
+
+        static City byName(String name) {
+            if (name == null || name.isEmpty() || "ALL".equalsIgnoreCase(name)) return null;
+            for (City c : values()) if (c.name().equalsIgnoreCase(name) || c.tag.equalsIgnoreCase(name)) return c;
+            return null;
+        }
+    }
 
     static final double NEARBY_MAX_RADIUS_KM = 2.0;
     static final double MAX_SEARCH_RADIUS_KM = 25.0;
@@ -65,10 +121,7 @@ final class NycPokeMapClient {
         }
     }
 
-    /**
-     * Thread-safe backoff state shared across Nearby and Feeds callers so a 429/403 backs off everything
-     * together, while separate {@link RateLimiter}s keep Nearby polls from starving manual Feeds searches.
-     */
+    /** Per-host backoff state shared between Nearby and Feeds callers for that city. */
     static final class BackoffState {
         private long lastGlobalMs, backoffUntilMs;
         private int consecutiveErrors;
@@ -123,10 +176,6 @@ final class NycPokeMapClient {
         boolean isServerBackedOff(long nowMs) { return backoff.isBackedOff(nowMs); }
     }
 
-    static final BackoffState SHARED_BACKOFF = new BackoffState();
-    static final RateLimiter NEARBY_LIMITER = new RateLimiter(SHARED_BACKOFF);
-    static final RateLimiter FEED_LIMITER = new RateLimiter(SHARED_BACKOFF);
-
     private final Object lock = new Object();
     private HttpURLConnection connection;
     private long epoch;
@@ -139,58 +188,50 @@ final class NycPokeMapClient {
 
     static long monotonicMs() { return System.nanoTime() / 1_000_000L; }
 
-    /** True only when (lat, lon) is finite and within NYC coverage bounds. */
-    static boolean inNyc(double lat, double lon) {
-        return NearbyData.validPosition(lat, lon)
-            && lat >= NYC_MIN_LAT && lat <= NYC_MAX_LAT
-            && lon >= NYC_MIN_LON && lon <= NYC_MAX_LON;
+    /**
+     * Resolves which cities to query for a Feeds request. Local radius queries (>0 km) only query the
+     * single city matching (lat, lon) so distant cities never receive wasted requests.
+     */
+    static List<City> targetCities(City selected, double lat, double lon, double radiusKm) {
+        if (radiusKm > 0 && Double.isFinite(radiusKm)) {
+            if (selected != null) return selected.inBounds(lat, lon) ? Collections.singletonList(selected) : Collections.emptyList();
+            City here = City.forPosition(lat, lon);
+            return here != null ? Collections.singletonList(here) : Collections.emptyList();
+        }
+        return selected != null ? Collections.singletonList(selected) : Arrays.asList(City.values());
     }
 
-    /** Clamps bounding box [west, east, south, north] around (lat, lon) within NYC limits. */
-    static String boundsParam(double lat, double lon, double radiusKm) {
-        double r = Math.max(0.1, Math.min(MAX_SEARCH_RADIUS_KM, radiusKm));
-        double dLat = r / 111.0;
-        double cosLat = Math.max(0.2, Math.cos(Math.toRadians(lat)));
-        double dLon = r / (111.0 * cosLat);
-        double south = Math.max(NYC_MIN_LAT, lat - dLat), north = Math.min(NYC_MAX_LAT, lat + dLat);
-        double west = Math.max(NYC_MIN_LON, lon - dLon), east = Math.min(NYC_MAX_LON, lon + dLon);
-        return String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f", west, east, south, north);
-    }
-
-    static String nearbyUrl(double lat, double lon, double radiusKm, long nowUnixMs) {
-        double r = Math.max(0.2, Math.min(NEARBY_MAX_RADIUS_KM, radiusKm));
-        return BASE_URL + "/query2.php?bounds=" + boundsParam(lat, lon, r) + "&since=0&time=" + Math.max(0L, nowUnixMs);
-    }
-
-    static String raidsUrl(long nowUnixMs) {
-        return BASE_URL + "/raids.php?time=" + Math.max(0L, nowUnixMs);
-    }
-
-    /** Validation message preventing overly broad city-wide unfiltered queries, or null when safe. */
-    static String missingSearchRequirement(PogoFeedFilters f, double lat, double lon, double radiusKm) {
+    /** Validation message preventing overly broad or out-of-coverage queries, or null when safe. */
+    static String missingSearchRequirement(City selected, PogoFeedFilters f, double lat, double lon, double radiusKm) {
         if (f == null) return "Invalid filters.";
         boolean local = radiusKm > 0 && Double.isFinite(radiusKm);
-        if (local && !inNyc(lat, lon))
-            return "Current location is outside NYC. Tap All NYC or move into NYC.";
+        if (local) {
+            boolean covered = selected != null ? selected.inBounds(lat, lon) : City.forPosition(lat, lon) != null;
+            if (!covered) {
+                return selected != null
+                    ? "Current location is outside " + selected.tag + ". Choose All " + selected.tag + " or move there."
+                    : "Current location is outside supported cities (NYC/SYD/SG/VAN/LON). Tap All Cities.";
+            }
+        }
         boolean hasSpecies = PogoFeedFilters.MODE_ALLOWLIST.equals(f.getSpeciesMode()) && !f.getSpeciesList().isEmpty();
         boolean hasBulk = f.hasBulkTargets();
         boolean isHundo = (!f.hasExactIv() && f.getMinIv() >= 100) || "15/15/15".equals(f.getExactIv());
         if (local && !hasSpecies && !hasBulk && !isHundo && radiusKm > MAX_UNFILTERED_BOUNDS_KM)
             return "Pick species, set 100% IV, paste Bulk CSV, or use \u2264 3 km radius.";
         if (!local && !hasSpecies && !hasBulk && !isHundo)
-            return "For All NYC, pick species, paste Bulk CSV, set 100% IV, or set \u2264 3 km radius in NYC.";
+            return "For city-wide search, pick species, paste Bulk CSV, set 100% IV, or set \u2264 3 km radius.";
         return null;
     }
 
-    /** Builds one consolidated {@code query2.php} URL covering species/bulk/IV/level/bounds filters. */
-    static String searchUrl(double lat, double lon, double radiusKm, PogoFeedFilters f, long nowUnixMs) {
+    /** Builds one consolidated {@code query2.php} URL for {@code city}. */
+    static String searchUrl(City city, double lat, double lon, double radiusKm, PogoFeedFilters f, long nowUnixMs) {
         Set<Integer> mons = new LinkedHashSet<>();
         if (f.hasBulkTargets()) {
             for (PogoFeedFilters.BulkTarget t : f.getBulkTargets()) mons.add(t.speciesId);
         } else if (PogoFeedFilters.MODE_ALLOWLIST.equals(f.getSpeciesMode())) {
             mons.addAll(f.getSpeciesList());
         }
-        StringBuilder url = new StringBuilder(BASE_URL).append("/query2.php?mons=");
+        StringBuilder url = new StringBuilder(city.baseUrl).append("/query2.php?mons=");
         boolean first = true;
         for (int id : mons) {
             if (!first) url.append(',');
@@ -199,10 +240,8 @@ final class NycPokeMapClient {
         }
         int serverMinIv = serverMinIv(f);
         boolean alwaysHundoOnly = serverMinIv >= 100 && mons.isEmpty();
-        // query2.php ignores mons= and minIV= whenever bounds= is present (dumping the whole box);
-        // only send bounds= for local unfiltered scans; alwaysHundo=1/mons= let parseFeedPokemon filter radius.
-        if (mons.isEmpty() && !alwaysHundoOnly && radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(lat, lon)) {
-            url.append("&bounds=").append(boundsParam(lat, lon, Math.min(radiusKm, MAX_SEARCH_RADIUS_KM)));
+        if (mons.isEmpty() && !alwaysHundoOnly && radiusKm > 0 && Double.isFinite(radiusKm) && city.inBounds(lat, lon)) {
+            url.append("&bounds=").append(city.boundsParam(lat, lon, Math.min(radiusKm, MAX_SEARCH_RADIUS_KM)));
         }
         if (serverMinIv > 0) url.append("&minIV=").append(serverMinIv);
         if (f.getMinLevel() > 0) url.append("&minLevel=").append(f.getMinLevel());
@@ -216,7 +255,7 @@ final class NycPokeMapClient {
         if (f.hasBulkTargets()) {
             int lowest = 100;
             for (PogoFeedFilters.BulkTarget t : f.getBulkTargets()) {
-                int[] p = ShundoPacing.parseExactIv(t.exactIv);
+                int[] p = t.pattern;
                 if (p == null) return 0;
                 int minSum = (p[0] >= 0 ? p[0] : 0) + (p[1] >= 0 ? p[1] : 0) + (p[2] >= 0 ? p[2] : 0);
                 lowest = Math.min(lowest, (minSum * 100) / 45);
@@ -235,19 +274,19 @@ final class NycPokeMapClient {
 
     // ------------------------------------------------------------------ HTTP transport
 
-    private String getRespectful(RateLimiter limiter, Endpoint kind, String address) throws RequestException {
+    private String getRespectful(City city, RateLimiter limiter, Endpoint kind, String address) throws RequestException {
         long nowMono = monotonicMs();
         long wait = limiter.tryAcquire(kind, nowMono);
         if (wait > 0) {
             long sec = (wait + 999L) / 1000L;
             boolean serverBackoff = limiter.isServerBackedOff(nowMono);
-            throw new RequestException("NYCPokeMap cooling down (" + sec + "s)", serverBackoff ? 429 : 0, wait);
+            throw new RequestException(city.label + " cooling down (" + sec + "s)", serverBackoff ? 429 : 0, wait);
         }
         long mine;
         synchronized (lock) { mine = epoch; }
         HttpURLConnection http;
         try { http = (HttpURLConnection) new URL(address).openConnection(); }
-        catch (IOException e) { throw new RequestException("Could not reach NYCPokeMap", 0, 0); }
+        catch (IOException e) { throw new RequestException("Could not reach " + city.label, 0, 0); }
         synchronized (lock) {
             if (mine != epoch) throw new RequestException("Cancelled", 0, 0);
             connection = http;
@@ -258,21 +297,21 @@ final class NycPokeMapClient {
             http.setInstanceFollowRedirects(false);
             http.setUseCaches(false);
             http.setRequestProperty("Accept", "application/json");
-            http.setRequestProperty("Referer", REFERER);
+            http.setRequestProperty("Referer", city.referer);
             http.setRequestProperty("User-Agent", USER_AGENT);
             int code = http.getResponseCode();
             if (code == 429) {
                 long retry = Math.max(MIN_REQUEST_GAP_MS, IflowNearbyClient.retryAfterMs(http.getHeaderField("Retry-After")));
                 long backoff = limiter.recordFailure(429, retry, monotonicMs());
-                throw new RequestException("NYCPokeMap asked to slow down", 429, backoff);
+                throw new RequestException(city.label + " asked to slow down", 429, backoff);
             }
             if (code == 401 || code == 403) {
                 long backoff = limiter.recordFailure(code, MIN_REQUEST_GAP_MS, monotonicMs());
-                throw new RequestException("NYCPokeMap refused the request (HTTP " + code + ")", code, backoff);
+                throw new RequestException(city.label + " refused the request (HTTP " + code + ")", code, backoff);
             }
             if (code != 200) {
                 long backoff = limiter.recordFailure(code, 0, monotonicMs());
-                throw new RequestException("NYCPokeMap is unavailable (HTTP " + code + ")", code, backoff);
+                throw new RequestException(city.label + " is unavailable (HTTP " + code + ")", code, backoff);
             }
             byte[] bytes;
             try (InputStream in = http.getInputStream()) { bytes = readBounded(in); }
@@ -281,11 +320,11 @@ final class NycPokeMapClient {
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (SocketTimeoutException e) {
             limiter.recordFailure(0, 0, monotonicMs());
-            throw new RequestException("NYCPokeMap timed out", 0, 0);
+            throw new RequestException(city.label + " timed out", 0, 0);
         } catch (IOException e) {
             synchronized (lock) { if (mine != epoch) throw new RequestException("Cancelled", 0, 0); }
             limiter.recordFailure(0, 0, monotonicMs());
-            throw new RequestException("Could not reach NYCPokeMap", 0, 0);
+            throw new RequestException("Could not reach " + city.label, 0, 0);
         } finally {
             try { http.disconnect(); } catch (Exception ignored) {}
             synchronized (lock) { if (connection == http) connection = null; }
@@ -304,39 +343,81 @@ final class NycPokeMapClient {
 
     // ------------------------------------------------------------------ Network entry points
 
-    PogoFeedData.Snapshot fetchPokemon(double lat, double lon, double radiusKm, PogoFeedFilters filters,
+    interface CityFetcher { PogoFeedData.Snapshot fetch(City city) throws RequestException; }
+
+    PogoFeedData.Snapshot fetchPokemon(City city, double lat, double lon, double radiusKm, PogoFeedFilters filters,
                                         JSONObject speciesNames) throws RequestException {
-        String missing = missingSearchRequirement(filters, lat, lon, radiusKm);
+        String missing = missingSearchRequirement(city, filters, lat, lon, radiusKm);
         if (missing != null) throw new RequestException(missing, 0, 0);
         long now = System.currentTimeMillis();
-        String body = getRespectful(FEED_LIMITER, Endpoint.POKEMON, searchUrl(lat, lon, radiusKm, filters, now));
-        return parseFeedPokemon(body, filters, lat, lon, radiusKm, now, speciesNames);
+        String body = getRespectful(city, city.feedLimiter, Endpoint.POKEMON, searchUrl(city, lat, lon, radiusKm, filters, now));
+        return parseFeedPokemon(city, body, filters, lat, lon, radiusKm, now, speciesNames);
     }
 
-    PogoFeedData.Snapshot fetchRaids(double lat, double lon, double radiusKm, JSONObject spec,
+    PogoFeedData.Snapshot fetchPokemonBatch(List<City> cities, double lat, double lon, double radiusKm,
+                                            PogoFeedFilters filters, JSONObject speciesNames) throws RequestException {
+        return fetchBatch(cities, Endpoint.POKEMON, FEED_REFRESH_SECONDS,
+            c -> fetchPokemon(c, lat, lon, radiusKm, filters, speciesNames));
+    }
+
+    PogoFeedData.Snapshot fetchRaids(City city, double lat, double lon, double radiusKm, JSONObject spec,
                                       JSONObject speciesNames) throws RequestException {
-        if (radiusKm > 0 && Double.isFinite(radiusKm) && !inNyc(lat, lon))
-            throw new RequestException("Current location is outside NYC. Tap All NYC or move into NYC.", 0, 0);
+        if (radiusKm > 0 && Double.isFinite(radiusKm) && !city.inBounds(lat, lon))
+            throw new RequestException("Current location is outside " + city.tag + ". Choose All " + city.tag + " or move there.", 0, 0);
         long now = System.currentTimeMillis();
-        String body = getRespectful(FEED_LIMITER, Endpoint.RAIDS, raidsUrl(now));
-        return parseFeedRaids(body, spec, lat, lon, radiusKm, now, speciesNames);
+        String body = getRespectful(city, city.feedLimiter, Endpoint.RAIDS, city.raidsUrl(now));
+        return parseFeedRaids(city, body, spec, lat, lon, radiusKm, now, speciesNames);
+    }
+
+    PogoFeedData.Snapshot fetchRaidsBatch(List<City> cities, double lat, double lon, double radiusKm,
+                                          JSONObject spec, JSONObject speciesNames) throws RequestException {
+        return fetchBatch(cities, Endpoint.RAIDS, (int) (MIN_RAIDS_GAP_MS / 1000L),
+            c -> fetchRaids(c, lat, lon, radiusKm, spec, speciesNames));
+    }
+
+    /** Queries {@code cities} sequentially, skipping any in cooldown and failing cleanly if zero cities ran. */
+    static PogoFeedData.Snapshot fetchBatch(List<City> cities, Endpoint ep, int refreshSec,
+                                            CityFetcher fetcher) throws RequestException {
+        List<PogoFeedData.Entry> all = new ArrayList<>();
+        List<String> skipped = new ArrayList<>(), failed = new ArrayList<>();
+        RequestException lastErr = null;
+        long minSkipWait = Long.MAX_VALUE;
+        int ok = 0;
+        for (City city : cities) {
+            if (Thread.currentThread().isInterrupted()) throw new RequestException("Cancelled", 0, 0);
+            long wait = city.feedLimiter.remainingWaitMs(ep, monotonicMs());
+            if (wait > 0) {
+                skipped.add(city.tag + " (" + ((wait + 999L) / 1000L) + "s)");
+                minSkipWait = Math.min(minSkipWait, wait);
+                continue;
+            }
+            try {
+                PogoFeedData.Snapshot s = fetcher.fetch(city);
+                ok++;
+                for (PogoFeedData.Entry e : s.entries) if (all.size() < PogoFeedData.MAX_ENTRIES) all.add(e);
+            } catch (RequestException re) {
+                if ("Cancelled".equals(re.getMessage())) throw re;
+                lastErr = re;
+                failed.add(city.tag);
+            }
+        }
+        if (ok == 0) {
+            if (lastErr != null) throw lastErr;
+            throw new RequestException(skipped.isEmpty()
+                ? "No supported cities in range."
+                : "Cooldown: " + join(skipped, ", "), 0, minSkipWait < Long.MAX_VALUE ? minSkipWait : 0);
+        }
+        return new PogoFeedData.Snapshot(all, System.currentTimeMillis(), refreshSec, batchNote(skipped, failed));
+    }
+
+    private static String batchNote(List<String> skipped, List<String> failed) {
+        List<String> parts = new ArrayList<>();
+        if (!skipped.isEmpty()) parts.add("Cooldown: " + join(skipped, ", "));
+        if (!failed.isEmpty()) parts.add("Unavailable: " + join(failed, ", "));
+        return parts.isEmpty() ? "" : join(parts, " \u00b7 ");
     }
 
     // ------------------------------------------------------------------ Pure parsers
-
-    /** Parses one {@code query2.php} payload into a bounded Nearby snapshot. */
-    static NearbyData.ProviderSnapshot parseNearby(String body, long generation, long nowUnixMs, long fetchedMs,
-                                                   double lat, double lon, double radiusKm) throws NearbyProvider.Failure {
-        JSONArray arr = requireArray(body, "pokemons");
-        if (arr == null) throw new NearbyProvider.Failure("NYCPokeMap sent an unexpected response", 0, 0);
-        List<NearbyData.ProviderRecord> out = new ArrayList<>();
-        for (int i = 0; i < arr.length() && out.size() < NearbyProvider.MAX_RECORDS; i++) {
-            NearbyData.ProviderRecord r = nearbyRecord(arr.optJSONObject(i), nowUnixMs, fetchedMs);
-            if (r != null) out.add(r);
-        }
-        return new NearbyData.ProviderSnapshot(NAME, generation, fetchedMs, lat, lon, Math.min(NEARBY_MAX_RADIUS_KM, radiusKm),
-            new NearbyData.Capabilities(false, false), out, Collections.<NearbyItem.Fort>emptyList());
-    }
 
     private static final class Spawn {
         final int dex, cp, level, a, d, s, size, form, costume, gender, disguise, mighty;
@@ -355,11 +436,11 @@ final class NycPokeMapClient {
             this.disguise = disguise; this.mighty = mighty;
         }
 
-        static Spawn parse(JSONObject p, long nowUnixMs, boolean requireExpiry) {
+        static Spawn parse(City city, JSONObject p, long nowUnixMs, boolean requireExpiry) {
             if (p == null) return null;
             Integer dex = intField(p.opt("pokemon_id"));
             Double la = numField(p.opt("lat")), lo = numField(p.opt("lng"));
-            if (dex == null || dex < 1 || dex > NearbyData.MAX_SPECIES || la == null || lo == null || !inNyc(la, lo)) return null;
+            if (dex == null || dex < 1 || dex > NearbyData.MAX_SPECIES || la == null || lo == null || !city.inBounds(la, lo)) return null;
             long exp = expiryMs(p.opt("despawn"), nowUnixMs, MAX_EXPIRY_AHEAD_MS);
             if (requireExpiry ? exp <= nowUnixMs : (exp > 0 && exp <= nowUnixMs)) return null;
             Integer cp = boundedInt(p.opt("cp"), 1, 99999), level = boundedInt(p.opt("level"), 1, 55);
@@ -370,32 +451,46 @@ final class NycPokeMapClient {
         }
     }
 
-    static NearbyData.ProviderRecord nearbyRecord(JSONObject p, long nowUnixMs, long fetchedMs) {
-        Spawn sp = Spawn.parse(p, nowUnixMs, false);
+    /** Parses one {@code query2.php} payload from {@code city} into a bounded Nearby snapshot. */
+    static NearbyData.ProviderSnapshot parseNearby(City city, String body, long generation, long nowUnixMs, long fetchedMs,
+                                                   double lat, double lon, double radiusKm) throws NearbyProvider.Failure {
+        JSONArray arr = requireArray(body, "pokemons");
+        if (arr == null) throw new NearbyProvider.Failure(city.label + " sent an unexpected response", 0, 0);
+        List<NearbyData.ProviderRecord> out = new ArrayList<>();
+        for (int i = 0; i < arr.length() && out.size() < NearbyProvider.MAX_RECORDS; i++) {
+            NearbyData.ProviderRecord r = nearbyRecord(city, arr.optJSONObject(i), nowUnixMs, fetchedMs);
+            if (r != null) out.add(r);
+        }
+        return new NearbyData.ProviderSnapshot(NAME, generation, fetchedMs, lat, lon, Math.min(NEARBY_MAX_RADIUS_KM, radiusKm),
+            new NearbyData.Capabilities(false, false), out, Collections.<NearbyItem.Fort>emptyList());
+    }
+
+    static NearbyData.ProviderRecord nearbyRecord(City city, JSONObject p, long nowUnixMs, long fetchedMs) {
+        Spawn sp = Spawn.parse(city, p, nowUnixMs, false);
         if (sp == null) return null;
         NearbyData.Ivs ivs = sp.hasIvs ? NearbyData.Ivs.of(sp.a, sp.d, sp.s) : null;
         NearbyData.Details details = new NearbyData.Details(NearbyData.Source.PROVIDER,
             sp.cp > 0 ? sp.cp : null, sp.level > 0 ? sp.level : null, ivs, null, null);
         Integer gender = sp.gender >= 1 && sp.gender <= 3 ? sp.gender : null;
-        return new NearbyData.ProviderRecord(NAME, syntheticId(sp.dex, sp.lat, sp.lon, sp.exp), null, sp.dex, null, null,
+        return new NearbyData.ProviderRecord(NAME, syntheticId(city, sp.dex, sp.lat, sp.lon, sp.exp), null, sp.dex, null, null,
             gender, sp.lat, sp.lon, NearbyData.Accuracy.EXACT, sp.exp, fetchedMs, details.empty() ? null : details);
     }
 
-    /** Parses one {@code query2.php} response into filtered Feed entries. */
-    static PogoFeedData.Snapshot parseFeedPokemon(String body, PogoFeedFilters f, double centerLat, double centerLon,
+    /** Parses one {@code query2.php} response from {@code city} into filtered Feed entries. */
+    static PogoFeedData.Snapshot parseFeedPokemon(City city, String body, PogoFeedFilters f, double centerLat, double centerLon,
                                                   double radiusKm, long nowUnixMs, JSONObject speciesNames) throws RequestException {
         JSONArray arr = requireArray(body, "pokemons");
-        if (arr == null) throw new RequestException("NYCPokeMap sent an unexpected response.", 0, 0);
+        if (arr == null) throw new RequestException(city.label + " sent an unexpected response.", 0, 0);
         Set<Integer> allowedSpecies = null;
         if (!f.hasBulkTargets() && PogoFeedFilters.MODE_ALLOWLIST.equals(f.getSpeciesMode()) && !f.getSpeciesList().isEmpty()) {
             allowedSpecies = new HashSet<>(f.getSpeciesList());
         }
-        boolean filterRadius = radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(centerLat, centerLon);
+        boolean filterRadius = radiusKm > 0 && Double.isFinite(radiusKm) && city.inBounds(centerLat, centerLon);
         double maxMeters = radiusKm * 1000.0;
         List<PogoFeedData.Entry> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < arr.length() && out.size() < PogoFeedData.MAX_ENTRIES; i++) {
-            Spawn sp = Spawn.parse(arr.optJSONObject(i), nowUnixMs, true);
+            Spawn sp = Spawn.parse(city, arr.optJSONObject(i), nowUnixMs, true);
             if (sp == null) continue;
             if (filterRadius && NearbyData.distanceMeters(centerLat, centerLon, sp.lat, sp.lon) > maxMeters) continue;
             if (f.hasBulkTargets()) {
@@ -410,7 +505,7 @@ final class NycPokeMapClient {
                 }
                 if (!matchesLevelSize(f, sp.level, sp.size)) continue;
             }
-            String id = syntheticId(sp.dex, sp.lat, sp.lon, sp.exp);
+            String id = syntheticId(city, sp.dex, sp.lat, sp.lon, sp.exp);
             if (!seen.add(id)) continue;
             String name = speciesLabel(speciesNames, sp.dex);
             List<String> parts = new ArrayList<>();
@@ -419,7 +514,7 @@ final class NycPokeMapClient {
             if (sp.hasIvs) parts.add(sp.a + "/" + sp.d + "/" + sp.s);
             if (sp.disguise > 0) parts.add("Disguise: " + speciesLabel(speciesNames, sp.disguise));
             if (sp.mighty == 1) parts.add("Mighty");
-            parts.add("NYC");
+            parts.add(city.tag);
             PogoFeedData.Attrs attrs = new PogoFeedData.Attrs(sp.form, sp.costume, sp.gender, sp.size, sp.a, sp.d, sp.s, -1, -1, -1);
             out.add(new PogoFeedData.Entry(id, PogoFeedData.Kind.POKEMON, name, join(parts, " \u00b7 "),
                 sp.lat, sp.lon, sp.dex, sp.cp, sp.level, sp.ivPct, sp.exp, sp.hasStats, 0, 0L, false, false, attrs));
@@ -427,27 +522,28 @@ final class NycPokeMapClient {
         return new PogoFeedData.Snapshot(out, nowUnixMs, FEED_REFRESH_SECONDS, "");
     }
 
-    /** Parses {@code raids.php} into filtered Feed raid entries. */
-    static PogoFeedData.Snapshot parseFeedRaids(String body, JSONObject spec, double centerLat, double centerLon,
+    /** Parses {@code raids.php} from {@code city} into filtered Feed raid entries. */
+    static PogoFeedData.Snapshot parseFeedRaids(City city, String body, JSONObject spec, double centerLat, double centerLon,
                                                 double radiusKm, long nowUnixMs, JSONObject speciesNames) throws RequestException {
         JSONArray arr = requireArray(body, "raids");
-        if (arr == null) throw new RequestException("NYCPokeMap sent an unexpected raids response.", 0, 0);
+        if (arr == null) throw new RequestException(city.label + " sent an unexpected raids response.", 0, 0);
         Set<Integer> wantedTiers = intSet(spec == null ? null : spec.optJSONArray("tiers"));
         Set<Integer> wantedBosses = bossSet(spec == null ? null : spec.optJSONArray("bosses"));
         boolean filterByBoss = spec != null && "boss".equals(spec.optString("filter_by", "tier"));
         String exMode = spec == null ? "all" : spec.optString("exclusive_mode", "all");
         String statusFilter = spec == null ? "active" : spec.optString("status", "");
-        boolean filterRadius = radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(centerLat, centerLon);
+        boolean filterRadius = radiusKm > 0 && Double.isFinite(radiusKm) && city.inBounds(centerLat, centerLon);
         double maxMeters = radiusKm * 1000.0;
 
         List<PogoFeedData.Entry> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        String prefix = city.tag.toLowerCase(Locale.ROOT) + "-raid";
         for (int i = 0; i < arr.length() && out.size() < PogoFeedData.MAX_ENTRIES; i++) {
             JSONObject r = arr.optJSONObject(i);
             if (r == null) continue;
             Double la = numField(r.opt("lat")), lo = numField(r.opt("lng"));
             Integer level = boundedInt(r.opt("level"), 1, 20);
-            if (la == null || lo == null || !inNyc(la, lo) || level == null) continue;
+            if (la == null || lo == null || !city.inBounds(la, lo) || level == null) continue;
             if (filterRadius && NearbyData.distanceMeters(centerLat, centerLon, la, lo) > maxMeters) continue;
             long end = expiryMs(r.opt("raid_end"), nowUnixMs, MAX_RAID_AHEAD_MS);
             if (end <= nowUnixMs) continue;
@@ -463,7 +559,7 @@ final class NycPokeMapClient {
                 if (!wantedBosses.isEmpty() && (egg || !wantedBosses.contains(boss))) continue;
             } else if (!wantedTiers.isEmpty() && !wantedTiers.contains(level)) continue;
 
-            String id = String.format(Locale.ROOT, "nyc-raid:%d:%.6f,%.6f:%d", level, la, lo, end);
+            String id = String.format(Locale.ROOT, "%s:%d:%.6f,%.6f:%d", prefix, level, la, lo, end);
             if (!seen.add(id)) continue;
             int cp = boundedInt(r.opt("cp"), 1, 999999) != null ? intOr(r.opt("cp"), -1) : -1;
             int team = Math.max(0, Math.min(3, intOr(r.opt("team"), 0)));
@@ -475,7 +571,7 @@ final class NycPokeMapClient {
             if (ex) parts.add("EX");
             String gym = cleanText(r.optString("gym_name", ""), 72);
             if (!gym.isEmpty()) parts.add(gym);
-            parts.add("NYC");
+            parts.add(city.tag);
             out.add(new PogoFeedData.Entry(id, PogoFeedData.Kind.RAID, name, join(parts, " \u00b7 "),
                 la, lo, egg ? -1 : boss, cp, level, -1, end, false, team, egg ? start : 0L, !egg, false, PogoFeedData.Attrs.UNKNOWN));
         }
@@ -508,8 +604,8 @@ final class NycPokeMapClient {
         return ms;
     }
 
-    private static String syntheticId(int dex, double lat, double lon, long expMs) {
-        return String.format(Locale.ROOT, "nyc:%d:%.6f,%.6f:%d", dex, lat, lon, expMs);
+    private static String syntheticId(City city, int dex, double lat, double lon, long expMs) {
+        return String.format(Locale.ROOT, "%s:%d:%.6f,%.6f:%d", city.tag.toLowerCase(Locale.ROOT), dex, lat, lon, expMs);
     }
 
     private static String speciesLabel(JSONObject names, int dex) {
@@ -570,25 +666,26 @@ final class NycPokeMapClient {
 
     // ------------------------------------------------------------------ NearbyProvider adapter
 
-    /** NYC-only Nearby enrichment adapter; idle and makes 0 requests outside NYC bounds. */
+    /** Multi-city Nearby enrichment adapter (NYC/SYD/SG/VAN/LON); idle with 0 requests elsewhere. */
     static final class NearbyAdapter implements NearbyProvider {
         private final NycPokeMapClient client = new NycPokeMapClient();
 
         public String name() { return NAME; }
         public boolean networked() { return true; }
         public NearbyData.Capabilities capabilities() { return new NearbyData.Capabilities(false, false); }
-        public boolean readyAt(double lat, double lon) { return inNyc(lat, lon); }
-        public String notReadyReason() { return "NYC only"; }
+        public boolean readyAt(double lat, double lon) { return City.forPosition(lat, lon) != null; }
+        public String notReadyReason() { return "NYC/SYD/SG/VAN/LON only"; }
         public long minIntervalMs() { return MIN_REQUEST_GAP_MS; }
         public boolean refreshOnMove() { return false; }
         public void cancel() { client.cancel(); }
 
         public NearbyData.ProviderSnapshot fetch(long generation, double lat, double lon, double radiusKm,
                                                  List<NearbyData.NativeRow> natives, long nowUnixMs, long nowMonotonicMs) throws Exception {
-            if (!inNyc(lat, lon)) throw new Failure("NYC only", 0, 0);
+            City city = City.forPosition(lat, lon);
+            if (city == null) throw new Failure(notReadyReason(), 0, 0);
             try {
-                String body = client.getRespectful(NEARBY_LIMITER, Endpoint.POKEMON, nearbyUrl(lat, lon, radiusKm, nowUnixMs));
-                return parseNearby(body, generation, nowUnixMs, nowMonotonicMs, lat, lon, radiusKm);
+                String body = client.getRespectful(city, city.nearbyLimiter, Endpoint.POKEMON, city.nearbyUrl(lat, lon, radiusKm, nowUnixMs));
+                return parseNearby(city, body, generation, nowUnixMs, nowMonotonicMs, lat, lon, radiusKm);
             } catch (RequestException e) {
                 throw new Failure(e.getMessage(), e.status, e.retryAfterMs);
             }
