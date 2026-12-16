@@ -207,7 +207,7 @@ final class SettingsSearch {
 
         put(DESCRIPTIONS, "Quick spin", "Spin PokéStops automatically.");
         put(DESCRIPTIONS, "Area spin", "Tap a PokéStop to spin it and every PokéStop in range, without opening it.");
-        put(DESCRIPTIONS, "Show rewards", "The game's item bubbles over tapped stops and its Stardust and Candy toasts after catches on the map.");
+        put(DESCRIPTIONS, "Show rewards", "The game's item bubbles over tapped stops and its Stardust and Candy toasts after map and Autopilot catches.");
         put(DESCRIPTIONS, "Auto Lucky Egg", "Use a Lucky Egg whenever none is active.");
         put(DESCRIPTIONS, "Auto Star Piece", "Use a Star Piece whenever none is active.");
         put(DESCRIPTIONS, "Auto-transfer items", "Trim inventory items down to limits you choose.");

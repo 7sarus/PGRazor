@@ -70,7 +70,7 @@ void catch_reward(void* response,void* target);  // below: needs map_event
 
 #include "map_auto_throw_controller.inc"
 
-// Show rewards: what the catches on the map gave (the game's caught screen, which shows it, never opens). Each catch
+// Show rewards: what map and Autopilot catches gave (the game's caught screen, which shows it, never opens). Each catch
 // shows the game's own reward toasts; any catch whose toasts failed goes in one pop-up per run of catches, sent once
 // none is still catching (RewardToast in Java).
 PgrRewards catch_rewards;
@@ -199,6 +199,12 @@ void rewards_flush(){
 }
 
 }  // namespace
+
+// Autopilot catches share the same Show rewards preference and native reward presentation as map catches.
+extern "C" void pgr_map_catch_reward(void* response,void* target){
+    if(!boot_ready||!response||owner!=uint64_t(gettid()))return;
+    try{catch_reward(response,target);}catch(...){}
+}
 
 // auto_raid.cpp: true once for the encounter of a Pokemon held open on the map within the last minute; Auto
 // throw leaves that encounter to the player. Owner thread only; the root is released either way.

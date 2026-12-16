@@ -25,6 +25,7 @@
 
 // Live map catch and encounter records (auto_raid.cpp); weak so harnesses without them still link.
 extern "C" void pgr_catch_record(void *response, void *target, const char *kind) __attribute__((weak));
+extern "C" void pgr_map_catch_reward(void *response, void *target) __attribute__((weak));
 extern "C" void pgr_encounter_record_map(void *target, void *pokemon) __attribute__((weak));
 #include <map>
 #include <algorithm>
@@ -840,6 +841,7 @@ void tickPending(const PgrVgpControllerTick *in, PgrVgpControllerOut *o, uint64_
   if (isCatch && success) {
     void *target = rootGet(cur->target);
     if (pgr_catch_record && value) pgr_catch_record(rootGet(value), target, nullptr);
+    if (pgr_map_catch_reward && value) pgr_map_catch_reward(rootGet(value), target);
     const PgrVgpIncense *kind = pgr_vgp_kind_where([&](void *k) { return exactClass(target, k); });
     void *destroy = kind ? kind->m_destroy
                          : exactClass(target, cfg.class_wild) ? g_pgr_vgp_wild_destroy.load(std::memory_order_acquire) : nullptr;
