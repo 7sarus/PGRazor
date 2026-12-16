@@ -781,6 +781,11 @@ public final class PogoFeedDialog {
 
         private String pokemonSummary(PogoFeedFilters f) {
             List<String> p = new ArrayList<>();
+            if (f.hasBulkTargets()) {
+                p.add("Bulk " + f.getBulkTargets().size() + " (" + f.bulkSearchGroups().size() + " IVs)");
+                if (f.isShinyOnly()) p.add("Shiny");
+                return PogoFeedModes.join(p, " · ");
+            }
             if (f.hasExactIv()) p.add("IV " + f.getExactIv());
             else if (f.getMinIv() > 0 || f.getMaxIv() < 100) p.add(f.getMinIv() + (f.getMaxIv() < 100 ? "–" + f.getMaxIv() : "+") + "% IV");
             if (f.isShowPvpGreat() || f.isShowPvpUltra()) p.add((f.isShowPvpGreat() ? "GL" : "") + (f.isShowPvpGreat() && f.isShowPvpUltra() ? "+" : "") + (f.isShowPvpUltra() ? "UL" : ""));
@@ -992,6 +997,30 @@ public final class PogoFeedDialog {
             NEW_IDS.clear(); // the NEW tag lasts until the next refresh
             updateStatus();
 
+            final List<PogoFeedFilters> bulkRuns = PogoFeedClient.bulkSearchPlan(f);
+            if (!bulkRuns.isEmpty()) {
+                net.execute(() -> {
+                    for (int i = 0; i < bulkRuns.size(); i++) {
+                        final PogoFeedFilters gf = bulkRuns.get(i);
+                        final boolean last = i == bulkRuns.size() - 1;
+                        final String tag = "bulk:" + (i + 1) + "/" + bulkRuns.size() + ":" + gf.getExactIv();
+                        try {
+                            if (i > 0) Thread.sleep(SEARCH_GAP_MS);
+                            PogoFeedData.Snapshot snap = client.fetch(lat, lon, radiusKm, gf);
+                            main.post(() -> onSnapshot(g, snap, last, tag));
+                        } catch (InterruptedException ie) {
+                            return; // dialog closed
+                        } catch (PogoFeedClient.FeedException fe) {
+                            main.post(() -> onFetchError(g, fe.status, fe.retryAfterMs, safeMessage(fe, "Search failed.")));
+                            return;
+                        } catch (Exception e) {
+                            main.post(() -> onFetchError(g, 0, 0, "Could not read the search results."));
+                            return;
+                        }
+                    }
+                });
+                return;
+            }
             // With PvP leagues selected (and a max rank), each league is searched one by one and its
             // results are merged into the feed as soon as they arrive; otherwise one normal search.
             // Order: IV search (priority, when IV/level filters are set) → Great League → Ultra League.
@@ -1096,7 +1125,14 @@ public final class PogoFeedDialog {
             MODE_UPDATED.put(PogoFeedModes.Mode.POKEMON, snap != null && snap.fetchedAt > 0 ? snap.fetchedAt : now);
             if (mode != PogoFeedModes.Mode.POKEMON) return;
             note = snap != null && snap.note != null ? snap.note : "";
-            if (league != null) note = ("iv".equals(league) ? "IV search"
+            if (league != null && league.startsWith("bulk:")) {
+                String[] parts = league.split(":", 3);
+                String step = parts.length > 1 ? parts[1] : "";
+                String iv = parts.length > 2 ? parts[2] : "";
+                note = "Bulk " + step + " (" + iv + "): +" + added + " new"
+                        + (last ? "" : " · next search in 10s")
+                        + (note.isEmpty() ? "" : "\n" + note);
+            } else if (league != null) note = ("iv".equals(league) ? "IV search"
                     : PogoFeedClient.LEAGUE_ULTRA.equals(league) ? "Ultra League" : "Great League")
                     + ": +" + added + " new" + (last ? "" : " · next search in 10s")
                     + (note.isEmpty() ? "" : "\n" + note);

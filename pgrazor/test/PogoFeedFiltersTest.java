@@ -136,6 +136,83 @@ public final class PogoFeedFiltersTest {
         expectReject(new JSONObject().put("exact_iv", 100), "exact_iv given a number");
         expectReject(new JSONObject().put("exact_iv", true), "exact_iv given a boolean");
 
+        // --- bulk_targets CSV parsing, grouping, round-trip, and boundary rejections ---
+        JSONObject names = new JSONObject()
+                .put("29", "Nidoran\u2640")
+                .put("32", "Nidoran\u2642")
+                .put("122", "Mr. Mime")
+                .put("184", "Azumarill")
+                .put("258", "Mudkip")
+                .put("333", "Swablu")
+                .put("669", "Flab\u00e9b\u00e9");
+
+        check(PogoFeedFilters.parseBulkCsv("", names).isEmpty(), "empty CSV gives 0 rules");
+        check(PogoFeedFilters.parseBulkCsv("pokemon,a/d/s\r\n   \r\n", names).isEmpty(), "header-only CSV gives 0 rules");
+
+        String csv = "pokemon,a/d/s\r\n"
+                + "Mudkip, 0/14/14\r\n"
+                + "Azumarill,0/15/15\r\n"
+                + "Swablu,0/14/14\r\n"
+                + "#258,0/14/14\r\n"
+                + "258,0/15/15\r\n"
+                + "\"Mr. Mime\",\"X/15/15\"\r\n"
+                + "Flabebe,0/15/15\r\n"
+                + "Nidoran\u2640,0/15/15\r\n"
+                + "Nidoran\u2642,0/15/15\r\n";
+        java.util.List<PogoFeedFilters.BulkTarget> targets = PogoFeedFilters.parseBulkCsv(csv, names);
+        check(targets.size() == 8, "dedupes identical (258,0/14/14) while keeping multiple IVs for same species");
+        check(targets.get(0).speciesId == 258 && "0/14/14".equals(targets.get(0).exactIv), "first target Mudkip 0/14/14");
+        check(targets.get(4).speciesId == 122 && "x/15/15".equals(targets.get(4).exactIv), "quoted Mr. Mime normalizes");
+        check(targets.get(5).speciesId == 669 && targets.get(6).speciesId == 29 && targets.get(7).speciesId == 32,
+                "accents and gender symbols resolve");
+
+        JSONObject withBulk = new JSONObject()
+                .put("min_level", 15).put("max_level", 40).put("shiny_only", true)
+                .put("bulk_targets", PogoFeedFilters.bulkTargetsToJson(targets));
+        PogoFeedFilters bulkFilters = PogoFeedFilters.fromJson(withBulk);
+        check(bulkFilters.hasBulkTargets() && bulkFilters.getBulkTargets().size() == 8, "fromJson preserves bulk_targets");
+        check(bulkFilters.toViewportJson().length() == 21 && !bulkFilters.toViewportJson().has("bulk_targets"),
+                "viewport json still keeps exact 21 wire keys");
+        PogoFeedFilters roundTripBulk = PogoFeedFilters.fromJson(bulkFilters.toStoredJson());
+        check(roundTripBulk.getBulkTargets().size() == 8, "toStoredJson round-trips bulk_targets");
+
+        java.util.List<PogoFeedFilters> groups = bulkFilters.bulkSearchGroups();
+        check(groups.size() == 3, "8 targets collapse into 3 distinct IV search groups");
+        check("0/14/14".equals(groups.get(0).getExactIv())
+                && groups.get(0).getSpeciesList().equals(java.util.Arrays.asList(258, 333))
+                && PogoFeedFilters.MODE_ALLOWLIST.equals(groups.get(0).getSpeciesMode())
+                && groups.get(0).getMinLevel() == 15 && groups.get(0).getMaxLevel() == 40 && groups.get(0).isShinyOnly(),
+                "0/14/14 group carries species allowlist and level/shiny flags");
+        check("0/15/15".equals(groups.get(1).getExactIv())
+                && groups.get(1).getSpeciesList().equals(java.util.Arrays.asList(184, 258, 669, 29, 32)),
+                "0/15/15 group preserves order");
+        check("x/15/15".equals(groups.get(2).getExactIv())
+                && groups.get(2).getSpeciesList().equals(java.util.Arrays.asList(122)),
+                "x/15/15 group carries Mr. Mime");
+
+        String formatted = PogoFeedFilters.formatBulkCsv(targets, names);
+        check(PogoFeedFilters.parseBulkCsv(formatted, names).size() == 8, "formatBulkCsv round-trips through parseBulkCsv");
+
+        StringBuilder atCap = new StringBuilder();
+        for (int i = 1; i <= PogoFeedFilters.MAX_BULK_TARGETS; i++) atCap.append(i).append(",0/15/15\n");
+        check(PogoFeedFilters.parseBulkCsv(atCap.toString(), names).size() == PogoFeedFilters.MAX_BULK_TARGETS, "max bulk cap accepted");
+        atCap.append("201,0/15/15\n");
+        boolean rejectedCap = false;
+        try { PogoFeedFilters.parseBulkCsv(atCap.toString(), names); } catch (IllegalArgumentException e) { rejectedCap = true; }
+        check(rejectedCap, "bulk CSV above MAX_BULK_TARGETS rejected");
+
+        for (String badCsv : new String[]{
+                "Mudkip", "Mudkip,0/15/15,extra", "\"Mudkip,0/15/15", "Missingno,0/15/15",
+                "0,0/15/15", "1026,0/15/15", "Mudkip,16/0/0", "Mudkip,100",
+                "Mudkip,0/\t15/15", "Mudkip,0/15/15\u0001"}) {
+            boolean rejected = false;
+            try { PogoFeedFilters.parseBulkCsv(badCsv, names); } catch (IllegalArgumentException e) { rejected = true; }
+            check(rejected, "bad bulk CSV rejected: " + badCsv);
+        }
+        expectReject(new JSONObject().put("bulk_targets", "not-array"), "bulk_targets not array");
+        expectReject(new JSONObject().put("bulk_targets", new JSONArray().put(new JSONObject().put("species_id", 0).put("exact_iv", "0/15/15"))), "bulk_targets id 0");
+        expectReject(new JSONObject().put("bulk_targets", new JSONArray().put(new JSONObject().put("species_id", 258).put("exact_iv", ""))), "bulk_targets empty iv");
+
         System.out.println("PASS: live feed filters defaults, validation, de-duplication and 21/8-key serialisation");
     }
 }

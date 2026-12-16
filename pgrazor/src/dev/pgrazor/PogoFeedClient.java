@@ -200,9 +200,14 @@ public final class PogoFeedClient {
         return new PogoFeedData.Snapshot(kept, snap.fetchedAt, snap.refreshSeconds, snap.note);
     }
 
-    /** True when the Stats filters (exact IV, IV% or level range) narrow the search. */
+    /** True when the Stats filters (bulk CSV, exact IV, IV% or level range) narrow the search. */
     public static boolean hasStatsCriteria(PogoFeedFilters f) {
-        return f != null && (f.hasExactIv() || f.getMinIv() > 0 || f.getMaxIv() < 100 || f.getMinLevel() > 0 || f.getMaxLevel() < 50);
+        return f != null && (f.hasBulkTargets() || f.hasExactIv() || f.getMinIv() > 0 || f.getMaxIv() < 100 || f.getMinLevel() > 0 || f.getMaxLevel() < 50);
+    }
+
+    /** Per-IV search plan when bulk CSV targets are set; empty when single-filter mode applies. */
+    public static List<PogoFeedFilters> bulkSearchPlan(PogoFeedFilters f) {
+        return f != null && f.hasBulkTargets() ? f.bulkSearchGroups() : java.util.Collections.<PogoFeedFilters>emptyList();
     }
 
     /**

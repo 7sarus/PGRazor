@@ -70,10 +70,11 @@ public final class PogoFeedFilterDialog {
         private LinearLayout content;   // repopulated on Reset / preset apply
         private TextView status;
         private final List<NumField> numbers = new ArrayList<>();
-        private EditText exactIvField;
+        private EditText exactIvField, bulkCsvField;
         private Button speciesButton;   // "Choose species (N)"; label refreshed on change
         private Button[] speciesModeButtons;
         private String editingPreset;   // PGRazorX: the saved preset being edited (Edit in Saved presets), or null
+        private String bulkError;
 
         Editor(Activity activity, Context ui, boolean myShinies, JSONObject working,
                JSONObject speciesNames, SharedPreferences prefs, DialogSink sink, ApplyHandler onApply) {
@@ -117,6 +118,8 @@ public final class PogoFeedFilterDialog {
             content.removeAllViews();
             numbers.clear();
             exactIvField = null;
+            bulkCsvField = null;
+            bulkError = null;
             speciesButton = null; speciesModeButtons = null;
 
             status = label("", 12);
@@ -130,6 +133,7 @@ public final class PogoFeedFilterDialog {
                 sizeSection();
             } else {
                 presetsSection();
+                bulkSection();
                 generalSection();
                 ivLevelSection();
                 alwaysShowSection();
@@ -139,7 +143,42 @@ public final class PogoFeedFilterDialog {
                 shiniesSection();
             }
             FeedTheme.style(content); FeedTheme.styleGameButtons(content);
+            refreshExactIvState();
             refreshSpeciesMode();
+        }
+
+        private void bulkSection() {
+            header("Bulk CSV (pokemon, a/d/s)");
+            EditText field = new EditText(ui);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setMinLines(3);
+            field.setMaxLines(6);
+            field.setGravity(Gravity.TOP | Gravity.START);
+            field.setVerticalScrollBarEnabled(true);
+            field.setHint("Mudkip,0/14/14\nAzumarill,0/15/15");
+            try {
+                field.setText(PogoFeedFilters.formatBulkCsv(PogoFeedFilters.fromJson(working).getBulkTargets(), speciesNames));
+            } catch (JSONException ignored) { }
+            field.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    refreshExactIvState();
+                    refreshSpeciesMode();
+                }
+                public void afterTextChanged(android.text.Editable s) {}
+            });
+            content.addView(field, new LinearLayout.LayoutParams(-1, -2));
+            bulkCsvField = field;
+            Button clear = button("Clear CSV");
+            clear.setOnClickListener(v -> {
+                if (bulkCsvField != null) bulkCsvField.setText("");
+                bulkError = null;
+                put("bulk_targets", new JSONArray());
+                refreshExactIvState();
+                refreshSpeciesMode();
+            });
+            content.addView(clear, new LinearLayout.LayoutParams(-1, dp(40)));
+            content.addView(caption("2 columns per line: Pokémon name or dex #, a/d/s (0–15 or x). Optional header row. Searches grouped by IV; overrides Exact IV & Species while set."));
         }
 
         private void generalSection() {
@@ -236,6 +275,7 @@ public final class PogoFeedFilterDialog {
         /** Validates the working filters and stores them under {@code n}; false (with a toast) when it cannot. */
         private boolean savePreset(JSONObject presets, String n) {
             collectNumbers();
+            if (bulkError != null) { toast(bulkError); return false; }
             try {
                 JSONObject validated = PogoFeedFilters.fromJson(working).toStoredJson();
                 JSONObject next = new JSONObject(presets.toString()); next.put(n, validated);
@@ -250,12 +290,17 @@ public final class PogoFeedFilterDialog {
 
         private void refreshSpeciesMode() {
             if (speciesModeButtons == null) return;
+            boolean bulk = hasBulkCsv();
             boolean allowlist = "allowlist".equals(working.optString("species_filter_mode", "off"));
             highlight(speciesModeButtons[0], !allowlist);
             highlight(speciesModeButtons[1], allowlist);
+            for (Button b : speciesModeButtons) {
+                b.setEnabled(!bulk);
+                b.setAlpha(bulk ? 0.45f : 1f);
+            }
             if (speciesButton != null) {
-                speciesButton.setEnabled(allowlist);
-                speciesButton.setAlpha(allowlist ? 1f : 0.5f);
+                speciesButton.setEnabled(!bulk && allowlist);
+                speciesButton.setAlpha(!bulk && allowlist ? 1f : 0.45f);
             }
             refreshSpeciesButton();
         }
@@ -271,6 +316,7 @@ public final class PogoFeedFilterDialog {
 
         private void onApplyClicked() {
             collectNumbers();
+            if (bulkError != null) { status.setText(bulkError); return; }
             if (onApply != null && onApply.apply(working)) { dialog.dismiss(); return; }
             if (exactIvField != null && ShundoPacing.normalizeExactIv(exactIvField.getText().toString()) == null)
                 status.setText("Exact IV must be a/d/s using 0–15 or x (e.g. 0/15/15 or x/15/x), or blank.");
@@ -295,6 +341,15 @@ public final class PogoFeedFilterDialog {
 
         /** Reads every numeric field into the working copy, clamped to its allowed range. */
         private void collectNumbers() {
+            bulkError = null;
+            if (bulkCsvField != null) {
+                try {
+                    List<PogoFeedFilters.BulkTarget> parsed = PogoFeedFilters.parseBulkCsv(bulkCsvField.getText().toString(), speciesNames);
+                    put("bulk_targets", PogoFeedFilters.bulkTargetsToJson(parsed));
+                } catch (IllegalArgumentException | JSONException e) {
+                    bulkError = e.getMessage() != null ? e.getMessage() : "Invalid bulk CSV.";
+                }
+            }
             if (exactIvField != null) put("exact_iv", exactIvField.getText().toString().trim());
             for (NumField f : numbers) {
                 int current = working.optInt(f.key, f.min);
@@ -508,8 +563,17 @@ public final class PogoFeedFilterDialog {
             return row;
         }
 
+        private boolean hasBulkCsv() {
+            return bulkCsvField != null && !bulkCsvField.getText().toString().trim().isEmpty();
+        }
+
         private void refreshExactIvState() {
-            boolean hasExact = exactIvField != null && !exactIvField.getText().toString().trim().isEmpty();
+            boolean bulk = hasBulkCsv();
+            boolean hasExact = bulk || (exactIvField != null && !exactIvField.getText().toString().trim().isEmpty());
+            if (exactIvField != null) {
+                exactIvField.setEnabled(!bulk);
+                exactIvField.setAlpha(bulk ? 0.45f : 1f);
+            }
             for (NumField f : numbers) {
                 if ("min_iv".equals(f.key) || "max_iv".equals(f.key)) {
                     f.view.setEnabled(!hasExact);

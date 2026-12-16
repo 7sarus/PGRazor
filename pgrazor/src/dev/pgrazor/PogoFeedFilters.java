@@ -1,9 +1,13 @@
 package dev.pgrazor;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -32,9 +36,26 @@ public final class PogoFeedFilters {
     /** App-side guard rails for the PvP rank cap (not a claim about the service's own limits). */
     public static final int MIN_PVP_RANK = 1;
     public static final int MAX_PVP_RANK = 100000;
+    public static final int MAX_BULK_TARGETS = 200;
     private static final int DEFAULT_PVP_MAX_RANK = 10;
     private static final int IV_MIN = 0, IV_MAX = 100;
     private static final int LEVEL_MIN = 0, LEVEL_MAX = 50;
+
+    /** One (speciesId, exactIv) pair parsed from a 2-column bulk CSV (pokemon,a/d/s). */
+    public static final class BulkTarget {
+        public final int speciesId;
+        public final String exactIv;
+
+        public BulkTarget(int speciesId, String exactIv) {
+            if (speciesId < 1 || speciesId > MAX_SPECIES_ID)
+                throw new IllegalArgumentException("Species id out of range: " + speciesId);
+            String norm = ShundoPacing.normalizeExactIv(exactIv);
+            if (norm == null || norm.isEmpty())
+                throw new IllegalArgumentException("Exact IV must be a/d/s (0-15 or x).");
+            this.speciesId = speciesId;
+            this.exactIv = norm;
+        }
+    }
 
     private final boolean showAll;
     private final int minIv, maxIv, minLevel, maxLevel;
@@ -47,12 +68,13 @@ public final class PogoFeedFilters {
     private final boolean showMyShinies, shinyOnly, showMyBackgrounds, backgroundOnly;
     private final String exactIv;
     private final int[] exactIvPattern;
+    private final List<BulkTarget> bulkTargets;
 
     /** Broad/off defaults: nothing filtered out, every "always show" and feature toggle disabled. */
     public PogoFeedFilters() {
         this(false, IV_MIN, IV_MAX, LEVEL_MIN, LEVEL_MAX, false, false, false, false, false, false,
                 MODE_OFF, Collections.<Integer>emptyList(), false, false, false, DEFAULT_PVP_MAX_RANK,
-                false, false, false, false, "");
+                false, false, false, false, "", Collections.<BulkTarget>emptyList());
     }
 
     private PogoFeedFilters(boolean showAll, int minIv, int maxIv, int minLevel, int maxLevel,
@@ -60,7 +82,8 @@ public final class PogoFeedFilters {
                             boolean alwaysShowSize, boolean filterXxs, boolean filterXxl, String speciesMode,
                             List<Integer> speciesList, boolean showPvpGreat, boolean showPvpUltra,
                             boolean showPvpLittle, int pvpMaxRank, boolean showMyShinies, boolean shinyOnly,
-                            boolean showMyBackgrounds, boolean backgroundOnly, String exactIv) {
+                            boolean showMyBackgrounds, boolean backgroundOnly, String exactIv,
+                            List<BulkTarget> bulkTargets) {
         this.showAll = showAll;
         this.minIv = minIv;
         this.maxIv = maxIv;
@@ -84,6 +107,9 @@ public final class PogoFeedFilters {
         this.backgroundOnly = backgroundOnly;
         this.exactIv = exactIv == null ? "" : exactIv;
         this.exactIvPattern = this.exactIv.isEmpty() ? null : ShundoPacing.parseExactIv(this.exactIv);
+        this.bulkTargets = bulkTargets == null || bulkTargets.isEmpty()
+                ? Collections.<BulkTarget>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(bulkTargets));
     }
 
     /**
@@ -98,7 +124,7 @@ public final class PogoFeedFilters {
                 false, false, allow ? MODE_ALLOWLIST : MODE_OFF,
                 allow ? speciesIds : Collections.<Integer>emptyList(),
                 false, false, false, DEFAULT_PVP_MAX_RANK, false, false, false, false,
-                exactIv == null ? "" : exactIv);
+                exactIv == null ? "" : exactIv, Collections.<BulkTarget>emptyList());
     }
 
     /**
@@ -135,16 +161,17 @@ public final class PogoFeedFilters {
         boolean showMyBackgrounds = boolField(o, "show_my_backgrounds", false);
         boolean backgroundOnly = boolField(o, "background_only", false);
         String exactIv = exactIvField(o);
+        List<BulkTarget> bulkTargets = bulkTargetsField(o);
 
         return new PogoFeedFilters(showAll, minIv, maxIv, minLevel, maxLevel, alwaysShowPerfect,
                 alwaysShowZero, alwaysShowRare, alwaysShowSize, filterXxs, filterXxl, speciesMode,
                 speciesList, showPvpGreat, showPvpUltra, showPvpLittle, pvpMaxRank, showMyShinies,
-                shinyOnly, showMyBackgrounds, backgroundOnly, exactIv);
+                shinyOnly, showMyBackgrounds, backgroundOnly, exactIv, bulkTargets);
     }
 
-    /** Stored filter copy: the 21 viewport keys plus PGRazor's {@code exact_iv} pattern. */
+    /** Stored filter copy: the 21 viewport keys plus PGRazor's {@code exact_iv} and {@code bulk_targets}. */
     public JSONObject toStoredJson() throws JSONException {
-        return toViewportJson().put("exact_iv", exactIv);
+        return toViewportJson().put("exact_iv", exactIv).put("bulk_targets", bulkTargetsToJson(bulkTargets));
     }
 
     /** Full 21-key display-filter object for {@code POST /api/map/viewport}. */
@@ -204,8 +231,195 @@ public final class PogoFeedFilters {
     public List<Integer> getSpeciesList() { return speciesList; }
     public String getExactIv() { return exactIv; }
     public boolean hasExactIv() { return !exactIv.isEmpty(); }
+    public List<BulkTarget> getBulkTargets() { return bulkTargets; }
+    public boolean hasBulkTargets() { return !bulkTargets.isEmpty(); }
     public boolean matchesExactIv(boolean hasStats, double iv, int atk, int def, int sta) {
         return exactIvPattern == null || ShundoPacing.exactIvMatches(exactIvPattern, hasStats, iv, atk, def, sta);
+    }
+
+    /**
+     * Groups bulk CSV rules by exact {@code a/d/s} pattern so each distinct IV runs one
+     * {@code /search} request across its species IDs while inheriting level/size/shiny/background flags.
+     */
+    public List<PogoFeedFilters> bulkSearchGroups() {
+        if (bulkTargets.isEmpty()) return Collections.emptyList();
+        Map<String, LinkedHashSet<Integer>> grouped = new LinkedHashMap<>();
+        for (BulkTarget target : bulkTargets) {
+            LinkedHashSet<Integer> ids = grouped.get(target.exactIv);
+            if (ids == null) {
+                ids = new LinkedHashSet<>();
+                grouped.put(target.exactIv, ids);
+            }
+            ids.add(target.speciesId);
+        }
+        List<PogoFeedFilters> out = new ArrayList<>(grouped.size());
+        for (Map.Entry<String, LinkedHashSet<Integer>> entry : grouped.entrySet()) {
+            out.add(new PogoFeedFilters(showAll, IV_MIN, IV_MAX, minLevel, maxLevel, alwaysShowPerfect,
+                    alwaysShowZero, alwaysShowRare, alwaysShowSize, filterXxs, filterXxl,
+                    MODE_ALLOWLIST, new ArrayList<>(entry.getValue()), false, false, false,
+                    DEFAULT_PVP_MAX_RANK, showMyShinies, shinyOnly, showMyBackgrounds,
+                    backgroundOnly, entry.getKey(), Collections.<BulkTarget>emptyList()));
+        }
+        return out;
+    }
+
+    /** Parses a 2-column CSV ({@code pokemon,a/d/s}); blank text yields an empty list. */
+    public static List<BulkTarget> parseBulkCsv(String csv, JSONObject speciesNames) {
+        if (csv == null || csv.trim().isEmpty()) return Collections.emptyList();
+        Map<String, Integer> byExact = new LinkedHashMap<>();
+        Map<String, Integer> byKey = new LinkedHashMap<>();
+        if (speciesNames != null) {
+            for (int id = 1; id <= MAX_SPECIES_ID; id++) {
+                String name = speciesNames.optString(String.valueOf(id), "");
+                if (name.isEmpty()) continue;
+                String exact = name.trim().toLowerCase(Locale.ROOT);
+                if (!byExact.containsKey(exact)) byExact.put(exact, id);
+                String key = normalizeSpeciesKey(name);
+                if (!key.isEmpty() && !byKey.containsKey(key)) byKey.put(key, id);
+            }
+        }
+        String[] lines = csv.split("\\r?\\n", -1);
+        List<BulkTarget> out = new ArrayList<>();
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        boolean sawContent = false;
+        for (int i = 0; i < lines.length; i++) {
+            String rawLine = lines[i];
+            String trimmed = rawLine.trim();
+            if (trimmed.isEmpty()) continue;
+            for (int c = 0; c < rawLine.length(); c++) {
+                if (rawLine.charAt(c) < 0x20 && rawLine.charAt(c) != '\t')
+                    throw new IllegalArgumentException("Line " + (i + 1) + ": invalid control character.");
+            }
+            String[] cols = splitCsvPair(trimmed, i + 1);
+            String col1 = cols[0].trim();
+            String col2 = cols[1].trim();
+            if (!sawContent && isHeaderRow(col1, col2)) {
+                sawContent = true;
+                continue;
+            }
+            sawContent = true;
+            if (col1.isEmpty()) throw new IllegalArgumentException("Line " + (i + 1) + ": missing Pokémon.");
+            int speciesId = resolveSpeciesId(col1, byExact, byKey, i + 1);
+            String normIv = ShundoPacing.normalizeExactIv(col2);
+            if (normIv == null || normIv.isEmpty())
+                throw new IllegalArgumentException("Line " + (i + 1) + ": invalid a/d/s '" + col2 + "' (use 0–15 or x).");
+            String dedupeKey = speciesId + ":" + normIv;
+            if (seen.add(dedupeKey)) {
+                if (out.size() >= MAX_BULK_TARGETS)
+                    throw new IllegalArgumentException("Bulk CSV supports at most " + MAX_BULK_TARGETS + " rows.");
+                out.add(new BulkTarget(speciesId, normIv));
+            }
+        }
+        return out;
+    }
+
+    public static String formatBulkCsv(List<BulkTarget> targets, JSONObject speciesNames) {
+        if (targets == null || targets.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < targets.size(); i++) {
+            BulkTarget t = targets.get(i);
+            if (i > 0) sb.append('\n');
+            String label = speciesNames != null ? speciesNames.optString(String.valueOf(t.speciesId), "") : "";
+            if (label.isEmpty()) label = String.valueOf(t.speciesId);
+            if (label.indexOf(',') >= 0 || label.indexOf('"') >= 0)
+                label = "\"" + label.replace("\"", "\"\"") + "\"";
+            sb.append(label).append(',').append(t.exactIv);
+        }
+        return sb.toString();
+    }
+
+    public static JSONArray bulkTargetsToJson(List<BulkTarget> targets) throws JSONException {
+        JSONArray arr = new JSONArray();
+        if (targets != null) {
+            for (BulkTarget t : targets) {
+                arr.put(new JSONObject().put("species_id", t.speciesId).put("exact_iv", t.exactIv));
+            }
+        }
+        return arr;
+    }
+
+    private static String[] splitCsvPair(String line, int lineNo) {
+        List<String> fields = new ArrayList<>(2);
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (ch == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    cur.append('"');
+                    i++;
+                } else if (!inQuotes && cur.length() != 0) {
+                    throw new IllegalArgumentException("Line " + lineNo + ": unexpected quote in CSV.");
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (ch == ',' && !inQuotes) {
+                fields.add(cur.toString());
+                cur.setLength(0);
+            } else {
+                if (!inQuotes && fields.size() > 0 && cur.length() == 0 && Character.isWhitespace(ch)) continue;
+                cur.append(ch);
+            }
+        }
+        if (inQuotes) throw new IllegalArgumentException("Line " + lineNo + ": unclosed quote.");
+        fields.add(cur.toString());
+        if (fields.size() != 2)
+            throw new IllegalArgumentException("Line " + lineNo + ": expected 2 columns (pokemon,a/d/s).");
+        return new String[]{fields.get(0), fields.get(1)};
+    }
+
+    private static boolean isHeaderRow(String col1, String col2) {
+        String lower = col1.toLowerCase(Locale.ROOT);
+        return ("pokemon".equals(lower) || "pokémon".equals(lower) || "species".equals(lower) || "name".equals(lower))
+                && ShundoPacing.normalizeExactIv(col2) == null;
+    }
+
+    private static int resolveSpeciesId(String raw, Map<String, Integer> byExact, Map<String, Integer> byKey, int lineNo) {
+        String num = raw.startsWith("#") ? raw.substring(1).trim() : raw;
+        boolean allDigits = !num.isEmpty();
+        for (int i = 0; i < num.length(); i++) {
+            if (num.charAt(i) < '0' || num.charAt(i) > '9') { allDigits = false; break; }
+        }
+        if (allDigits) {
+            try {
+                int id = Integer.parseInt(num);
+                if (id >= 1 && id <= MAX_SPECIES_ID) return id;
+            } catch (NumberFormatException ignored) {}
+            throw new IllegalArgumentException("Line " + lineNo + ": dex # must be 1.." + MAX_SPECIES_ID + ".");
+        }
+        Integer id = byExact.get(raw.toLowerCase(Locale.ROOT));
+        if (id == null) id = byKey.get(normalizeSpeciesKey(raw));
+        if (id == null) throw new IllegalArgumentException("Line " + lineNo + ": unknown Pokémon '" + raw + "'.");
+        return id;
+    }
+
+    private static String normalizeSpeciesKey(String name) {
+        String plain = name.replace("\u2640", "female").replace("\u2642", "male");
+        plain = Normalizer.normalize(plain, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static List<BulkTarget> bulkTargetsField(JSONObject o) throws JSONException {
+        String key = "bulk_targets";
+        if (!o.has(key) || o.isNull(key)) return Collections.emptyList();
+        Object v = o.get(key);
+        if (!(v instanceof JSONArray)) throw new JSONException("Filter 'bulk_targets' must be an array.");
+        JSONArray arr = (JSONArray) v;
+        if (arr.length() > MAX_BULK_TARGETS)
+            throw new JSONException("Filter 'bulk_targets' exceeds max " + MAX_BULK_TARGETS + ".");
+        List<BulkTarget> out = new ArrayList<>(arr.length());
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        for (int i = 0; i < arr.length(); i++) {
+            Object item = arr.get(i);
+            if (!(item instanceof JSONObject)) throw new JSONException("Filter 'bulk_targets' items must be objects.");
+            JSONObject obj = (JSONObject) item;
+            int id = intField(obj, "species_id", -1, 1, MAX_SPECIES_ID);
+            if (id < 1) throw new JSONException("Bulk target requires valid species_id.");
+            String iv = exactIvField(obj);
+            if (iv.isEmpty()) throw new JSONException("Bulk target requires exact_iv.");
+            if (seen.add(id + ":" + iv)) out.add(new BulkTarget(id, iv));
+        }
+        return out;
     }
 
     private JSONArray speciesJson() {
