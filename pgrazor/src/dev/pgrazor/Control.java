@@ -1974,7 +1974,6 @@ public final class Control {
                 if("error".equals(phase))eggPreviewStatus=o.optString("message","");else if("ready".equals(phase))eggPreviewStatus="";}
             catch(Exception ignored){}
         }
-        if("pokemon-dump".equals(kind))PokemonDumpSettings.publish(detail);
         if("storage-iv".equals(kind)){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);storageIvStatus="error".equals(o.optString("phase"))?o.optString("message",""):"";}
             catch(Exception ignored){}

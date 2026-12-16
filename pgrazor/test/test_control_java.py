@@ -157,7 +157,18 @@ public class Pad {public final android.app.Activity activity; public int release
     'dev/pgrazor/AreaRing.java': 'package dev.pgrazor; public final class AreaRing { public static void show(String detail){} public static void scooped(String detail){} }',
     'dev/pgrazor/LogActivity.java': 'package dev.pgrazor; public class LogActivity extends android.app.Activity {}',
     'dev/pgrazor/BatchEvolutionSettings.java': 'package dev.pgrazor; public final class BatchEvolutionSettings { public static String config(){return "1|0|0|Evolve";} public static boolean enabled(){return false;} public static void reset(){} public static void publish(String s){} }',
-    'dev/pgrazor/PokemonDumpSettings.java': 'package dev.pgrazor; public final class PokemonDumpSettings { public static String config(){return "";} public static void reset(){} public static void publish(String s){} }',
+    'dev/pgrazor/PokemonDumpSettings.java': 'package dev.pgrazor; public final class PokemonDumpSettings { public static int published; public static String last; public static String config(){return "";} public static void reset(){} public static void publish(String s){published++;last=s;} }',
+    'dev/pgrazor/ControlPokemonDumpEventTest.java': """package dev.pgrazor;
+public final class ControlPokemonDumpEventTest {
+ public static void main(String[] args) {
+  PokemonDumpSettings.published = 0; PokemonDumpSettings.last = null;
+  String payload = "{\\"token\\":42,\\"phase\\":\\"part\\",\\"index\\":0,\\"count\\":2,\\"pokemon\\":[]}";
+  Control.event("pokemon-dump", payload);
+  if (PokemonDumpSettings.published != 1 || !payload.equals(PokemonDumpSettings.last))
+   throw new AssertionError("expected single pokemon-dump publish, got " + PokemonDumpSettings.published);
+  System.out.println("PASS: single pokemon-dump dispatch");
+ }
+}""",
     'dev/pgrazor/AccountSwitcher.java': 'package dev.pgrazor; final class AccountSwitcher { static void reset(){} }',
     'dev/pgrazor/PipMode.java': 'package dev.pgrazor; final class PipMode { static boolean keeps(android.app.Activity activity){return false;} }',
     'dev/pgrazor/Trade.java': 'package dev.pgrazor; public final class Trade { public static String config(){return null;} public static void reset(){} public static void publish(String s){} }',
@@ -412,6 +423,10 @@ class ControlJavaTests(unittest.TestCase):
                                  capture_output=True, text=True, timeout=15)
             self.assertEqual(tap.returncode, 0, tap.stdout + tap.stderr)
             self.assertIn('PASS: map-tap mode 4', tap.stdout)
+            dump = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlPokemonDumpEventTest'],
+                                  capture_output=True, text=True, timeout=15)
+            self.assertEqual(dump.returncode, 0, dump.stdout + dump.stderr)
+            self.assertIn('PASS: single pokemon-dump dispatch', dump.stdout)
 
 
 if __name__ == '__main__':
