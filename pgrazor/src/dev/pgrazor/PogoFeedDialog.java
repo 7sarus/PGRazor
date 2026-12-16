@@ -89,6 +89,17 @@ public final class PogoFeedDialog {
         controller.showStandaloneDetails(entry);
     }
 
+    static void refreshPopout(Activity activity, Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            onError.accept("Can't refresh feed results right now.");
+            return;
+        }
+        Context ui = FeedTheme.wrap(activity);
+        Controller controller = new Controller(activity, ui,
+            new AlertDialog.Builder(ui).create(), new LinearLayout(ui), null);
+        controller.refreshPopout(onResults, onError);
+    }
+
     static void show(Activity activity, Consumer<List<PogoFeedData.Entry>> popout) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Context ui = FeedTheme.wrap(activity);
@@ -144,6 +155,9 @@ public final class PogoFeedDialog {
         private final Runnable tick = this::tick;
         private boolean standaloneDetails;
         private android.app.Application.ActivityLifecycleCallbacks standaloneLifecycle;
+        private Consumer<List<PogoFeedData.Entry>> popoutRefreshResults;
+        private Consumer<String> popoutRefreshError;
+        private android.app.Application.ActivityLifecycleCallbacks refreshLifecycle;
 
         // All of the following are touched on the main thread only.
         /** The found-Pokémon list. Lives in {@link #STORE} so closing the feed doesn't empty it;
@@ -1048,6 +1062,7 @@ public final class PogoFeedDialog {
             String summary = PogoFeedModes.summary(m, spec);
             note = summary + (snap.note == null || snap.note.isEmpty() ? "" : "\n" + snap.note);
             rebuildVisible(); adapter.notifyDataSetChanged(); updateStatus();
+            finishPopoutRefresh();
         }
 
         /**
@@ -1088,6 +1103,7 @@ public final class PogoFeedDialog {
             lastUpdated = snap != null && snap.fetchedAt > 0 ? snap.fetchedAt : now;
             lastError = null;
             rebuildVisible(); adapter.notifyDataSetChanged(); updateStatus();
+            if (last && !stale) finishPopoutRefresh();
         }
 
         /** Drops rows whose despawn countdown reached 0. */
@@ -1130,6 +1146,10 @@ public final class PogoFeedDialog {
             if (closed) return;
             if (status == 429) backoffUntilElapsed = SystemClock.elapsedRealtime() + Math.max(retryAfterMs, MIN_BACKOFF_MS);
             if (g != generation) { requestFetch(); return; }
+            if (popoutRefreshError != null) {
+                failPopoutRefresh(status == 401 ? "Session expired. Open the feed to sign in again." : message);
+                return;
+            }
             if (status == 401) {
                 // The client already cleared the stale JWT; send the user back to sign in.
                 showingLogin = true;
@@ -1140,6 +1160,43 @@ public final class PogoFeedDialog {
             }
             lastError = message;
             updateStatus();
+        }
+
+        private void refreshPopout(Consumer<List<PogoFeedData.Entry>> onResults, Consumer<String> onError) {
+            popoutRefreshResults = onResults;
+            popoutRefreshError = onError;
+            refreshLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
+                public void onActivityPaused(Activity a) { if (a == activity) close(); }
+                public void onActivityDestroyed(Activity a) { if (a == activity) close(); }
+                public void onActivityCreated(Activity a, android.os.Bundle b) {}
+                public void onActivityStarted(Activity a) {}
+                public void onActivityResumed(Activity a) {}
+                public void onActivityStopped(Activity a) {}
+                public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) {}
+            };
+            activity.getApplication().registerActivityLifecycleCallbacks(refreshLifecycle);
+            requestFetch();
+            if (!fetchInFlight) {
+                String message = showingLogin ? "Sign in to PoGoCoordinates before refreshing."
+                    : SystemClock.elapsedRealtime() < backoffUntilElapsed ? "PoGoCoordinates is rate-limiting searches. Try again shortly."
+                    : note == null || note.isEmpty() ? "Couldn't start the feed refresh." : note;
+                failPopoutRefresh(message);
+            }
+        }
+
+        private void finishPopoutRefresh() {
+            if (popoutRefreshResults == null) return;
+            Consumer<List<PogoFeedData.Entry>> callback = popoutRefreshResults;
+            List<PogoFeedData.Entry> result = new ArrayList<>(visible);
+            close();
+            callback.accept(result);
+        }
+
+        private void failPopoutRefresh(String message) {
+            if (popoutRefreshError == null) return;
+            Consumer<String> callback = popoutRefreshError;
+            close();
+            callback.accept(message);
         }
 
         /** Repeats every second: drops expired rows against the wall clock, refreshes the relative
@@ -1597,6 +1654,11 @@ public final class PogoFeedDialog {
                 activity.getApplication().unregisterActivityLifecycleCallbacks(standaloneLifecycle);
                 standaloneLifecycle = null;
             }
+            if (refreshLifecycle != null) {
+                activity.getApplication().unregisterActivityLifecycleCallbacks(refreshLifecycle);
+                refreshLifecycle = null;
+            }
+            popoutRefreshResults = null; popoutRefreshError = null;
             main.removeCallbacksAndMessages(null);
             for (AlertDialog d : new ArrayList<>(children)) { try { d.dismiss(); } catch (RuntimeException ignored) {} }
             children.clear();
