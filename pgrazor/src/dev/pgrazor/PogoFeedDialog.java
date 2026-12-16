@@ -64,6 +64,7 @@ public final class PogoFeedDialog {
             new java.util.EnumMap<>(PogoFeedModes.Mode.class);
         final java.util.Set<String> newIds = new java.util.HashSet<>();
         boolean storeLoaded;
+        int bulkCursor;
         FeedSource(String title, String prefsName, String storeKey) {
             this.title = title; this.prefsName = prefsName; this.storeKey = storeKey;
         }
@@ -974,6 +975,7 @@ public final class PogoFeedDialog {
             if (km > maxRadiusKm()) km = 0;
             if (km == radiusKm) { highlightAll(); return; }
             radiusKm = km; prefs.edit().putFloat("radiusKm", (float) km).apply();
+            source.bulkCursor = 0;
             if (fetchInFlight) restartFromGeneration = generation;
             generation++; highlightAll(); updateRows();
             toast(km > 0 ? "Radius: " + formatKm(km) + " km" : "Radius: " + globalLabel());
@@ -1001,6 +1003,7 @@ public final class PogoFeedDialog {
                 next = PogoFeedFilters.fromJson(edited);
             } catch (org.json.JSONException e) { return false; }
             filters = next;
+            source.bulkCursor = 0;
             // New search criteria do NOT clear the list: found Pokémon stay until their despawn hits 0.
             saveFilters(); updateRows();
             if (fetchInFlight) restartFromGeneration = generation;
@@ -1093,6 +1096,7 @@ public final class PogoFeedDialog {
             updateSearchButtons();
             backoffUntilElapsed = 0; lastError = null; note = ""; lastUpdated = 0;
             source.store.clear(); source.modeStore.clear(); source.modeUpdated.clear(); visible.clear(); distCache = new HashMap<>();
+            source.bulkCursor = 0;
             saveStore(); // Log out is the one action that empties the found-Pokémon list
             showingLogin = true;
             // Run the token clear on the same serialized worker so it can never race ahead of an
@@ -1206,36 +1210,31 @@ public final class PogoFeedDialog {
                 });
                 return;
             }
-            source.newIds.clear(); // the NEW tag lasts until the next refresh
-            updateStatus();
-
             final List<PogoFeedFilters> bulkRuns = PogoFeedClient.bulkSearchPlan(f);
             if (!bulkRuns.isEmpty()) {
+                final int idx = source.bulkCursor % bulkRuns.size();
+                if (idx == 0) source.newIds.clear();
+                updateStatus();
+                final PogoFeedFilters gf = bulkRuns.get(idx);
+                final String tag = "bulk:" + (idx + 1) + "/" + bulkRuns.size() + ":" + gf.getExactIv();
                 activeFetch = net.submit(() -> {
                     Thread.interrupted();
-                    for (int i = 0; i < bulkRuns.size(); i++) {
-                        if (g != generation || Thread.currentThread().isInterrupted()) return;
-                        final PogoFeedFilters gf = bulkRuns.get(i);
-                        final boolean last = i == bulkRuns.size() - 1;
-                        final String tag = "bulk:" + (i + 1) + "/" + bulkRuns.size() + ":" + gf.getExactIv();
-                        try {
-                            if (i > 0) Thread.sleep(SEARCH_GAP_MS);
-                            if (g != generation || Thread.currentThread().isInterrupted()) return;
-                            PogoFeedData.Snapshot snap = client.fetch(lat, lon, radiusKm, gf);
-                            main.post(() -> onSnapshot(g, snap, last, tag));
-                        } catch (InterruptedException ie) {
-                            return; // dialog closed or search stopped
-                        } catch (PogoFeedClient.FeedException fe) {
-                            main.post(() -> onFetchError(g, fe.status, fe.retryAfterMs, safeMessage(fe, "Search failed.")));
-                            return;
-                        } catch (Exception e) {
-                            main.post(() -> onFetchError(g, 0, 0, "Could not read the search results."));
-                            return;
-                        }
+                    try {
+                        PogoFeedData.Snapshot snap = client.fetch(lat, lon, radiusKm, gf);
+                        main.post(() -> {
+                            if (!closed && g == generation) source.bulkCursor = (idx + 1) % bulkRuns.size();
+                            onSnapshot(g, snap, true, tag);
+                        });
+                    } catch (PogoFeedClient.FeedException fe) {
+                        main.post(() -> onFetchError(g, fe.status, fe.retryAfterMs, safeMessage(fe, "Search failed.")));
+                    } catch (Exception e) {
+                        main.post(() -> onFetchError(g, 0, 0, "Could not read the search results."));
                     }
                 });
                 return;
             }
+            source.newIds.clear(); // the NEW tag lasts until the next refresh
+            updateStatus();
             // With PvP leagues selected (and a max rank), each league is searched one by one and its
             // results are merged into the feed as soon as they arrive; otherwise one normal search.
             // Order: IV search (priority, when IV/level filters are set) → Great League → Ultra League.

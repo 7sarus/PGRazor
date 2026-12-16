@@ -218,7 +218,7 @@ public final class PogoFeedClient {
     public static List<String> searchPlan(PogoFeedFilters f) {
         List<String> leagues = selectedLeagues(f);
         List<String> plan = new ArrayList<>();
-        plan.add(null); // the IV (Stats) search always runs first
+        if (leagues.isEmpty() || hasStatsCriteria(f)) plan.add(null);
         plan.addAll(leagues);
         return plan;
     }
