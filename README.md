@@ -66,6 +66,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`747eee68`](https://github.com/7sarus/PGRazor/actions/runs/49855445669) | fix: drop duplicate pokemon-dump publish dispatch in Control | ✅ Success | 2026-12-16 17:09 UTC (22:39 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49855445669/artifacts/17026118887) |
 | `main` | [`500a0f4c`](https://github.com/7sarus/PGRazor/actions/runs/49805317548) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-16 13:15 UTC (18:45 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49805317548/artifacts/17003593408) |
 | `main` | [`500a0f4c`](https://github.com/7sarus/PGRazor/actions/runs/49805317539) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-16 13:15 UTC (18:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49805317539/artifacts/17003163178) |
 | `main` | [`8953fe0d`](https://github.com/7sarus/PGRazor/actions/runs/49345968718) | feat(feeds): hide LivePokeMap and Hot Raids entries | ✅ Success | 2026-12-14 17:18 UTC (22:48 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49345968718/artifacts/16787528184) |
@@ -73,7 +74,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`b4b37553`](https://github.com/7sarus/PGRazor/actions/runs/49345417776) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-14 17:15 UTC (22:45 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49345417776/artifacts/16788002428) |
 | `main` | [`b4b37553`](https://github.com/7sarus/PGRazor/actions/runs/49345417765) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-14 17:15 UTC (22:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49345417765/artifacts/16786347419) |
 | `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182202) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49018182202/artifacts/16635732508) |
-| `main` | [`879ea90e`](https://github.com/7sarus/PGRazor/actions/runs/49018182246) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-12 19:46 UTC (01:16 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49018182246/artifacts/16634954128) |
 
 ## Repository layout
 
