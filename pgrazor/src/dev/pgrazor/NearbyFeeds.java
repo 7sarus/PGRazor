@@ -32,7 +32,8 @@ import org.json.JSONObject;
 final class NearbyFeeds {
     static final String PREFS = "pgrazor-livefeed";
     static final String KEY_SHOW = "nearbyShow", KEY_MIN_IV = "nearbyMinIv", KEY_OVERLAY = "nearbyOverlay",
-        KEY_OVERLAY_ALPHA = "nearbyOverlayAlpha", KEY_OVERLAY_TAP = "nearbyOverlayTap";
+        KEY_OVERLAY_ALPHA = "nearbyOverlayAlpha", KEY_OVERLAY_TAP = "nearbyOverlayTap",
+        KEY_NYC_NEARBY = "nearbyNycPokeMap";
     /** What one tap on an overlay item does: walk (default) or teleport. A long press shows the details.
      *  (0, a retired "details" choice, reads as walk.) */
     static final int TAP_WALK = 1, TAP_TELEPORT = 2;
@@ -106,6 +107,13 @@ final class NearbyFeeds {
 
     int show() { return readInt(KEY_SHOW, NearbyItem.SHOW_DEFAULT) & NearbyItem.SHOW_ALL; }
     int minIv() { return Math.max(0, Math.min(100, readInt(KEY_MIN_IV, 0))); }
+    boolean nycEnabled() { return readInt(KEY_NYC_NEARBY, 0) != 0; }
+    void setNycEnabled(boolean on) {
+        prefs().edit().putInt(KEY_NYC_NEARBY, on ? 1 : 0).apply();
+        viewAt = 0;
+        if (!on) for (Feed f : feeds) if (NycPokeMapClient.NAME.equals(f.provider.name())) f.stop();
+    }
+    private boolean feedEnabled(NearbyProvider p) { return !NycPokeMapClient.NAME.equals(p.name()) || nycEnabled(); }
     int overlay() { int m = readInt(KEY_OVERLAY, OVERLAY_OFF); return m == OVERLAY_ON || m == OVERLAY_RETIRED_VERTICAL ? OVERLAY_ON : OVERLAY_OFF; }
 
     void setShow(int value) { prefs().edit().putInt(KEY_SHOW, value & NearbyItem.SHOW_ALL).apply(); viewAt = 0; }
@@ -141,6 +149,7 @@ final class NearbyFeeds {
         Control.leaseMapPoi();
         boolean moved = Control.nearby.observe(AccountProfiles.currentId(), Control.engine.latitude, Control.engine.longitude);
         for (Feed f : feeds) {
+            if (!feedEnabled(f.provider)) { if (f.active) f.stop(); continue; }
             f.active = true;
             if (moved && f.provider.refreshOnMove()) { if (f.failures == 0) f.nextAt = 0; f.error = null; }
             maybeFetch(f, now);
@@ -253,7 +262,8 @@ final class NearbyFeeds {
             if (sb.length() > 0) sb.append(" · ");
             sb.append(name).append(": ");
             Long age = v.feedAges.get(f.provider.name());
-            if (!f.provider.readyAt(Control.engine.latitude, Control.engine.longitude)) sb.append(f.provider.notReadyReason());
+            if (!feedEnabled(f.provider)) sb.append("off");
+            else if (!f.provider.readyAt(Control.engine.latitude, Control.engine.longitude)) sb.append(f.provider.notReadyReason());
             else if (f.error != null && age == null) sb.append(f.error);
             else if (age != null) { sb.append(age / 1000).append("s ago"); if (f.error != null) sb.append(" (").append(f.error).append(')'); }
             else sb.append(f.inFlight ? "loading…" : "waiting");

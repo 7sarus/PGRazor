@@ -61,7 +61,7 @@ final class NearbyDialog {
         private boolean closed;
         private TextView gameStatus, feedStatus, countLine;
         private Button[] showButtons;
-        private Button minIvButton, overlayButton, opacityButton, tapButton;
+        private Button minIvButton, nycButton, overlayButton, opacityButton, tapButton;
 
         Screen(Activity activity, Context ui, AlertDialog dialog, LinearLayout root) {
             this.activity = activity; this.ui = ui; this.dialog = dialog; this.root = root;
@@ -80,7 +80,7 @@ final class NearbyDialog {
         private void build() {
             int pad = dp(14);
             root.setPadding(pad, dp(4), pad, 0);
-            root.addView(label("Wild Pokémon, raids and places around you, from the game's own map and the iFlowGo feed. "
+            root.addView(label("Wild Pokémon, raids and places around you, from the game's own map, iFlowGo, and (optional) NYCPokeMap. "
                 + "Feeds send your map location, and their numbers are other players' sightings (unverified).", 12));
 
             showButtons = toggles(SHOW_LABELS, i -> { feeds.setShow(feeds.show() ^ SHOW_BITS[i]); highlight(); render(); });
@@ -89,6 +89,13 @@ final class NearbyDialog {
 
             minIvButton = button("");
             minIvButton.setOnClickListener(v -> pickMinIv());
+            nycButton = button("");
+            nycButton.setOnClickListener(v -> {
+                if (closed) return;
+                feeds.setNycEnabled(!feeds.nycEnabled());
+                highlight();
+                render();
+            });
             overlayButton = button("");
             overlayButton.setOnClickListener(v -> toggleOverlay());
             overlayButton.setOnLongClickListener(v -> resetOverlaySize());
@@ -101,6 +108,7 @@ final class NearbyDialog {
                 highlight();
             });
             root.addView(row("Min IV", new Button[]{minIvButton}, 0, 1));
+            root.addView(row("Feeds", new Button[]{nycButton}, 0, 1));
             root.addView(row("Overlay", new Button[]{overlayButton, opacityButton, tapButton}, 0, 3));
 
             gameStatus = label("", 12); gameStatus.setPadding(0, dp(6), 0, 0); root.addView(gameStatus);
@@ -148,6 +156,9 @@ final class NearbyDialog {
             int minIv = feeds.minIv();
             minIvButton.setText(minIv <= 0 ? "Any" : minIv + "% or better");
             mark(minIvButton, minIv > 0);
+            boolean nyc = feeds.nycEnabled();
+            nycButton.setText(nyc ? "NYCPokeMap: On" : "NYCPokeMap: Off");
+            mark(nycButton, nyc);
             boolean overlay = feeds.overlay() != NearbyFeeds.OVERLAY_OFF;
             overlayButton.setText(overlay ? "On" : "Off");
             mark(overlayButton, overlay);
