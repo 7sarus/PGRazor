@@ -155,7 +155,7 @@ public final class PogoFeedFilterDialog {
             field.setMaxLines(6);
             field.setGravity(Gravity.TOP | Gravity.START);
             field.setVerticalScrollBarEnabled(true);
-            field.setHint("Mudkip,0/14/14\nAzumarill,0/15/15");
+            field.setHint("ninetalesalola,0/14/12\nMudkip,0/14/14");
             try {
                 field.setText(PogoFeedFilters.formatBulkCsv(PogoFeedFilters.fromJson(working).getBulkTargets(), speciesNames));
             } catch (JSONException ignored) { }
@@ -178,7 +178,7 @@ public final class PogoFeedFilterDialog {
                 refreshSpeciesMode();
             });
             content.addView(clear, new LinearLayout.LayoutParams(-1, dp(40)));
-            content.addView(caption("2 columns per line: Pokémon name or dex #, a/d/s (0–15 or x). Optional header row. Searches grouped by IV; overrides Exact IV & Species while set."));
+            content.addView(caption("2 columns per line: PvPoke ID/name (e.g. ninetalesalola, Ninetales (Alolan), Alolan Ninetales) or dex #, a/d/s (0–15 or x). Searches by base species grouped by IV."));
         }
 
         private void generalSection() {

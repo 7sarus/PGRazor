@@ -374,6 +374,27 @@ public final class PogoFeedFilters {
                 && ShundoPacing.normalizeExactIv(col2) == null;
     }
 
+    private static final String[] VARIANT_PREFIXES = {
+            "shadow", "purified", "alolan", "alola", "galarian", "galar",
+            "hisuian", "hisui", "paldean", "paldea", "apex", "armored", "mega", "primal"
+    };
+    // Exact PvPoke speciesId form suffixes (snapshot.json) plus common regional/mega aliases.
+    private static final String[] PVPOKE_FORM_SUFFIXES = {
+            "galarianstandard", "crownedshield", "crownedsword", "5thanniversary", "fiftypercent",
+            "paldeacombat", "singlestrike", "rapidstrike", "paldeablaze", "paldeaaqua",
+            "tenpercent", "dawnwings", "fullbelly", "incarnate", "kariyushi",
+            "alolan", "altered", "alola", "aria", "attack", "average", "baile", "black", "burn",
+            "chill", "complete", "core", "curly", "dawn", "defense", "douse", "droopy", "dusk",
+            "duskmane", "east", "fan", "female", "flying", "frost", "galarian", "galar",
+            "heat", "hero", "hisuian", "hisui", "horizons", "land", "large", "libre",
+            "male", "mega", "megax", "megay", "midday", "midnight", "mow", "normal",
+            "ordinary", "origin", "overcast", "paldean", "paldea", "pau", "pirouette", "plant",
+            "pompom", "popstar", "primal", "rainy", "resolute", "roaming", "rockstar",
+            "sandy", "sensu", "shadow", "shaymin", "shield", "shock", "sky", "small",
+            "snowy", "speed", "standard", "stretchy", "sunny", "super", "therian", "trash",
+            "unbound", "wash", "west", "white", "zen"
+    };
+
     private static int resolveSpeciesId(String raw, Map<String, Integer> byExact, Map<String, Integer> byKey, int lineNo) {
         String num = raw.startsWith("#") ? raw.substring(1).trim() : raw;
         boolean allDigits = !num.isEmpty();
@@ -387,10 +408,79 @@ public final class PogoFeedFilters {
             } catch (NumberFormatException ignored) {}
             throw new IllegalArgumentException("Line " + lineNo + ": dex # must be 1.." + MAX_SPECIES_ID + ".");
         }
-        Integer id = byExact.get(raw.toLowerCase(Locale.ROOT));
-        if (id == null) id = byKey.get(normalizeSpeciesKey(raw));
+        Integer id = lookupWithVariants(raw, byExact, byKey);
         if (id == null) throw new IllegalArgumentException("Line " + lineNo + ": unknown Pokémon '" + raw + "'.");
         return id;
+    }
+
+    private static Integer lookupSpecies(String candidate, Map<String, Integer> byExact, Map<String, Integer> byKey) {
+        String trimmed = candidate == null ? "" : candidate.trim();
+        if (trimmed.isEmpty()) return null;
+        Integer id = byExact.get(trimmed.toLowerCase(Locale.ROOT));
+        if (id != null) return id;
+        String key = normalizeSpeciesKey(trimmed);
+        id = byKey.get(key);
+        if (id != null) return id;
+        if ("nidoranf".equals(key)) return byKey.get("nidoranfemale");
+        if ("nidoranm".equals(key)) return byKey.get("nidoranmale");
+        if ("mewtwoa".equals(key)) return byKey.get("mewtwo");
+        return null;
+    }
+
+    private static Integer lookupWithVariants(String raw, Map<String, Integer> byExact, Map<String, Integer> byKey) {
+        Integer id = lookupSpecies(raw, byExact, byKey);
+        if (id != null) return id;
+
+        String cur = raw.trim();
+        int paren = cur.indexOf('(');
+        if (paren > 0) {
+            id = lookupWithVariants(cur.substring(0, paren), byExact, byKey);
+            if (id != null) return id;
+        }
+        int bracket = cur.indexOf('[');
+        if (bracket > 0) {
+            id = lookupWithVariants(cur.substring(0, bracket), byExact, byKey);
+            if (id != null) return id;
+        }
+
+        String lower = cur.toLowerCase(Locale.ROOT);
+        for (String prefix : VARIANT_PREFIXES) {
+            if (lower.startsWith(prefix) && cur.length() > prefix.length()) {
+                char next = cur.charAt(prefix.length());
+                if (next == ' ' || next == '-' || next == '_') {
+                    id = lookupWithVariants(cur.substring(prefix.length() + 1), byExact, byKey);
+                    if (id != null) return id;
+                }
+            }
+        }
+        for (String suffix : PVPOKE_FORM_SUFFIXES) {
+            if (lower.endsWith(suffix) && cur.length() > suffix.length()) {
+                char prev = cur.charAt(cur.length() - suffix.length() - 1);
+                if (prev == ' ' || prev == '-' || prev == '_') {
+                    id = lookupWithVariants(cur.substring(0, cur.length() - suffix.length() - 1), byExact, byKey);
+                    if (id != null) return id;
+                }
+            }
+        }
+
+        String key = normalizeSpeciesKey(cur);
+        if (key.endsWith("shadow") && key.length() > 6) {
+            id = lookupWithFormKey(key.substring(0, key.length() - 6), byKey);
+            if (id != null) return id;
+        }
+        return lookupWithFormKey(key, byKey);
+    }
+
+    private static Integer lookupWithFormKey(String key, Map<String, Integer> byKey) {
+        Integer id = byKey.get(key);
+        if (id != null) return id;
+        for (String suffix : PVPOKE_FORM_SUFFIXES) {
+            if (key.endsWith(suffix) && key.length() > suffix.length()) {
+                id = byKey.get(key.substring(0, key.length() - suffix.length()));
+                if (id != null) return id;
+            }
+        }
+        return null;
     }
 
     private static String normalizeSpeciesKey(String name) {

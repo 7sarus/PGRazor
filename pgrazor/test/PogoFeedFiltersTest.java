@@ -140,11 +140,16 @@ public final class PogoFeedFiltersTest {
         JSONObject names = new JSONObject()
                 .put("29", "Nidoran\u2640")
                 .put("32", "Nidoran\u2642")
+                .put("38", "Ninetales")
                 .put("122", "Mr. Mime")
+                .put("150", "Mewtwo")
                 .put("184", "Azumarill")
                 .put("258", "Mudkip")
                 .put("333", "Swablu")
-                .put("669", "Flab\u00e9b\u00e9");
+                .put("386", "Deoxys")
+                .put("618", "Stunfisk")
+                .put("669", "Flab\u00e9b\u00e9")
+                .put("892", "Urshifu");
 
         check(PogoFeedFilters.parseBulkCsv("", names).isEmpty(), "empty CSV gives 0 rules");
         check(PogoFeedFilters.parseBulkCsv("pokemon,a/d/s\r\n   \r\n", names).isEmpty(), "header-only CSV gives 0 rules");
@@ -192,6 +197,27 @@ public final class PogoFeedFiltersTest {
 
         String formatted = PogoFeedFilters.formatBulkCsv(targets, names);
         check(PogoFeedFilters.parseBulkCsv(formatted, names).size() == 8, "formatBulkCsv round-trips through parseBulkCsv");
+
+        java.util.List<PogoFeedFilters.BulkTarget> variants = PogoFeedFilters.parseBulkCsv(
+                "Alolan Ninetales,0/14/12\n"
+                        + "ninetalesalola,0/13/12\n"
+                        + "ninetalesalola-shadow,0/15/15\n"
+                        + "Ninetales (Alolan),1/15/15\n"
+                        + "Galarian Stunfisk,0/12/15\n"
+                        + "stunfiskgalarian,0/13/15\n"
+                        + "Mudkip-shadow,0/14/14\n"
+                        + "deoxysdefense,10/15/15\n"
+                        + "urshifurapidstrike,15/15/15\n"
+                        + "mewtwoa,10/14/14\n"
+                        + "nidoran_f,0/15/15\n", names);
+        check(variants.size() == 11
+                && variants.get(0).speciesId == 38 && variants.get(1).speciesId == 38
+                && variants.get(2).speciesId == 38 && variants.get(3).speciesId == 38
+                && variants.get(4).speciesId == 618 && variants.get(5).speciesId == 618
+                && variants.get(6).speciesId == 258 && variants.get(7).speciesId == 386
+                && variants.get(8).speciesId == 892 && variants.get(9).speciesId == 150
+                && variants.get(10).speciesId == 29,
+                "PvPoke speciesIds, regional, parenthesized, and shadow variants resolve to base species IDs");
 
         StringBuilder atCap = new StringBuilder();
         for (int i = 1; i <= PogoFeedFilters.MAX_BULK_TARGETS; i++) atCap.append(i).append(",0/15/15\n");
