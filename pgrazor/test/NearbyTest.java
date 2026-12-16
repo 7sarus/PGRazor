@@ -459,16 +459,20 @@ public final class NearbyTest {
         String nUrl = NycPokeMapClient.nearbyUrl(NYC_LAT, NYC_LON, 9, 1797450560000L);
         check(nUrl.startsWith("https://nycpokemap.com/query2.php?bounds=") && nUrl.endsWith("&since=0&time=1797450560000"), "Nearby viewport URL");
 
-        // RateLimiter enforces 30s Pokémon, 60s Raids, 5s cross-endpoint, and 429 exponential backoff.
-        NycPokeMapClient.RateLimiter rl = new NycPokeMapClient.RateLimiter();
-        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 10_000) == 0, "First Pokémon slot allowed");
-        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 39_999) == 1, "Repeat Pokémon blocked until 30s");
+        // RateLimiter enforces 30s Pokémon, 60s Raids, 5s cross-endpoint, and shared 429 exponential backoff.
+        NycPokeMapClient.BackoffState bo = new NycPokeMapClient.BackoffState();
+        NycPokeMapClient.RateLimiter rl = new NycPokeMapClient.RateLimiter(bo);
+        NycPokeMapClient.RateLimiter rlFeed = new NycPokeMapClient.RateLimiter(bo);
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 10_000) == 0, "First Nearby Pokémon slot allowed");
+        check(rlFeed.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 12_500) == 0, "Independent Feed Pokémon slot not starved by Nearby");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 39_999) == 1, "Repeat Nearby Pokémon blocked until 30s");
         check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 12_000) == 3_000, "Cross-endpoint 5s gap enforced");
         check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 15_000) == 0, "Raids slot allowed after cross-gap");
         check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 74_999) == 1, "Repeat Raids blocked until 60s");
         check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 40_000) == 0, "Pokémon allowed after 30s");
         long wait = rl.recordFailure(429, 45_000, 40_000);
-        check(wait == 45_000 && rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 84_999) == 1, "429 Retry-After respected");
+        check(wait == 45_000 && rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 84_999) == 1
+            && rlFeed.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 84_999) == 1, "429 Retry-After blocks both Nearby and Feed");
         rl.recordSuccess();
         check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 85_000) == 0, "Unlocked after backoff");
 
@@ -505,6 +509,10 @@ public final class NearbyTest {
         check(NycPokeMapClient.missingSearchRequirement(bf, LAT, LON, 0) == null, "All NYC Bulk CSV allowed even when outside NYC");
         String fUrl = NycPokeMapClient.searchUrl(LAT, LON, 0, bf, now);
         check(fUrl.contains("mons=258,38,122") && fUrl.contains("minIV=57") && !fUrl.contains("bounds="), "Bulk CSV consolidated into one query2 URL");
+        String fLocalBulkUrl = NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 10, bf, now);
+        check(fLocalBulkUrl.contains("mons=258,38,122") && !fLocalBulkUrl.contains("bounds="), "Species-filtered NYC local search omits bounds so mons= works");
+        String fUnfilteredUrl = NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 2, unfiltered, now);
+        check(fUnfilteredUrl.contains("bounds="), "Unfiltered local search uses viewport bounds=");
 
         String bulkFeedJson = "{\"pokemons\":["
             + "{\"pokemon_id\":258,\"lat\":40.7550,\"lng\":-73.9840,\"despawn\":" + (nowSec + 400) + ",\"cp\":400,\"attack\":0,\"defence\":14,\"stamina\":14,\"level\":15,\"size\":1},"

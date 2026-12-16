@@ -960,7 +960,7 @@ public final class PogoFeedDialog {
 
         /** Filters of the other modes: loads the mode's option catalog (cached) and opens its dialog. */
         private void openModeFilters(PogoFeedModes.Mode m) {
-            final String catalog = PogoFeedModeFilterDialog.catalogPath(m);
+            final String catalog = client != null ? PogoFeedModeFilterDialog.catalogPath(m) : null;
             if (catalog != null && PogoFeedModeFilterDialog.cached(catalog) == null) {
                 toast("Loading " + m.label + " options…");
                 net.execute(() -> {
@@ -1070,11 +1070,19 @@ public final class PogoFeedDialog {
             long nowE = SystemClock.elapsedRealtime();
             if (nowE < backoffUntilElapsed) { updateStatus(); return; }
             if (source == FeedSource.NYCPOKEMAP) {
-                long waitMs = NycPokeMapClient.SHARED_LIMITER.remainingWaitMs(
-                    mode == PogoFeedModes.Mode.RAIDS ? NycPokeMapClient.Endpoint.RAIDS : NycPokeMapClient.Endpoint.POKEMON,
-                    NycPokeMapClient.monotonicMs());
+                NycPokeMapClient.Endpoint ep = mode == PogoFeedModes.Mode.RAIDS
+                    ? NycPokeMapClient.Endpoint.RAIDS : NycPokeMapClient.Endpoint.POKEMON;
+                long nowMono = NycPokeMapClient.monotonicMs();
+                long waitMs = NycPokeMapClient.FEED_LIMITER.remainingWaitMs(ep, nowMono);
                 if (waitMs > 0) {
-                    backoffUntilElapsed = nowE + waitMs;
+                    if (NycPokeMapClient.FEED_LIMITER.isServerBackedOff(nowMono)) {
+                        backoffUntilElapsed = nowE + waitMs;
+                    } else {
+                        long s = (waitMs + 999) / 1000;
+                        note = "NYCPokeMap cooling down (" + s + "s before next request).";
+                        toast("Wait " + s + "s before refreshing NYCPokeMap.");
+                    }
+                    Control.event("nyc-feed", "cooldown waitMs=" + waitMs + " mode=" + mode.name());
                     updateStatus();
                     return;
                 }
@@ -1114,10 +1122,14 @@ public final class PogoFeedDialog {
                     Thread.interrupted();
                     try {
                         PogoFeedData.Snapshot snap = nycClient.fetchPokemon(lat, lon, this.radiusKm, f, speciesNames);
+                        int n = snap != null && snap.entries != null ? snap.entries.size() : 0;
+                        Control.event("nyc-feed", "pokemon count=" + n + " radiusKm=" + this.radiusKm + " bulk=" + f.getBulkTargets().size());
                         main.post(() -> onSnapshot(g, snap, true, null));
                     } catch (NycPokeMapClient.RequestException re) {
+                        Control.event("nyc-feed", "pokemon error status=" + re.status + " msg=" + re.getMessage());
                         main.post(() -> onFetchError(g, re.status, re.retryAfterMs, re.getMessage()));
                     } catch (Exception e) {
+                        Control.event("nyc-feed", "pokemon unexpected error=" + e.getClass().getSimpleName());
                         main.post(() -> onFetchError(g, 0, 0, "Could not read NYCPokeMap results."));
                     }
                 });
@@ -1199,10 +1211,14 @@ public final class PogoFeedDialog {
                     Thread.interrupted();
                     try {
                         PogoFeedData.Snapshot snap = nycClient.fetchRaids(lat, lon, this.radiusKm, spec, speciesNames);
+                        int n = snap != null && snap.entries != null ? snap.entries.size() : 0;
+                        Control.event("nyc-feed", "raids count=" + n + " radiusKm=" + this.radiusKm);
                         main.post(() -> onModeSnapshot(g, m, spec, snap));
                     } catch (NycPokeMapClient.RequestException re) {
+                        Control.event("nyc-feed", "raids error status=" + re.status + " msg=" + re.getMessage());
                         main.post(() -> onFetchError(g, re.status, re.retryAfterMs, re.getMessage()));
                     } catch (Exception e) {
+                        Control.event("nyc-feed", "raids unexpected error=" + e.getClass().getSimpleName());
                         main.post(() -> onFetchError(g, 0, 0, "Could not read NYCPokeMap raids."));
                     }
                 });

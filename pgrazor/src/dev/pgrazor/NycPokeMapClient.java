@@ -66,15 +66,40 @@ final class NycPokeMapClient {
     }
 
     /**
-     * Thread-safe, deterministic cooldown + backoff gate shared across Nearby and Feeds callers.
-     * Tests pass synthetic monotonic timestamps directly; runtime callers pass {@code monotonicNowMs()}.
+     * Thread-safe backoff state shared across Nearby and Feeds callers so a 429/403 backs off everything
+     * together, while separate {@link RateLimiter}s keep Nearby polls from starving manual Feeds searches.
      */
-    static final class RateLimiter {
-        private long lastAnyMs, lastPokemonMs, lastRaidsMs, backoffUntilMs;
+    static final class BackoffState {
+        private long lastGlobalMs, backoffUntilMs;
         private int consecutiveErrors;
 
+        synchronized long floorUntilMs() {
+            return Math.max(backoffUntilMs, lastGlobalMs > 0 ? lastGlobalMs + 2_000L : 0L);
+        }
+        synchronized boolean isBackedOff(long nowMs) { return backoffUntilMs > nowMs; }
+        synchronized void markRequest(long nowMs) { lastGlobalMs = nowMs; }
+        synchronized void recordSuccess() { consecutiveErrors = 0; }
+        synchronized long recordFailure(int status, long retryAfterMs, long nowMs) {
+            consecutiveErrors++;
+            long exp = MIN_REQUEST_GAP_MS;
+            for (int i = 1; i < consecutiveErrors && exp < MAX_BACKOFF_MS; i++) exp = Math.min(MAX_BACKOFF_MS, exp * 2);
+            long minWait = (status == 429 || status == 403 || status == 503) ? Math.max(exp, retryAfterMs) : Math.max(MIN_CROSS_ENDPOINT_GAP_MS, retryAfterMs);
+            long wait = Math.min(3_600_000L, Math.max(0L, minWait));
+            backoffUntilMs = Math.max(backoffUntilMs, nowMs + wait);
+            return wait;
+        }
+    }
+
+    /** Thread-safe per-caller cooldown + cross-endpoint spacing backed by shared {@link BackoffState}. */
+    static final class RateLimiter {
+        private final BackoffState backoff;
+        private long lastAnyMs, lastPokemonMs, lastRaidsMs;
+
+        RateLimiter() { this(new BackoffState()); }
+        RateLimiter(BackoffState backoff) { this.backoff = backoff; }
+
         synchronized long remainingWaitMs(Endpoint kind, long nowMs) {
-            long until = Math.max(backoffUntilMs, lastAnyMs > 0 ? lastAnyMs + MIN_CROSS_ENDPOINT_GAP_MS : 0);
+            long until = Math.max(backoff.floorUntilMs(), lastAnyMs > 0 ? lastAnyMs + MIN_CROSS_ENDPOINT_GAP_MS : 0);
             if (kind == Endpoint.POKEMON && lastPokemonMs > 0)
                 until = Math.max(until, lastPokemonMs + MIN_REQUEST_GAP_MS);
             if (kind == Endpoint.RAIDS && lastRaidsMs > 0)
@@ -89,23 +114,18 @@ final class NycPokeMapClient {
             lastAnyMs = nowMs;
             if (kind == Endpoint.POKEMON) lastPokemonMs = nowMs;
             else lastRaidsMs = nowMs;
+            backoff.markRequest(nowMs);
             return 0L;
         }
 
-        synchronized void recordSuccess() { consecutiveErrors = 0; }
-
-        synchronized long recordFailure(int status, long retryAfterMs, long nowMs) {
-            consecutiveErrors++;
-            long exp = MIN_REQUEST_GAP_MS;
-            for (int i = 1; i < consecutiveErrors && exp < MAX_BACKOFF_MS; i++) exp = Math.min(MAX_BACKOFF_MS, exp * 2);
-            long minWait = (status == 429 || status == 403 || status == 503) ? Math.max(exp, retryAfterMs) : Math.max(MIN_CROSS_ENDPOINT_GAP_MS, retryAfterMs);
-            long wait = Math.min(3_600_000L, Math.max(0L, minWait));
-            backoffUntilMs = Math.max(backoffUntilMs, nowMs + wait);
-            return wait;
-        }
+        void recordSuccess() { backoff.recordSuccess(); }
+        long recordFailure(int status, long retryAfterMs, long nowMs) { return backoff.recordFailure(status, retryAfterMs, nowMs); }
+        boolean isServerBackedOff(long nowMs) { return backoff.isBackedOff(nowMs); }
     }
 
-    static final RateLimiter SHARED_LIMITER = new RateLimiter();
+    static final BackoffState SHARED_BACKOFF = new BackoffState();
+    static final RateLimiter NEARBY_LIMITER = new RateLimiter(SHARED_BACKOFF);
+    static final RateLimiter FEED_LIMITER = new RateLimiter(SHARED_BACKOFF);
 
     private final Object lock = new Object();
     private HttpURLConnection connection;
@@ -177,7 +197,9 @@ final class NycPokeMapClient {
             url.append(id);
             first = false;
         }
-        if (radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(lat, lon)) {
+        // query2.php ignores mons= whenever bounds= is present and dumps the whole box instead; send bounds=
+        // only when no species are filtered (parseFeedPokemon still applies radiusKm client-side).
+        if (mons.isEmpty() && radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(lat, lon)) {
             url.append("&bounds=").append(boundsParam(lat, lon, Math.min(radiusKm, MAX_SEARCH_RADIUS_KM)));
         }
         int serverMinIv = serverMinIv(f);
@@ -214,12 +236,13 @@ final class NycPokeMapClient {
 
     // ------------------------------------------------------------------ HTTP transport
 
-    private String getRespectful(Endpoint kind, String address) throws RequestException {
+    private String getRespectful(RateLimiter limiter, Endpoint kind, String address) throws RequestException {
         long nowMono = monotonicMs();
-        long wait = SHARED_LIMITER.tryAcquire(kind, nowMono);
+        long wait = limiter.tryAcquire(kind, nowMono);
         if (wait > 0) {
             long sec = (wait + 999L) / 1000L;
-            throw new RequestException("NYCPokeMap cooling down (" + sec + "s)", 429, wait);
+            boolean serverBackoff = limiter.isServerBackedOff(nowMono);
+            throw new RequestException("NYCPokeMap cooling down (" + sec + "s)", serverBackoff ? 429 : 0, wait);
         }
         long mine;
         synchronized (lock) { mine = epoch; }
@@ -241,28 +264,28 @@ final class NycPokeMapClient {
             int code = http.getResponseCode();
             if (code == 429) {
                 long retry = Math.max(MIN_REQUEST_GAP_MS, IflowNearbyClient.retryAfterMs(http.getHeaderField("Retry-After")));
-                long backoff = SHARED_LIMITER.recordFailure(429, retry, monotonicMs());
+                long backoff = limiter.recordFailure(429, retry, monotonicMs());
                 throw new RequestException("NYCPokeMap asked to slow down", 429, backoff);
             }
             if (code == 401 || code == 403) {
-                long backoff = SHARED_LIMITER.recordFailure(code, MIN_REQUEST_GAP_MS, monotonicMs());
+                long backoff = limiter.recordFailure(code, MIN_REQUEST_GAP_MS, monotonicMs());
                 throw new RequestException("NYCPokeMap refused the request (HTTP " + code + ")", code, backoff);
             }
             if (code != 200) {
-                long backoff = SHARED_LIMITER.recordFailure(code, 0, monotonicMs());
+                long backoff = limiter.recordFailure(code, 0, monotonicMs());
                 throw new RequestException("NYCPokeMap is unavailable (HTTP " + code + ")", code, backoff);
             }
             byte[] bytes;
             try (InputStream in = http.getInputStream()) { bytes = readBounded(in); }
             synchronized (lock) { if (mine != epoch) throw new RequestException("Cancelled", 0, 0); }
-            SHARED_LIMITER.recordSuccess();
+            limiter.recordSuccess();
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (SocketTimeoutException e) {
-            SHARED_LIMITER.recordFailure(0, 0, monotonicMs());
+            limiter.recordFailure(0, 0, monotonicMs());
             throw new RequestException("NYCPokeMap timed out", 0, 0);
         } catch (IOException e) {
             synchronized (lock) { if (mine != epoch) throw new RequestException("Cancelled", 0, 0); }
-            SHARED_LIMITER.recordFailure(0, 0, monotonicMs());
+            limiter.recordFailure(0, 0, monotonicMs());
             throw new RequestException("Could not reach NYCPokeMap", 0, 0);
         } finally {
             try { http.disconnect(); } catch (Exception ignored) {}
@@ -287,7 +310,7 @@ final class NycPokeMapClient {
         String missing = missingSearchRequirement(filters, lat, lon, radiusKm);
         if (missing != null) throw new RequestException(missing, 0, 0);
         long now = System.currentTimeMillis();
-        String body = getRespectful(Endpoint.POKEMON, searchUrl(lat, lon, radiusKm, filters, now));
+        String body = getRespectful(FEED_LIMITER, Endpoint.POKEMON, searchUrl(lat, lon, radiusKm, filters, now));
         return parseFeedPokemon(body, filters, lat, lon, radiusKm, now, speciesNames);
     }
 
@@ -296,7 +319,7 @@ final class NycPokeMapClient {
         if (radiusKm > 0 && Double.isFinite(radiusKm) && !inNyc(lat, lon))
             throw new RequestException("Current location is outside NYC. Tap All NYC or move into NYC.", 0, 0);
         long now = System.currentTimeMillis();
-        String body = getRespectful(Endpoint.RAIDS, raidsUrl(now));
+        String body = getRespectful(FEED_LIMITER, Endpoint.RAIDS, raidsUrl(now));
         return parseFeedRaids(body, spec, lat, lon, radiusKm, now, speciesNames);
     }
 
@@ -568,7 +591,7 @@ final class NycPokeMapClient {
                                                  List<NearbyData.NativeRow> natives, long nowUnixMs, long nowMonotonicMs) throws Exception {
             if (!inNyc(lat, lon)) throw new Failure("NYC only", 0, 0);
             try {
-                String body = client.getRespectful(Endpoint.POKEMON, nearbyUrl(lat, lon, radiusKm, nowUnixMs));
+                String body = client.getRespectful(NEARBY_LIMITER, Endpoint.POKEMON, nearbyUrl(lat, lon, radiusKm, nowUnixMs));
                 return parseNearby(body, generation, nowUnixMs, nowMonotonicMs, lat, lon, radiusKm);
             } catch (RequestException e) {
                 throw new Failure(e.getMessage(), e.status, e.retryAfterMs);
