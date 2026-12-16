@@ -47,6 +47,7 @@ public final class NearbyTest {
         merging();
         fixtures();
         iflow();
+        nycPokeMap();
         combined();
         controller();
         System.out.println("NearbyTest: " + checks + " checks passed");
@@ -431,7 +432,7 @@ public final class NearbyTest {
         check(c.config(true).endsWith("|0") && c.session() != leased && !c.accept(json(leased, 2, "ready", one("1", 25, LAT, LON))), "Lapsed lease: reader off, old session rejected");
         c.touch();
         check(c.view(LAT, LON).state == NearbyController.NativeState.WAITING && c.config(true).endsWith("|1"), "A new lease starts clean");
-        check(NearbyController.PRIORITY.equals(java.util.Arrays.asList(IflowNearbyClient.NAME, NearbyLivePokeMap.NAME)), "Feed priority names");
+        check(NearbyController.PRIORITY.equals(java.util.Arrays.asList(IflowNearbyClient.NAME, NycPokeMapClient.NAME, NearbyLivePokeMap.NAME)), "Feed priority names");
 
         // Sorting: by distance in 25 m steps, then stable by encounter ID, so walking does not reshuffle rows.
         double[] n5 = at(5, 0), n20 = at(20, 0), n40 = at(40, 0);
@@ -441,5 +442,87 @@ public final class NearbyTest {
         rows.add(new NearbyData.Row(nat("100", 1, n20[0], n20[1], null), NearbyData.Match.NONE, null, false));
         NearbyController.sort(rows, LAT, LON);
         check(rows.get(0).base.encounterId.equals("100") && rows.get(1).base.encounterId.equals("200") && rows.get(2).base.encounterId.equals("30"), "Distance step then ID order");
+    }
+
+    static void nycPokeMap() throws Exception {
+        final double NYC_LAT = 40.7549, NYC_LON = -73.9840;
+        check(NycPokeMapClient.inNyc(NYC_LAT, NYC_LON), "Midtown is inside NYC bounds");
+        check(!NycPokeMapClient.inNyc(LAT, LON) && !NycPokeMapClient.inNyc(0, 0) && !NycPokeMapClient.inNyc(Double.NaN, NYC_LON), "Non-NYC/NaN excluded");
+
+        NycPokeMapClient.NearbyAdapter adapter = new NycPokeMapClient.NearbyAdapter();
+        check(!adapter.readyAt(LAT, LON) && adapter.readyAt(NYC_LAT, NYC_LON), "Adapter idle outside NYC");
+        check("NYC only".equals(adapter.notReadyReason()) && adapter.minIntervalMs() == 30_000L && !adapter.refreshOnMove(), "Adapter rate limits");
+        boolean threwOut = false;
+        try { adapter.fetch(1, LAT, LON, 2, null, NOW, 1); } catch (NearbyProvider.Failure f) { threwOut = "NYC only".equals(f.getMessage()); }
+        check(threwOut, "Fetch refuses outside NYC without network");
+
+        String nUrl = NycPokeMapClient.nearbyUrl(NYC_LAT, NYC_LON, 9, 1797450560000L);
+        check(nUrl.startsWith("https://nycpokemap.com/query2.php?bounds=") && nUrl.endsWith("&since=0&time=1797450560000"), "Nearby viewport URL");
+
+        // RateLimiter enforces 30s Pokémon, 60s Raids, 5s cross-endpoint, and 429 exponential backoff.
+        NycPokeMapClient.RateLimiter rl = new NycPokeMapClient.RateLimiter();
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 10_000) == 0, "First Pokémon slot allowed");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 39_999) == 1, "Repeat Pokémon blocked until 30s");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 12_000) == 3_000, "Cross-endpoint 5s gap enforced");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 15_000) == 0, "Raids slot allowed after cross-gap");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.RAIDS, 74_999) == 1, "Repeat Raids blocked until 60s");
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 40_000) == 0, "Pokémon allowed after 30s");
+        long wait = rl.recordFailure(429, 45_000, 40_000);
+        check(wait == 45_000 && rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 84_999) == 1, "429 Retry-After respected");
+        rl.recordSuccess();
+        check(rl.tryAcquire(NycPokeMapClient.Endpoint.POKEMON, 85_000) == 0, "Unlocked after backoff");
+
+        // Nearby parser: boundary IVs (0..15), unknown stats (-1), expired/outside-NYC dropped, malformed rejected.
+        long now = 1_797_450_500_000L;
+        long nowSec = now / 1000L;
+        String nycJson = "{\"pokemons\":["
+            + "{\"pokemon_id\":1,\"lat\":40.7550,\"lng\":-73.9840,\"despawn\":" + (nowSec + 600) + ",\"cp\":639,\"attack\":1,\"defence\":9,\"stamina\":3,\"gender\":1,\"level\":24,\"size\":3},"
+            + "{\"pokemon_id\":25,\"lat\":40.7551,\"lng\":-73.9841,\"despawn\":" + (nowSec + 300) + ",\"cp\":-1,\"attack\":-1,\"defence\":-1,\"stamina\":-1,\"gender\":0,\"level\":-1},"
+            + "{\"pokemon_id\":132,\"lat\":40.7552,\"lng\":-73.9842,\"despawn\":" + (nowSec - 10) + ",\"cp\":100,\"attack\":15,\"defence\":15,\"stamina\":15,\"level\":10},"
+            + "{\"pokemon_id\":6,\"lat\":37.7749,\"lng\":-122.4194,\"despawn\":" + (nowSec + 300) + ",\"cp\":500,\"attack\":15,\"defence\":15,\"stamina\":15,\"level\":20},"
+            + "{\"pokemon_id\":7,\"lat\":40.7553,\"lng\":-73.9843,\"despawn\":" + (nowSec + 300) + ",\"cp\":500,\"attack\":16,\"defence\":15,\"stamina\":15,\"level\":20}"
+            + "]}";
+        NearbyData.ProviderSnapshot nSnap = NycPokeMapClient.parseNearby(nycJson, 3, now, 555, NYC_LAT, NYC_LON, 2);
+        check(nSnap.records.size() == 3 && nSnap.records.get(0).details.ivs.toString().equals("1/9/3"), "Valid IVs parsed from defence key");
+        check(nSnap.records.get(1).details == null && nSnap.records.get(1).gender == null, "Unknown -1 stats omitted cleanly");
+        check(nSnap.records.get(2).details.ivs == null, "Out-of-range IV 16 dropped");
+        for (String bad : new String[]{"", "{}", "<html>nope</html>", "{\"pokemons\":123}"}) {
+            boolean threw = false;
+            try { NycPokeMapClient.parseNearby(bad, 1, now, 0, NYC_LAT, NYC_LON, 2); } catch (NearbyProvider.Failure f) { threw = true; }
+            check(threw, "Rejects malformed NYCPokeMap envelope: " + bad);
+        }
+
+        // Feed validation + consolidated Bulk CSV query URL + parsing.
+        PogoFeedFilters unfiltered = new PogoFeedFilters();
+        check(NycPokeMapClient.missingSearchRequirement(unfiltered, NYC_LAT, NYC_LON, 0) != null, "Blocks unfiltered All NYC query");
+        check(NycPokeMapClient.missingSearchRequirement(unfiltered, LAT, LON, 2) != null, "Blocks local search when outside NYC");
+        check(NycPokeMapClient.missingSearchRequirement(unfiltered, NYC_LAT, NYC_LON, 2) == null, "Allows <=3 km NYC local bounds");
+
+        org.json.JSONObject names = new org.json.JSONObject("{\"1\":\"Bulbasaur\",\"16\":\"Pidgey\",\"38\":\"Ninetales\",\"122\":\"Mr. Mime\",\"132\":\"Ditto\",\"258\":\"Mudkip\"}");
+        java.util.List<PogoFeedFilters.BulkTarget> bulk = PogoFeedFilters.parseBulkCsv("Mudkip,0/14/14\nAlolan Ninetales,0/14/12\nMr. Mime,x/15/15\n", names);
+        org.json.JSONObject bfJson = new PogoFeedFilters().toStoredJson().put("bulk_targets", PogoFeedFilters.bulkTargetsToJson(bulk));
+        PogoFeedFilters bf = PogoFeedFilters.fromJson(bfJson);
+        check(NycPokeMapClient.missingSearchRequirement(bf, LAT, LON, 0) == null, "All NYC Bulk CSV allowed even when outside NYC");
+        String fUrl = NycPokeMapClient.searchUrl(LAT, LON, 0, bf, now);
+        check(fUrl.contains("mons=258,38,122") && fUrl.contains("minIV=57") && !fUrl.contains("bounds="), "Bulk CSV consolidated into one query2 URL");
+
+        String bulkFeedJson = "{\"pokemons\":["
+            + "{\"pokemon_id\":258,\"lat\":40.7550,\"lng\":-73.9840,\"despawn\":" + (nowSec + 400) + ",\"cp\":400,\"attack\":0,\"defence\":14,\"stamina\":14,\"level\":15,\"size\":1},"
+            + "{\"pokemon_id\":258,\"lat\":40.7555,\"lng\":-73.9845,\"despawn\":" + (nowSec + 400) + ",\"cp\":410,\"attack\":1,\"defence\":14,\"stamina\":14,\"level\":15},"
+            + "{\"pokemon_id\":122,\"lat\":40.7560,\"lng\":-73.9850,\"despawn\":" + (nowSec + 400) + ",\"cp\":900,\"attack\":7,\"defence\":15,\"stamina\":15,\"level\":22}"
+            + "]}";
+        PogoFeedData.Snapshot pSnap = NycPokeMapClient.parseFeedPokemon(bulkFeedJson, bf, LAT, LON, 0, now, names);
+        check(pSnap.entries.size() == 2 && pSnap.entries.get(0).dexId == 258 && pSnap.entries.get(1).dexId == 122, "Bulk matches exact + wildcard IVs");
+        check(pSnap.entries.get(0).details.contains("0/14/14"), "Details show A/D/S");
+
+        // Raids parser + ugly gym name sanitization + egg/ex filter.
+        String raidsJson = "{\"raids\":["
+            + "{\"gym_name\":\"Central\\nPark\\t\\u0001Gym\",\"lat\":40.768,\"lng\":-73.981,\"raid_start\":" + (nowSec - 60) + ",\"raid_end\":" + (nowSec + 1200) + ",\"pokemon_id\":150,\"level\":5,\"cp\":50000,\"team\":1,\"is_exclusive\":1},"
+            + "{\"gym_name\":\"Egg Gym\",\"lat\":40.769,\"lng\":-73.982,\"raid_start\":" + (nowSec + 300) + ",\"raid_end\":" + (nowSec + 2400) + ",\"pokemon_id\":0,\"level\":5,\"cp\":-1,\"team\":2,\"is_exclusive\":0},"
+            + "{\"gym_name\":\"Ended\",\"lat\":40.769,\"lng\":-73.982,\"raid_start\":" + (nowSec - 2000) + ",\"raid_end\":" + (nowSec - 10) + ",\"pokemon_id\":150,\"level\":5,\"cp\":50000,\"team\":1,\"is_exclusive\":0}"
+            + "]}";
+        org.json.JSONObject raidSpec = new org.json.JSONObject("{\"filter_by\":\"tier\",\"tiers\":[5],\"status\":\"active\",\"exclusive_mode\":\"ex_only\"}");
+        PogoFeedData.Snapshot rSnap = NycPokeMapClient.parseFeedRaids(raidsJson, raidSpec, NYC_LAT, NYC_LON, 5, now, names);
+        check(rSnap.entries.size() == 1 && rSnap.entries.get(0).raidBossLive && !rSnap.entries.get(0).details.contains("\n") && !rSnap.entries.get(0).details.contains("\u0001"), "Active EX raid kept and ugly gym control chars stripped");
     }
 }

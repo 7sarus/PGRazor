@@ -34,6 +34,12 @@ interface NearbyProvider {
     void cancel();
     /** False while the feed cannot be asked at all (e.g. not signed in); it is then skipped without a request. */
     default boolean ready() { return true; }
+    /** False when the feed does not cover (lat, lon) or cannot run there; skipped without a request. */
+    default boolean readyAt(double lat, double lon) { return ready(); }
+    /** Minimum time between requests for this feed. */
+    default long minIntervalMs() { return NearbyController.FETCH_INTERVAL_MS; }
+    /** True if teleports should clear the cooldown immediately; false keeps rate limits intact on moves. */
+    default boolean refreshOnMove() { return true; }
     /** Why {@link #ready()} is false, for the status line. */
     default String notReadyReason() { return ""; }
 }

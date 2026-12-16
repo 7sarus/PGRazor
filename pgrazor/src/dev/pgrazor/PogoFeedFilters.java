@@ -237,6 +237,16 @@ public final class PogoFeedFilters {
         return exactIvPattern == null || ShundoPacing.exactIvMatches(exactIvPattern, hasStats, iv, atk, def, sta);
     }
 
+    /** True if the row matches at least one bulk CSV rule (species + a/d/s with x wildcards). */
+    public boolean matchesBulk(int speciesId, boolean hasStats, double iv, int atk, int def, int sta) {
+        for (BulkTarget target : bulkTargets) {
+            if (target.speciesId != speciesId) continue;
+            int[] pattern = ShundoPacing.parseExactIv(target.exactIv);
+            if (pattern != null && ShundoPacing.exactIvMatches(pattern, hasStats, iv, atk, def, sta)) return true;
+        }
+        return false;
+    }
+
     /**
      * Groups bulk CSV rules by exact {@code a/d/s} pattern so each distinct IV runs one
      * {@code /search} request across its species IDs while inheriting level/size/shiny/background flags.

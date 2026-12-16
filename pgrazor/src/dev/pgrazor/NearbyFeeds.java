@@ -84,8 +84,8 @@ final class NearbyFeeds {
 
     private NearbyFeeds(Context app) {
         this.app = app;
-        // Every enabled feed is always used (no per-feed switches).
-        feeds = new Feed[] { new Feed(new IflowNearbyClient()) };
+        // Every enabled feed is always used (no per-feed switches). NYCPokeMap stays idle outside NYC.
+        feeds = new Feed[] { new Feed(new IflowNearbyClient()), new Feed(new NycPokeMapClient.NearbyAdapter()) };
         pokemonIcons = new LiveFeedIcons(app);
         worker.execute(() -> {
             try (InputStream in = PgAssets.open(app, "pgrazor/map-icons/pokemon-names.json")) {
@@ -142,7 +142,7 @@ final class NearbyFeeds {
         boolean moved = Control.nearby.observe(AccountProfiles.currentId(), Control.engine.latitude, Control.engine.longitude);
         for (Feed f : feeds) {
             f.active = true;
-            if (moved) { if (f.failures == 0) f.nextAt = 0; f.error = null; }
+            if (moved && f.provider.refreshOnMove()) { if (f.failures == 0) f.nextAt = 0; f.error = null; }
             maybeFetch(f, now);
         }
     }
@@ -158,15 +158,18 @@ final class NearbyFeeds {
     private void maybeFetch(Feed f, long now) {
         NearbyProvider p = f.provider;
         if (f.inFlight) return;
-        // Signed out (LivePokeMap clears its sign-in on a 401): wait without asking; a new sign-in starts afresh.
-        if (!p.ready()) { f.error = null; f.refused = false; f.failures = 0; f.nextAt = 0; return; }
+        double lat = Control.engine.latitude, lon = Control.engine.longitude;
+        if (!NearbyData.validPosition(lat, lon)) return;
+        // Signed out or out-of-coverage (e.g. NYCPokeMap outside NYC): skip without hitting the network.
+        if (!p.readyAt(lat, lon)) {
+            if (f.error != null || f.nextAt != 0) Control.nearby.clearProvider(p.name());
+            f.error = null; f.refused = false; f.failures = 0; f.nextAt = 0; return;
+        }
         if (f.refused || (f.nextAt != 0 && now < f.nextAt)) return;
         List<NearbyData.NativeRow> natives = Control.nearby.nativeRows();
         // A fixture answer is made from the loaded rows, so it waits for them; a networked feed does not.
         if (!p.networked() && natives.isEmpty()) return;
-        double lat = Control.engine.latitude, lon = Control.engine.longitude;
-        if (!NearbyData.validPosition(lat, lon)) return;
-        f.inFlight = true; f.nextAt = now + NearbyController.FETCH_INTERVAL_MS;
+        f.inFlight = true; f.nextAt = now + Math.max(NearbyController.FETCH_INTERVAL_MS, p.minIntervalMs());
         final long token = Control.nearby.beginFetch();
         worker.execute(() -> {
             NearbyData.ProviderSnapshot answer = null; String error = null; long retryAfter = 0; boolean refusal = false;
@@ -250,7 +253,7 @@ final class NearbyFeeds {
             if (sb.length() > 0) sb.append(" · ");
             sb.append(name).append(": ");
             Long age = v.feedAges.get(f.provider.name());
-            if (!f.provider.ready()) sb.append(f.provider.notReadyReason());
+            if (!f.provider.readyAt(Control.engine.latitude, Control.engine.longitude)) sb.append(f.provider.notReadyReason());
             else if (f.error != null && age == null) sb.append(f.error);
             else if (age != null) { sb.append(age / 1000).append("s ago"); if (f.error != null) sb.append(" (").append(f.error).append(')'); }
             else sb.append(f.inFlight ? "loading…" : "waiting");
