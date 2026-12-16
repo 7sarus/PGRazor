@@ -47,6 +47,8 @@ public final class Pad {
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
     private TextView feedResultsHandle,feedResultsHint;private HorizontalScrollView feedResultsStrip;private LinearLayout feedResultsContent;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;
+    private static boolean feedResultsVisible;
+    private static java.util.List<PogoFeedData.Entry> feedResultsEntries=java.util.Collections.emptyList();
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
     private TextView encounterBadge;private OverlayDrag encounterDrag;
     // Shiny Sniper's black screen: above the game, below PGRazor's overlays. Its hint fades after a few s.
@@ -266,6 +268,7 @@ public final class Pad {
         overlays.addView(feedResultsStrip,feedStripLayout);feedResultsStrip.setVisibility(View.GONE);
         feedResultsHandle.setOnClickListener(v->setFeedResultsPopout(false));
         feedResultsDrag=OverlayDrag.attach(overlays,feedResultsHandle,feedResultsStrip,"feed-results");
+        if(feedResultsVisible)showFeedResultsPopout(feedResultsEntries);
         // The R launcher now toggles the compact quick menu; Settings there opens this panel full screen.
         quickMenu=new QuickMenu(host,parent,launcher,new QuickMenu.Listener(){
             public void onMap(){openWorldMap();}
@@ -947,18 +950,20 @@ public final class Pad {
     }
     private void setFeedResultsPopout(boolean visible){
         if(feedResultsHandle==null||feedResultsStrip==null)return;
+        feedResultsVisible=visible;
         int state=visible?View.VISIBLE:View.GONE;feedResultsHandle.setVisibility(state);feedResultsStrip.setVisibility(state);
         if(visible&&feedResultsDrag!=null)feedResultsDrag.refreshBounds();
     }
     void showFeedResultsPopout(java.util.List<PogoFeedData.Entry> results){
         if(closed||feedResultsContent==null)return;
+        feedResultsEntries=results==null?java.util.Collections.emptyList():new java.util.ArrayList<>(results);
         feedResultsContent.removeAllViews();
-        if(results==null||results.isEmpty()){
+        if(feedResultsEntries.isEmpty()){
             feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
         }else{
             if(feedResultsIcons==null)feedResultsIcons=new PogoFeedIcons(activity);
             long now=System.currentTimeMillis();
-            for(PogoFeedData.Entry entry:results){
+            for(PogoFeedData.Entry entry:feedResultsEntries){
                 if(entry==null||entry.expired(now))continue;
                 LinearLayout card=new LinearLayout(activity);card.setGravity(Gravity.CENTER_VERTICAL);
                 card.setPadding(dp(10),dp(8),dp(10),dp(8));card.setBackground(SettingsUi.rounded(activity,surface(),12));
