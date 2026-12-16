@@ -513,6 +513,9 @@ public final class NearbyTest {
         check(fLocalBulkUrl.contains("mons=258,38,122") && !fLocalBulkUrl.contains("bounds="), "Species-filtered NYC local search omits bounds so mons= works");
         String fUnfilteredUrl = NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 2, unfiltered, now);
         check(fUnfilteredUrl.contains("bounds="), "Unfiltered local search uses viewport bounds=");
+        PogoFeedFilters hundo100 = PogoFeedFilters.fromJson(new org.json.JSONObject().put("min_iv", 100));
+        String fHundoLocalUrl = NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 10, hundo100, now);
+        check(fHundoLocalUrl.contains("alwaysHundo=1") && !fHundoLocalUrl.contains("bounds="), "100% IV search uses alwaysHundo=1 without bounds=");
 
         String bulkFeedJson = "{\"pokemons\":["
             + "{\"pokemon_id\":258,\"lat\":40.7550,\"lng\":-73.9840,\"despawn\":" + (nowSec + 400) + ",\"cp\":400,\"attack\":0,\"defence\":14,\"stamina\":14,\"level\":15,\"size\":1},"

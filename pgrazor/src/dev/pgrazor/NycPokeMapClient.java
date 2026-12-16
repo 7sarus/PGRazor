@@ -197,17 +197,16 @@ final class NycPokeMapClient {
             url.append(id);
             first = false;
         }
-        // query2.php ignores mons= whenever bounds= is present and dumps the whole box instead; send bounds=
-        // only when no species are filtered (parseFeedPokemon still applies radiusKm client-side).
-        if (mons.isEmpty() && radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(lat, lon)) {
+        int serverMinIv = serverMinIv(f);
+        boolean alwaysHundoOnly = serverMinIv >= 100 && mons.isEmpty();
+        // query2.php ignores mons= and minIV= whenever bounds= is present (dumping the whole box);
+        // only send bounds= for local unfiltered scans; alwaysHundo=1/mons= let parseFeedPokemon filter radius.
+        if (mons.isEmpty() && !alwaysHundoOnly && radiusKm > 0 && Double.isFinite(radiusKm) && inNyc(lat, lon)) {
             url.append("&bounds=").append(boundsParam(lat, lon, Math.min(radiusKm, MAX_SEARCH_RADIUS_KM)));
         }
-        int serverMinIv = serverMinIv(f);
         if (serverMinIv > 0) url.append("&minIV=").append(serverMinIv);
         if (f.getMinLevel() > 0) url.append("&minLevel=").append(f.getMinLevel());
-        if (serverMinIv >= 100 && mons.isEmpty() && !(radiusKm > 0 && inNyc(lat, lon))) {
-            url.append("&alwaysHundo=1");
-        }
+        if (alwaysHundoOnly) url.append("&alwaysHundo=1");
         url.append("&since=0&time=").append(Math.max(0L, nowUnixMs));
         return url.toString();
     }

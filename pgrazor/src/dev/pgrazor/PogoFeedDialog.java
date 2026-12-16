@@ -192,6 +192,7 @@ public final class PogoFeedDialog {
         private int generation;               // bumped on radius/min-IV change, logout, stop and close
         private int restartFromGeneration = -1, activeFetchGeneration = -1;
         private Future<?> activeFetch;
+        private Runnable queuedCooldownFetch;
         private boolean fetchInFlight, loginInFlight;
         private long lastFetchStartedElapsed; // SystemClock.elapsedRealtime
         private long lastUpdated;             // System.currentTimeMillis of last applied snapshot
@@ -773,17 +774,25 @@ public final class PogoFeedDialog {
         }
         private TextView refreshAction, stopAction;
         private void updateSearchButtons() {
+            boolean busy = fetchInFlight || queuedCooldownFetch != null;
             if (refreshAction != null) {
                 refreshAction.setEnabled(!fetchInFlight);
                 refreshAction.setAlpha(fetchInFlight ? 0.45f : 1f);
             }
             if (stopAction != null) {
-                stopAction.setEnabled(fetchInFlight);
-                stopAction.setAlpha(fetchInFlight ? 1f : 0.45f);
+                stopAction.setEnabled(busy);
+                stopAction.setAlpha(busy ? 1f : 0.45f);
+            }
+        }
+        private void clearQueuedCooldown() {
+            if (queuedCooldownFetch != null) {
+                main.removeCallbacks(queuedCooldownFetch);
+                queuedCooldownFetch = null;
             }
         }
         private void stopSearch() {
-            if (closed || !fetchInFlight) return;
+            if (closed || (!fetchInFlight && queuedCooldownFetch == null)) return;
+            clearQueuedCooldown();
             restartFromGeneration = -1;
             activeFetchGeneration = -1;
             generation++;
@@ -1067,6 +1076,7 @@ public final class PogoFeedDialog {
 
         private void requestFetch() {
             if (closed || showingLogin || fetchInFlight) return;
+            clearQueuedCooldown();
             long nowE = SystemClock.elapsedRealtime();
             if (nowE < backoffUntilElapsed) { updateStatus(); return; }
             if (source == FeedSource.NYCPOKEMAP) {
@@ -1079,8 +1089,17 @@ public final class PogoFeedDialog {
                         backoffUntilElapsed = nowE + waitMs;
                     } else {
                         long s = (waitMs + 999) / 1000;
-                        note = "NYCPokeMap cooling down (" + s + "s before next request).";
-                        toast("Wait " + s + "s before refreshing NYCPokeMap.");
+                        if (popoutRefreshResults == null) {
+                            note = "NYCPokeMap cooling down (" + s + "s) — queued.";
+                            queuedCooldownFetch = () -> {
+                                queuedCooldownFetch = null;
+                                if (!closed && !fetchInFlight) requestFetch();
+                            };
+                            main.postDelayed(queuedCooldownFetch, waitMs + 250L);
+                            updateSearchButtons();
+                        } else {
+                            note = "NYCPokeMap cooling down (" + s + "s before next request).";
+                        }
                     }
                     Control.event("nyc-feed", "cooldown waitMs=" + waitMs + " mode=" + mode.name());
                     updateStatus();
