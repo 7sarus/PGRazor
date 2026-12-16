@@ -1064,6 +1064,7 @@ public final class Pad {
         if(entry.kind==null)return "";
         switch(entry.kind){
             case POKEMON:
+                if(entry.attrs!=null&&entry.attrs.hasIvComponents())return entry.attrs.atkIv+"/"+entry.attrs.defIv+"/"+entry.attrs.staIv;
                 if(entry.iv>=0)return Math.round(entry.iv)+"%";
                 if(entry.cp>0)return "CP "+entry.cp;
                 if(entry.expiresAt>now)return PogoFeedDialog.countdown(entry.expiresAt-now);
@@ -1102,7 +1103,7 @@ public final class Pad {
         return Math.max(FeedResultsBox.MIN_W,Math.min(340,screenDp-24));
     }
     private final class FeedResultsBox extends FrameLayout {
-        private static final int PAD=4,TILE_W=40,TILE_H=38,TILE_MAX_H=110,GRIP=30,MAX_ROWS=8,DEFAULT_H=60;
+        private static final int PAD=4,TILE_W=50,TILE_H=38,TILE_MAX_H=110,GRIP=30,MAX_ROWS=8,DEFAULT_H=60;
         static final int MIN_W=64,MIN_H=2*PAD+TILE_H;
         final Paint gripPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean sized;
@@ -1134,7 +1135,7 @@ public final class Pad {
             float th=Math.max(TILE_H,availH/(float)r);
             float txt=Math.max(9.5f,Math.min(14f,th*0.2f));
             float ico=Math.max(16,th-(txt*1.3f+1)-2);
-            float tw=Math.max(TILE_W,ico+14);
+            float tw=Math.max(TILE_W,ico+18);
             boolean changed=r!=rows||Math.round(th)!=Math.round(tileH)||Math.round(tw)!=Math.round(tileW)
                 ||Math.round(ico)!=Math.round(iconSize)||Math.round(txt*2)!=Math.round(textSize*2);
             rows=r;tileH=th;tileW=tw;iconSize=ico;textSize=txt;
