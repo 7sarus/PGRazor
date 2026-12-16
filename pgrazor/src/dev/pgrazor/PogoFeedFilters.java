@@ -45,6 +45,7 @@ public final class PogoFeedFilters {
     public static final class BulkTarget {
         public final int speciesId;
         public final String exactIv;
+        final int[] pattern;
 
         public BulkTarget(int speciesId, String exactIv) {
             if (speciesId < 1 || speciesId > MAX_SPECIES_ID)
@@ -54,6 +55,7 @@ public final class PogoFeedFilters {
                 throw new IllegalArgumentException("Exact IV must be a/d/s (0-15 or x).");
             this.speciesId = speciesId;
             this.exactIv = norm;
+            this.pattern = ShundoPacing.parseExactIv(norm);
         }
     }
 
@@ -240,9 +242,8 @@ public final class PogoFeedFilters {
     /** True if the row matches at least one bulk CSV rule (species + a/d/s with x wildcards). */
     public boolean matchesBulk(int speciesId, boolean hasStats, double iv, int atk, int def, int sta) {
         for (BulkTarget target : bulkTargets) {
-            if (target.speciesId != speciesId) continue;
-            int[] pattern = ShundoPacing.parseExactIv(target.exactIv);
-            if (pattern != null && ShundoPacing.exactIvMatches(pattern, hasStats, iv, atk, def, sta)) return true;
+            if (target.speciesId == speciesId && target.pattern != null
+                    && ShundoPacing.exactIvMatches(target.pattern, hasStats, iv, atk, def, sta)) return true;
         }
         return false;
     }

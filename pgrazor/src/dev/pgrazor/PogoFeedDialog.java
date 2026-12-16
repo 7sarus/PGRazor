@@ -1041,6 +1041,7 @@ public final class PogoFeedDialog {
 
         private void logout() {
             if (client == null) return;
+            clearQueuedCooldown();
             restartFromGeneration = -1;
             activeFetchGeneration = -1;
             generation++;                 // reject any in-flight login/fetch result
@@ -1476,7 +1477,7 @@ public final class PogoFeedDialog {
                 pruneExpired(System.currentTimeMillis());
                 rebuildVisible(); adapter.notifyDataSetChanged(); updateStatus();
                 long nowE = SystemClock.elapsedRealtime();
-                if (!manualMode && !fetchInFlight && nowE >= backoffUntilElapsed
+                if (!manualMode && !fetchInFlight && queuedCooldownFetch == null && nowE >= backoffUntilElapsed
                     && nowE - lastFetchStartedElapsed >= refreshSeconds * 1000L) requestFetch();
             }
             main.postDelayed(tick, 1000);
@@ -1926,6 +1927,7 @@ public final class PogoFeedDialog {
                 refreshLifecycle = null;
             }
             popoutRefreshResults = null; popoutRefreshError = null;
+            clearQueuedCooldown();
             main.removeCallbacksAndMessages(null);
             for (AlertDialog d : new ArrayList<>(children)) { try { d.dismiss(); } catch (RuntimeException ignored) {} }
             children.clear();

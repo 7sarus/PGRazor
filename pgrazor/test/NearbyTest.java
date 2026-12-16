@@ -516,6 +516,9 @@ public final class NearbyTest {
         PogoFeedFilters hundo100 = PogoFeedFilters.fromJson(new org.json.JSONObject().put("min_iv", 100));
         String fHundoLocalUrl = NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 10, hundo100, now);
         check(fHundoLocalUrl.contains("alwaysHundo=1") && !fHundoLocalUrl.contains("bounds="), "100% IV search uses alwaysHundo=1 without bounds=");
+        PogoFeedFilters mixedZero = PogoFeedFilters.fromJson(new org.json.JSONObject().put("min_iv", 100).put("exact_iv", "0/0/0"));
+        check(NycPokeMapClient.missingSearchRequirement(mixedZero, NYC_LAT, NYC_LON, 0) != null, "min_iv=100 with exact_iv=0/0/0 rejected on All NYC");
+        check(!NycPokeMapClient.searchUrl(NYC_LAT, NYC_LON, 2, mixedZero, now).contains("alwaysHundo=1"), "exact_iv=0/0/0 overrides min_iv=100 cleanly");
 
         String bulkFeedJson = "{\"pokemons\":["
             + "{\"pokemon_id\":258,\"lat\":40.7550,\"lng\":-73.9840,\"despawn\":" + (nowSec + 400) + ",\"cp\":400,\"attack\":0,\"defence\":14,\"stamina\":14,\"level\":15,\"size\":1},"

@@ -107,6 +107,7 @@ final class PogoFeedModeFilterDialog {
             final LinearLayout bosses = new LinearLayout(ui), tiers = new LinearLayout(ui);
             bosses.setOrientation(LinearLayout.VERTICAL); tiers.setOrientation(LinearLayout.VERTICAL);
             section("Filter by");
+            if (catalog == null && "pokemon".equals(spec.optString("filter_by", "tier"))) put("filter_by", "tier");
             body.addView(pills(new String[]{"Pokémon", "Tier"}, new String[]{"pokemon", "tier"}, "filter_by", () -> {
                 boolean byTier = "tier".equals(spec.optString("filter_by", "tier"));
                 bosses.setVisibility(byTier ? View.GONE : View.VISIBLE);

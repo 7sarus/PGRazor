@@ -174,7 +174,7 @@ final class NycPokeMapClient {
             return "Current location is outside NYC. Tap All NYC or move into NYC.";
         boolean hasSpecies = PogoFeedFilters.MODE_ALLOWLIST.equals(f.getSpeciesMode()) && !f.getSpeciesList().isEmpty();
         boolean hasBulk = f.hasBulkTargets();
-        boolean isHundo = f.getMinIv() >= 100 || "15/15/15".equals(f.getExactIv());
+        boolean isHundo = (!f.hasExactIv() && f.getMinIv() >= 100) || "15/15/15".equals(f.getExactIv());
         if (local && !hasSpecies && !hasBulk && !isHundo && radiusKm > MAX_UNFILTERED_BOUNDS_KM)
             return "Pick species, set 100% IV, paste Bulk CSV, or use \u2264 3 km radius.";
         if (!local && !hasSpecies && !hasBulk && !isHundo)
@@ -338,24 +338,47 @@ final class NycPokeMapClient {
             new NearbyData.Capabilities(false, false), out, Collections.<NearbyItem.Fort>emptyList());
     }
 
+    private static final class Spawn {
+        final int dex, cp, level, a, d, s, size, form, costume, gender, disguise, mighty;
+        final double lat, lon, ivPct;
+        final long exp;
+        final boolean hasIvs, hasStats;
+
+        private Spawn(int dex, double lat, double lon, long exp, int cp, int level, Integer a, Integer d, Integer s,
+                      int size, int form, int costume, int gender, int disguise, int mighty) {
+            this.dex = dex; this.lat = lat; this.lon = lon; this.exp = exp; this.cp = cp; this.level = level;
+            this.hasIvs = a != null && d != null && s != null;
+            this.a = a != null ? a : -1; this.d = d != null ? d : -1; this.s = s != null ? s : -1;
+            this.ivPct = hasIvs ? (this.a + this.d + this.s) * 100.0 / 45.0 : -1.0;
+            this.hasStats = hasIvs || cp > 0 || level > 0;
+            this.size = size; this.form = form; this.costume = costume; this.gender = gender;
+            this.disguise = disguise; this.mighty = mighty;
+        }
+
+        static Spawn parse(JSONObject p, long nowUnixMs, boolean requireExpiry) {
+            if (p == null) return null;
+            Integer dex = intField(p.opt("pokemon_id"));
+            Double la = numField(p.opt("lat")), lo = numField(p.opt("lng"));
+            if (dex == null || dex < 1 || dex > NearbyData.MAX_SPECIES || la == null || lo == null || !inNyc(la, lo)) return null;
+            long exp = expiryMs(p.opt("despawn"), nowUnixMs, MAX_EXPIRY_AHEAD_MS);
+            if (requireExpiry ? exp <= nowUnixMs : (exp > 0 && exp <= nowUnixMs)) return null;
+            Integer cp = boundedInt(p.opt("cp"), 1, 99999), level = boundedInt(p.opt("level"), 1, 55);
+            return new Spawn(dex, la, lo, exp, cp != null ? cp : -1, level != null ? level : -1,
+                boundedInt(p.opt("attack"), 0, 15), boundedInt(p.opt("defence"), 0, 15), boundedInt(p.opt("stamina"), 0, 15),
+                intOr(p.opt("size"), -1), intOr(p.opt("form"), -1), intOr(p.opt("costume"), -1),
+                intOr(p.opt("gender"), -1), intOr(p.opt("disguise"), 0), intOr(p.opt("mighty"), 0));
+        }
+    }
+
     static NearbyData.ProviderRecord nearbyRecord(JSONObject p, long nowUnixMs, long fetchedMs) {
-        if (p == null) return null;
-        Integer dex = intField(p.opt("pokemon_id"));
-        Double la = numField(p.opt("lat")), lo = numField(p.opt("lng"));
-        if (dex == null || dex < 1 || dex > NearbyData.MAX_SPECIES || la == null || lo == null || !inNyc(la, lo)) return null;
-        long exp = expiryMs(p.opt("despawn"), nowUnixMs, MAX_EXPIRY_AHEAD_MS);
-        if (exp > 0 && exp <= nowUnixMs) return null;
-        Integer cp = positiveInt(p.opt("cp"), 1, 99999);
-        Integer level = positiveInt(p.opt("level"), 1, 55);
-        Integer a = boundedInt(p.opt("attack"), 0, 15);
-        Integer d = boundedInt(p.opt("defence"), 0, 15);
-        Integer s = boundedInt(p.opt("stamina"), 0, 15);
-        NearbyData.Ivs ivs = (a != null && d != null && s != null) ? NearbyData.Ivs.of(a, d, s) : null;
-        NearbyData.Details details = new NearbyData.Details(NearbyData.Source.PROVIDER, cp, level, ivs, null, null);
-        Integer rawGender = boundedInt(p.opt("gender"), 1, 3);
-        String id = syntheticId(dex, la, lo, exp);
-        return new NearbyData.ProviderRecord(NAME, id, null, dex, null, null, rawGender, la, lo,
-            NearbyData.Accuracy.EXACT, exp, fetchedMs, details.empty() ? null : details);
+        Spawn sp = Spawn.parse(p, nowUnixMs, false);
+        if (sp == null) return null;
+        NearbyData.Ivs ivs = sp.hasIvs ? NearbyData.Ivs.of(sp.a, sp.d, sp.s) : null;
+        NearbyData.Details details = new NearbyData.Details(NearbyData.Source.PROVIDER,
+            sp.cp > 0 ? sp.cp : null, sp.level > 0 ? sp.level : null, ivs, null, null);
+        Integer gender = sp.gender >= 1 && sp.gender <= 3 ? sp.gender : null;
+        return new NearbyData.ProviderRecord(NAME, syntheticId(sp.dex, sp.lat, sp.lon, sp.exp), null, sp.dex, null, null,
+            gender, sp.lat, sp.lon, NearbyData.Accuracy.EXACT, sp.exp, fetchedMs, details.empty() ? null : details);
     }
 
     /** Parses one {@code query2.php} response into filtered Feed entries. */
@@ -372,59 +395,34 @@ final class NycPokeMapClient {
         List<PogoFeedData.Entry> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < arr.length() && out.size() < PogoFeedData.MAX_ENTRIES; i++) {
-            JSONObject p = arr.optJSONObject(i);
-            if (p == null) continue;
-            Integer dex = intField(p.opt("pokemon_id"));
-            Double la = numField(p.opt("lat")), lo = numField(p.opt("lng"));
-            if (dex == null || dex < 1 || dex > NearbyData.MAX_SPECIES || la == null || lo == null || !inNyc(la, lo)) continue;
-            long exp = expiryMs(p.opt("despawn"), nowUnixMs, MAX_EXPIRY_AHEAD_MS);
-            if (exp <= nowUnixMs) continue; // drop already-despawned rows cleanly
-            if (filterRadius && NearbyData.distanceMeters(centerLat, centerLon, la, lo) > maxMeters) continue;
-
-            Integer cpVal = positiveInt(p.opt("cp"), 1, 99999);
-            Integer lvlVal = positiveInt(p.opt("level"), 1, 55);
-            int cp = cpVal != null ? cpVal : -1;
-            int level = lvlVal != null ? lvlVal : -1;
-            Integer a = boundedInt(p.opt("attack"), 0, 15);
-            Integer d = boundedInt(p.opt("defence"), 0, 15);
-            Integer s = boundedInt(p.opt("stamina"), 0, 15);
-            boolean hasIvs = a != null && d != null && s != null;
-            double ivPct = hasIvs ? (a + d + s) * 100.0 / 45.0 : -1.0;
-            boolean hasStats = hasIvs || cp > 0 || level > 0;
-
-            int size = intOr(p.opt("size"), -1);
+            Spawn sp = Spawn.parse(arr.optJSONObject(i), nowUnixMs, true);
+            if (sp == null) continue;
+            if (filterRadius && NearbyData.distanceMeters(centerLat, centerLon, sp.lat, sp.lon) > maxMeters) continue;
             if (f.hasBulkTargets()) {
-                if (!f.matchesBulk(dex, hasIvs, ivPct, a != null ? a : -1, d != null ? d : -1, s != null ? s : -1)) continue;
-                if (!matchesLevelSize(f, level, size)) continue;
+                if (!f.matchesBulk(sp.dex, sp.hasIvs, sp.ivPct, sp.a, sp.d, sp.s)) continue;
+                if (!matchesLevelSize(f, sp.level, sp.size)) continue;
             } else {
-                if (allowedSpecies != null && !allowedSpecies.contains(dex)) continue;
+                if (allowedSpecies != null && !allowedSpecies.contains(sp.dex)) continue;
                 if (f.hasExactIv()) {
-                    if (!f.matchesExactIv(hasIvs, ivPct, a != null ? a : -1, d != null ? d : -1, s != null ? s : -1)) continue;
+                    if (!f.matchesExactIv(sp.hasIvs, sp.ivPct, sp.a, sp.d, sp.s)) continue;
                 } else if (f.getMinIv() > 0 || f.getMaxIv() < 100) {
-                    if (!hasIvs || ivPct + 1e-6 < f.getMinIv() || ivPct - 1e-6 > f.getMaxIv()) continue;
+                    if (!sp.hasIvs || sp.ivPct + 1e-6 < f.getMinIv() || sp.ivPct - 1e-6 > f.getMaxIv()) continue;
                 }
-                if (!matchesLevelSize(f, level, size)) continue;
+                if (!matchesLevelSize(f, sp.level, sp.size)) continue;
             }
-
-            String id = syntheticId(dex, la, lo, exp);
+            String id = syntheticId(sp.dex, sp.lat, sp.lon, sp.exp);
             if (!seen.add(id)) continue;
-            int form = intOr(p.opt("form"), -1);
-            int costume = intOr(p.opt("costume"), -1);
-            int gender = intOr(p.opt("gender"), -1);
-            int disguise = intOr(p.opt("disguise"), 0);
-            int mighty = intOr(p.opt("mighty"), 0);
-            String name = speciesLabel(speciesNames, dex);
+            String name = speciesLabel(speciesNames, sp.dex);
             List<String> parts = new ArrayList<>();
-            if (cp > 0) parts.add("CP " + cp);
-            if (level > 0) parts.add("Lv " + level);
-            if (hasIvs) parts.add(a + "/" + d + "/" + s);
-            if (disguise > 0) parts.add("Disguise: " + speciesLabel(speciesNames, disguise));
-            if (mighty == 1) parts.add("Mighty");
+            if (sp.cp > 0) parts.add("CP " + sp.cp);
+            if (sp.level > 0) parts.add("Lv " + sp.level);
+            if (sp.hasIvs) parts.add(sp.a + "/" + sp.d + "/" + sp.s);
+            if (sp.disguise > 0) parts.add("Disguise: " + speciesLabel(speciesNames, sp.disguise));
+            if (sp.mighty == 1) parts.add("Mighty");
             parts.add("NYC");
-            PogoFeedData.Attrs attrs = new PogoFeedData.Attrs(form, costume, gender, size,
-                a != null ? a : -1, d != null ? d : -1, s != null ? s : -1, -1, -1, -1);
+            PogoFeedData.Attrs attrs = new PogoFeedData.Attrs(sp.form, sp.costume, sp.gender, sp.size, sp.a, sp.d, sp.s, -1, -1, -1);
             out.add(new PogoFeedData.Entry(id, PogoFeedData.Kind.POKEMON, name, join(parts, " \u00b7 "),
-                la, lo, dex, cp, level, ivPct, exp, hasStats, 0, 0L, false, false, attrs));
+                sp.lat, sp.lon, sp.dex, sp.cp, sp.level, sp.ivPct, sp.exp, sp.hasStats, 0, 0L, false, false, attrs));
         }
         return new PogoFeedData.Snapshot(out, nowUnixMs, FEED_REFRESH_SECONDS, "");
     }
@@ -448,7 +446,7 @@ final class NycPokeMapClient {
             JSONObject r = arr.optJSONObject(i);
             if (r == null) continue;
             Double la = numField(r.opt("lat")), lo = numField(r.opt("lng"));
-            Integer level = positiveInt(r.opt("level"), 1, 20);
+            Integer level = boundedInt(r.opt("level"), 1, 20);
             if (la == null || lo == null || !inNyc(la, lo) || level == null) continue;
             if (filterRadius && NearbyData.distanceMeters(centerLat, centerLon, la, lo) > maxMeters) continue;
             long end = expiryMs(r.opt("raid_end"), nowUnixMs, MAX_RAID_AHEAD_MS);
@@ -467,7 +465,7 @@ final class NycPokeMapClient {
 
             String id = String.format(Locale.ROOT, "nyc-raid:%d:%.6f,%.6f:%d", level, la, lo, end);
             if (!seen.add(id)) continue;
-            int cp = positiveInt(r.opt("cp"), 1, 999999) != null ? intOr(r.opt("cp"), -1) : -1;
+            int cp = boundedInt(r.opt("cp"), 1, 999999) != null ? intOr(r.opt("cp"), -1) : -1;
             int team = Math.max(0, Math.min(3, intOr(r.opt("team"), 0)));
             String tierLabel = "Tier " + level;
             String name = egg ? "Egg \u00b7 " + tierLabel : speciesLabel(speciesNames, boss);
@@ -558,7 +556,6 @@ final class NycPokeMapClient {
         Integer n = intField(v);
         return n != null && n >= min && n <= max ? n : null;
     }
-    private static Integer positiveInt(Object v, int min, int max) { return boundedInt(v, min, max); }
     private static int intOr(Object v, int fallback) { Integer n = intField(v); return n != null ? n : fallback; }
     private static Double numField(Object v) {
         if (!(v instanceof Number)) return null;
