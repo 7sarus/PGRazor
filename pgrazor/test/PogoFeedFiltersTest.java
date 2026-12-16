@@ -240,6 +240,19 @@ public final class PogoFeedFiltersTest {
         expectReject(new JSONObject().put("bulk_targets", new JSONArray().put(new JSONObject().put("species_id", 0).put("exact_iv", "0/15/15"))), "bulk_targets id 0");
         expectReject(new JSONObject().put("bulk_targets", new JSONArray().put(new JSONObject().put("species_id", 258).put("exact_iv", ""))), "bulk_targets empty iv");
 
+        // --- trickle cursor & PvP searchPlan ---
+        check(PogoFeedFilters.safeBulkIndex(0, 0) == 0 && PogoFeedFilters.safeBulkIndex(-1, 3) == 2
+                && PogoFeedFilters.safeBulkIndex(5, 3) == 2, "safeBulkIndex wraps negatives and counts cleanly");
+        check(!new PogoFeedFilters().hasStatsCriteria(), "default filters have no stats criteria");
+        check(new PogoFeedFilters().searchPlan().equals(java.util.Collections.<String>singletonList(null)),
+                "no leagues selected runs single null stats search");
+        PogoFeedFilters pvpOnly = PogoFeedFilters.fromJson(new JSONObject().put("show_pvp_great", true).put("show_pvp_ultra", true));
+        check(!pvpOnly.hasStatsCriteria() && pvpOnly.searchPlan().equals(java.util.Arrays.asList("great", "ultra")),
+                "PvP-only skips redundant null stats search");
+        PogoFeedFilters pvpWithIv = PogoFeedFilters.fromJson(new JSONObject().put("show_pvp_great", true).put("min_iv", 90));
+        check(pvpWithIv.hasStatsCriteria() && pvpWithIv.searchPlan().equals(java.util.Arrays.asList(null, "great")),
+                "PvP + min_iv runs null stats search first then great");
+
         System.out.println("PASS: live feed filters defaults, validation, de-duplication and 21/8-key serialisation");
     }
 }

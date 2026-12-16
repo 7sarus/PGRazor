@@ -202,7 +202,7 @@ public final class PogoFeedClient {
 
     /** True when the Stats filters (bulk CSV, exact IV, IV% or level range) narrow the search. */
     public static boolean hasStatsCriteria(PogoFeedFilters f) {
-        return f != null && (f.hasBulkTargets() || f.hasExactIv() || f.getMinIv() > 0 || f.getMaxIv() < 100 || f.getMinLevel() > 0 || f.getMaxLevel() < 50);
+        return f != null && f.hasStatsCriteria();
     }
 
     /** Per-IV search plan when bulk CSV targets are set; empty when single-filter mode applies. */
@@ -212,14 +212,13 @@ public final class PogoFeedClient {
 
     /**
      * The searches of one refresh, in order; {@code null} is the Stats (IV) search. Without a league
-     * it is just the IV search. With leagues ticked, the IV search goes FIRST (priority) when an
-     * IV/level filter is set, then Great League, then Ultra League.
+     * it is just the IV search. With leagues ticked, the IV search runs first only when an
+     * IV/level filter narrows stats, followed by Great League / Ultra League.
      */
     public static List<String> searchPlan(PogoFeedFilters f) {
-        List<String> leagues = selectedLeagues(f);
-        List<String> plan = new ArrayList<>();
-        if (leagues.isEmpty() || hasStatsCriteria(f)) plan.add(null);
-        plan.addAll(leagues);
+        if (f != null) return f.searchPlan();
+        List<String> plan = new ArrayList<>(1);
+        plan.add(null);
         return plan;
     }
 

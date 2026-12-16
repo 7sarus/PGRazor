@@ -1212,7 +1212,7 @@ public final class PogoFeedDialog {
             }
             final List<PogoFeedFilters> bulkRuns = PogoFeedClient.bulkSearchPlan(f);
             if (!bulkRuns.isEmpty()) {
-                final int idx = source.bulkCursor % bulkRuns.size();
+                final int idx = PogoFeedFilters.safeBulkIndex(source.bulkCursor, bulkRuns.size());
                 if (idx == 0) source.newIds.clear();
                 updateStatus();
                 final PogoFeedFilters gf = bulkRuns.get(idx);
@@ -1222,7 +1222,7 @@ public final class PogoFeedDialog {
                     try {
                         PogoFeedData.Snapshot snap = client.fetch(lat, lon, radiusKm, gf);
                         main.post(() -> {
-                            if (!closed && g == generation) source.bulkCursor = (idx + 1) % bulkRuns.size();
+                            if (!closed && g == generation) source.bulkCursor = PogoFeedFilters.safeBulkIndex(idx + 1, bulkRuns.size());
                             onSnapshot(g, snap, true, tag);
                         });
                     } catch (PogoFeedClient.FeedException fe) {

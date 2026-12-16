@@ -248,6 +248,31 @@ public final class PogoFeedFilters {
         return false;
     }
 
+    /** True when the Stats filters (bulk CSV, exact IV, IV% or level range) narrow the search. */
+    public boolean hasStatsCriteria() {
+        return hasBulkTargets() || hasExactIv() || minIv > IV_MIN || maxIv < IV_MAX || minLevel > LEVEL_MIN || maxLevel < LEVEL_MAX;
+    }
+
+    /** Leagues to search in order ("great", "ultra"); empty when no PvP league is selected. */
+    public List<String> searchPlan() {
+        List<String> plan = new ArrayList<>();
+        if (!showPvpGreat && !showPvpUltra) {
+            plan.add(null);
+            return plan;
+        }
+        if (hasStatsCriteria()) plan.add(null);
+        if (showPvpGreat) plan.add("great");
+        if (showPvpUltra) plan.add("ultra");
+        return plan;
+    }
+
+    /** Wraps negative or out-of-range bulk trickle cursor safely into {@code 0..count-1}. */
+    public static int safeBulkIndex(int cursor, int count) {
+        if (count <= 0) return 0;
+        int m = cursor % count;
+        return m < 0 ? m + count : m;
+    }
+
     /**
      * Groups bulk CSV rules by exact {@code a/d/s} pattern so each distinct IV runs one
      * {@code /search} request across its species IDs while inheriting level/size/shiny/background flags.
