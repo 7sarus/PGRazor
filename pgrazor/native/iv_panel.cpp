@@ -180,7 +180,6 @@ bool alive(void *o){
  static void *m=nullptr;if(!m)m=overload("UnityEngine","Object","op_Implicit","UnityEngine.Object");
  void *a[]={o};return unbox<bool>(invoke(m,nullptr,a));
 }
-void keep_loaded(void *o){int keep=32;void *a[]={&keep};call(o,"set_hideFlags",1,a);}
 void keep_loaded(void *o){int keep=32;void *a[]={&keep};call(o,"set_hideFlags",1,a);}  // HideFlags.DontUnloadUnusedAsset
 void *sprite(int crest){
  require(crest>=0&&crest<4,"PvP crest");

@@ -276,8 +276,6 @@ bool add_pvp_pieces(Label &l,int league){
   bool keep_world=false;void *parent_args[]={panel_transform,&keep_world};invoke(set_parent,call(icon,"get_transform"),parent_args);
   void *image_type[]={class_type("UnityEngine.UI","Image")};l.icon[league]=invoke(get_component,call(icon,"get_transform"),image_type);require(l.icon[league],"PvP icon image");
   call(l.icon[league],"set_raycastTarget",1,hit_args);bool keep=true;void *aspect[]={&keep};call(l.icon[league],"set_preserveAspect",1,aspect);
-  }
-  if(call(l.icon[league],"get_sprite")!=crest){void *sprite_args[]={crest};call(l.icon[league],"set_sprite",1,sprite_args);}
  }
  if(call(l.icon[league],"get_sprite")!=crest){void *sprite_args[]={crest};call(l.icon[league],"set_sprite",1,sprite_args);}
  return true;
