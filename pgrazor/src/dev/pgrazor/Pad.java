@@ -46,7 +46,7 @@ public final class Pad {
     private NearbyOverlay nearbyOverlay;
     // Shiny Scanner: the latest shiny found, shown on the map until it expires or is tapped away; drag to move it.
     private TextView shinyBadge,shinyMark;private ShinyGate.Layer nonShinyMarks;private AreaRing.Layer areaRing;private TextView rewardsPill;private OverlayDrag shinyDrag;private AlertDialog shinyPopup;
-    private TextView feedResultsRefresh,feedResultsClose,feedResultsHint;private HorizontalScrollView feedResultsStrip;private FeedResultsBox feedResultsBox;private LinearLayout feedResultsContent;private GradientDrawable feedResultsBg,feedResultsRefreshBg,feedResultsCloseBg;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;
+    private TextView feedResultsRefresh,feedResultsClose,feedResultsHint;private HorizontalScrollView feedResultsStrip;private FeedResultsBox feedResultsBox;private LinearLayout feedResultsContent,feedResultsControls;private GradientDrawable feedResultsBg,feedResultsRefreshBg,feedResultsCloseBg;private OverlayDrag feedResultsDrag;private PogoFeedIcons feedResultsIcons;private boolean feedRefreshInFlight;
     private static boolean feedResultsVisible;
     private static java.util.List<PogoFeedData.Entry> feedResultsEntries=java.util.Collections.emptyList();
     // Encounter counter badge (optional): this account's encounters in the last 24 hours; drag to move it.
@@ -252,24 +252,22 @@ public final class Pad {
         feedResultsBg=new GradientDrawable();feedResultsBg.setCornerRadius(dp(10));feedResultsBox.setBackground(feedResultsBg);
         feedResultsBox.setContentDescription("Feed results overlay. Swipe to scroll; drag vertically to move.");
         feedResultsStrip=new HorizontalScrollView(activity);feedResultsStrip.setFillViewport(true);feedResultsStrip.setHorizontalScrollBarEnabled(true);feedResultsStrip.setClipToPadding(false);
-        feedResultsContent=new LinearLayout(activity);feedResultsContent.setGravity(Gravity.CENTER_VERTICAL);
+        feedResultsContent=new LinearLayout(activity);feedResultsContent.setOrientation(LinearLayout.VERTICAL);feedResultsContent.setGravity(Gravity.CENTER_VERTICAL);
         feedResultsStrip.addView(feedResultsContent,new HorizontalScrollView.LayoutParams(-2,-1));
         feedResultsHint=text("No feed results",10,MapTheme.muted());feedResultsHint.setGravity(Gravity.CENTER);
-        feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
+        feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,0,1));
         feedResultsBox.addView(feedResultsStrip,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout feedControls=new LinearLayout(activity);feedControls.setGravity(Gravity.CENTER_VERTICAL);
+        feedResultsControls=new LinearLayout(activity);feedResultsControls.setGravity(Gravity.CENTER_VERTICAL);
         feedResultsRefresh=new TextView(activity);feedResultsRefresh.setText("↻");feedResultsRefresh.setTextSize(11);feedResultsRefresh.setGravity(Gravity.CENTER);feedResultsRefresh.setIncludeFontPadding(false);
         feedResultsRefreshBg=new GradientDrawable();feedResultsRefreshBg.setShape(GradientDrawable.OVAL);feedResultsRefresh.setBackground(feedResultsRefreshBg);
         feedResultsRefresh.setContentDescription("Refresh feed results");feedResultsRefresh.setClickable(true);feedResultsRefresh.setFocusable(true);
-        feedControls.addView(feedResultsRefresh,new LinearLayout.LayoutParams(dp(20),dp(20)));
+        feedResultsControls.addView(feedResultsRefresh,new LinearLayout.LayoutParams(dp(20),dp(20)));
         feedResultsClose=new TextView(activity);feedResultsClose.setText("✕");feedResultsClose.setTextSize(10);feedResultsClose.setGravity(Gravity.CENTER);feedResultsClose.setIncludeFontPadding(false);
         feedResultsCloseBg=new GradientDrawable();feedResultsCloseBg.setShape(GradientDrawable.OVAL);feedResultsClose.setBackground(feedResultsCloseBg);
         feedResultsClose.setContentDescription("Hide feed results");feedResultsClose.setClickable(true);feedResultsClose.setFocusable(true);
-        LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(dp(20),dp(20));closeLp.leftMargin=dp(4);feedControls.addView(feedResultsClose,closeLp);
-        feedResultsBox.addView(feedControls,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
-        FrameLayout.LayoutParams feedBoxLayout=new FrameLayout.LayoutParams(-1,dp(60),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        feedBoxLayout.leftMargin=feedBoxLayout.rightMargin=dp(12);feedBoxLayout.topMargin=dp(128);
-        overlays.addView(feedResultsBox,feedBoxLayout);feedResultsBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(dp(20),dp(20));closeLp.leftMargin=dp(4);feedResultsControls.addView(feedResultsClose,closeLp);
+        feedResultsBox.addView(feedResultsControls,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+        overlays.addView(feedResultsBox,new FrameLayout.LayoutParams(dp(300),dp(60),Gravity.TOP|Gravity.START));feedResultsBox.setVisibility(View.GONE);
         applyFeedResultsTheme();
         feedResultsClose.setOnClickListener(v->setFeedResultsPopout(false));
         feedResultsRefresh.setOnClickListener(v->refreshFeedResults());
@@ -491,7 +489,7 @@ public final class Pad {
         Rect previousSafe=appliedWindowBounds.isEmpty()?safe:new Rect(appliedWindowBounds);
         appliedWindowBounds.set(safe);appliedWindowWidth=parent.getWidth();appliedWindowHeight=parent.getHeight();
         appliedUiScale=percent;float scale=percent/100f;
-        for(View view:new View[]{launcher,joystickOverlay,cooldownTimer,localTime,vgpToggle,vgpActivity,vgpMarker,mapCatchBadge,transferToggle,gameRoutesOverlay,gymFeedOverlay,gymAutomationStatus,shundoOverlay,nearbyOverlay,shinyBadge,shinyMark,encounterBadge}){
+        for(View view:new View[]{launcher,joystickOverlay,cooldownTimer,localTime,vgpToggle,vgpActivity,vgpMarker,mapCatchBadge,transferToggle,gameRoutesOverlay,gymFeedOverlay,gymAutomationStatus,shundoOverlay,nearbyOverlay,feedResultsBox,shinyBadge,shinyMark,encounterBadge}){
             if(view==null)continue;
             float x=view.getX(),y=view.getY();
             int oldWidth=OverlayDrag.visualWidth(view),oldHeight=OverlayDrag.visualHeight(view);
@@ -506,6 +504,7 @@ public final class Pad {
         if(transferDrag!=null)transferDrag.refreshBounds();
         if(gameRoutesDrag!=null)gameRoutesDrag.refreshBounds();
         if(gymFeedDrag!=null)gymFeedDrag.refreshBounds();
+        if(feedResultsDrag!=null)feedResultsDrag.refreshBounds();
         if(encounterBerry!=null)encounterBerry.applyUiScale(scale);
         if(quickMenu!=null)quickMenu.applyScale(scale);
     }
@@ -929,7 +928,7 @@ public final class Pad {
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationStatus!=null){overlays.removeView(automationStatus);automationStatus=null;}
         if(catchChanceDrag!=null){catchChanceDrag.detach();catchChanceDrag=null;}if(catchChance!=null){overlays.removeView(catchChance);catchChance=null;}
-        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsBox!=null){overlays.removeView(feedResultsBox);feedResultsBox=null;}feedResultsRefresh=null;feedResultsClose=null;feedResultsStrip=null;feedResultsHint=null;feedResultsContent=null;feedResultsBg=null;feedResultsRefreshBg=null;feedResultsCloseBg=null;feedResultsIcons=null;feedRefreshInFlight=false;
+        if(feedResultsDrag!=null){feedResultsDrag.detach();feedResultsDrag=null;}if(feedResultsBox!=null){overlays.removeView(feedResultsBox);feedResultsBox=null;}feedResultsRefresh=null;feedResultsClose=null;feedResultsStrip=null;feedResultsHint=null;feedResultsContent=null;feedResultsControls=null;feedResultsBg=null;feedResultsRefreshBg=null;feedResultsCloseBg=null;feedResultsIcons=null;feedRefreshInFlight=false;
         if(gymFeedDrag!=null){gymFeedDrag.detach();gymFeedDrag=null;}
         SessionStats.flush();if(encounterDrag!=null){encounterDrag.detach();encounterDrag=null;}if(encounterBadge!=null){overlays.removeView(encounterBadge);encounterBadge=null;}
         if(shinyPopup!=null){shinyPopup.dismiss();shinyPopup=null;}if(shinyMark!=null){overlays.removeView(shinyMark);shinyMark=null;}if(nonShinyMarks!=null){overlays.removeView(nonShinyMarks);nonShinyMarks=null;}if(areaRing!=null){overlays.removeView(areaRing);areaRing=null;}
@@ -964,6 +963,7 @@ public final class Pad {
         if(feedResultsRefresh!=null)feedResultsRefresh.setTextColor(MapTheme.ink());
         if(feedResultsClose!=null)feedResultsClose.setTextColor(MapTheme.ink());
         if(feedResultsHint!=null){feedResultsHint.setTextColor(MapTheme.muted());applyFeedTextShadow(feedResultsHint);}
+        if(feedResultsBox!=null)feedResultsBox.applyGripColor();
     }
     private void applyFeedTextShadow(TextView t){
         if(MapTheme.dark())t.setShadowLayer(dp(2),0,dp(0.5f),0xC0000000);else t.setShadowLayer(0,0,0,0);
@@ -971,8 +971,14 @@ public final class Pad {
     private void setFeedResultsPopout(boolean visible){
         if(feedResultsBox==null)return;
         feedResultsVisible=visible;
-        feedResultsBox.setVisibility(visible?View.VISIBLE:View.GONE);
-        if(visible&&feedResultsDrag!=null)feedResultsDrag.refreshBounds();
+        if(!visible){
+            feedResultsBox.sized=false;
+            feedResultsBox.setVisibility(View.GONE);
+            return;
+        }
+        feedResultsBox.ensureSized();
+        feedResultsBox.setVisibility(View.VISIBLE);
+        if(feedResultsDrag!=null)feedResultsDrag.refreshBounds();
     }
     private void refreshFeedResults(){
         if(closed||feedRefreshInFlight)return;
@@ -990,22 +996,43 @@ public final class Pad {
         });
     }
     void showFeedResultsPopout(java.util.List<PogoFeedData.Entry> results){
+        if(feedResultsBox!=null)feedResultsBox.ensureSized();
         renderFeedResultsPopout(results);
         setFeedResultsPopout(true);
     }
     private void renderFeedResultsPopout(java.util.List<PogoFeedData.Entry> results){
-        if(closed||feedResultsContent==null)return;
+        if(closed||feedResultsContent==null||feedResultsBox==null)return;
+        feedResultsBox.ensureSized();
         feedResultsEntries=results==null?java.util.Collections.emptyList():new java.util.ArrayList<>(results);
         feedResultsContent.removeAllViews();
-        if(feedResultsEntries.isEmpty()){
+        long now=System.currentTimeMillis();
+        java.util.List<PogoFeedData.Entry> active=new java.util.ArrayList<>();
+        for(PogoFeedData.Entry entry:feedResultsEntries)if(entry!=null&&!entry.expired(now))active.add(entry);
+        if(active.isEmpty()){
             feedResultsContent.setPadding(0,0,0,0);
-            feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
-        }else{
-            feedResultsContent.setPadding(0,0,dp(46),0);
-            if(feedResultsIcons==null)feedResultsIcons=new PogoFeedIcons(activity);
-            long now=System.currentTimeMillis();
-            for(PogoFeedData.Entry entry:feedResultsEntries){
-                if(entry==null||entry.expired(now))continue;
+            feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,0,1));
+            return;
+        }
+        feedResultsContent.setPadding(0,0,dp(46),0);
+        if(feedResultsIcons==null)feedResultsIcons=new PogoFeedIcons(activity);
+        int rows=Math.max(1,feedResultsBox.rows);
+        int cols=(active.size()+rows-1)/rows;
+        int tileW=dp(feedResultsBox.tileW),tileH=dp(feedResultsBox.tileH),iconPx=dp(feedResultsBox.iconSize);
+        float textSp=feedResultsBox.textSize,fallbackSp=Math.max(8f,feedResultsBox.iconSize*0.32f);
+        LinearLayout[] rowViews=new LinearLayout[rows];
+        for(int r=0;r<rows;r++){
+            rowViews[r]=new LinearLayout(activity);
+            rowViews[r].setOrientation(LinearLayout.HORIZONTAL);
+            feedResultsContent.addView(rowViews[r],new LinearLayout.LayoutParams(-2,tileH));
+        }
+        for(int c=0;c<cols;c++){
+            for(int r=0;r<rows;r++){
+                int idx=c*rows+r;
+                if(idx>=active.size()){
+                    rowViews[r].addView(new View(activity),new LinearLayout.LayoutParams(tileW,tileH));
+                    continue;
+                }
+                PogoFeedData.Entry entry=active.get(idx);
                 LinearLayout tile=new LinearLayout(activity);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
                 tile.setPadding(dp(2),dp(1),dp(2),dp(1));
                 FrameLayout holder=new FrameLayout(activity);
@@ -1014,14 +1041,14 @@ public final class Pad {
                     ImageView image=new ImageView(activity);image.setImageBitmap(icon);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     holder.addView(image,new FrameLayout.LayoutParams(-1,-1));
                 }else{
-                    TextView fallback=new TextView(activity);fallback.setGravity(Gravity.CENTER);fallback.setTextColor(Color.WHITE);fallback.setTextSize(11f);
+                    TextView fallback=new TextView(activity);fallback.setGravity(Gravity.CENTER);fallback.setTextColor(Color.WHITE);fallback.setTextSize(fallbackSp);
                     GradientDrawable shape=new GradientDrawable();shape.setShape(GradientDrawable.OVAL);shape.setColor(PogoFeedDialog.kindColor(entry.kind));
                     fallback.setBackground(shape);fallback.setText(PogoFeedDialog.glyphLetter(entry.kind));
                     holder.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
                 }
-                tile.addView(holder,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                tile.addView(holder,new LinearLayout.LayoutParams(iconPx,iconPx));
                 TextView label=text(feedCompactLine(entry,now),10,MapTheme.ink());
-                label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                label.setTextSize(textSp);label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 label.setGravity(Gravity.CENTER_HORIZONTAL);applyFeedTextShadow(label);
                 tile.addView(label,new LinearLayout.LayoutParams(-1,-2));
                 String name=entry.name==null||entry.name.isEmpty()?PogoFeedDialog.kindLabel(entry.kind):entry.name;
@@ -1029,11 +1056,7 @@ public final class Pad {
                 tile.setContentDescription(name+(subtitle.isEmpty()?"":", "+subtitle));
                 tile.setClickable(true);tile.setFocusable(true);
                 tile.setOnClickListener(v->PogoFeedDialog.showResultDetails(activity,entry));
-                feedResultsContent.addView(tile,new LinearLayout.LayoutParams(dp(50),dp(52)));
-            }
-            if(feedResultsContent.getChildCount()==0){
-                feedResultsContent.setPadding(0,0,0,0);
-                feedResultsContent.addView(feedResultsHint,new LinearLayout.LayoutParams(-1,-1));
+                rowViews[r].addView(tile,new LinearLayout.LayoutParams(tileW,tileH));
             }
         }
     }
@@ -1064,11 +1087,107 @@ public final class Pad {
                 return entry.name!=null&&!entry.name.isEmpty()?entry.name:PogoFeedDialog.kindLabel(entry.kind);
         }
     }
+    private int[] loadFeedResultsSize(){
+        SharedPreferences prefs=AccountProfiles.preferences(activity,"pgrazor-overlays");
+        int w=prefs.getInt("feed-results.w",0),h=prefs.getInt("feed-results.h",0);
+        return w>=FeedResultsBox.MIN_W&&h>=FeedResultsBox.MIN_H&&w<=4000&&h<=4000?new int[]{w,h}:null;
+    }
+    private void saveFeedResultsSize(int w,int h){
+        AccountProfiles.preferences(activity,"pgrazor-overlays").edit()
+            .putInt("feed-results.w",Math.max(FeedResultsBox.MIN_W,Math.min(4000,w)))
+            .putInt("feed-results.h",Math.max(FeedResultsBox.MIN_H,Math.min(4000,h))).apply();
+    }
+    private int defaultFeedResultsWidth(){
+        int screenDp=Math.round(activity.getResources().getDisplayMetrics().widthPixels/Math.max(1f,activity.getResources().getDisplayMetrics().density));
+        return Math.max(FeedResultsBox.MIN_W,Math.min(340,screenDp-24));
+    }
     private final class FeedResultsBox extends FrameLayout {
+        private static final int PAD=4,TILE_W=40,TILE_H=38,TILE_MAX_H=110,GRIP=30,MAX_ROWS=8,DEFAULT_H=60;
+        static final int MIN_W=64,MIN_H=2*PAD+TILE_H;
+        final Paint gripPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean sized;
+        int widthDp,heightDp,rows=1;
+        float tileW=50,tileH=52,iconSize=34,textSize=10;
+        private boolean placed,resizing,releaseAfterLayout;
+        private float resizeX,resizeY,resizeLeft,resizeTop;
+        private int resizeW,resizeH;
         private MotionEvent down;
-        FeedResultsBox(Activity context){super(context);}
+        FeedResultsBox(Activity context){
+            super(context);
+            setWillNotDraw(false);
+            gripPaint.setStyle(Paint.Style.STROKE);gripPaint.setStrokeWidth(dp(1.5f));gripPaint.setStrokeCap(Paint.Cap.ROUND);
+        }
+        void applyGripColor(){gripPaint.setColor(MapTheme.ink());gripPaint.setAlpha(150);invalidate();}
+        void ensureSized(){
+            if(sized)return;
+            sized=true;
+            int[] saved=loadFeedResultsSize();
+            if(saved!=null)setSize(saved[0],saved[1]);else setSize(defaultFeedResultsWidth(),DEFAULT_H);
+        }
+        private void setSize(int w,int h){
+            widthDp=Math.max(MIN_W,w);
+            heightDp=Math.max(MIN_H,h);
+            ViewGroup.LayoutParams lp=getLayoutParams();
+            if(lp!=null&&(lp.width!=dp(widthDp)||lp.height!=dp(heightDp))){lp.width=dp(widthDp);lp.height=dp(heightDp);setLayoutParams(lp);}
+            int availH=heightDp-2*PAD;
+            int r=Math.min(MAX_ROWS,Math.max(1,(int)Math.ceil(availH/(float)TILE_MAX_H)));
+            float th=Math.max(TILE_H,availH/(float)r);
+            float txt=Math.max(9.5f,Math.min(14f,th*0.2f));
+            float ico=Math.max(16,th-(txt*1.3f+1)-2);
+            float tw=Math.max(TILE_W,ico+14);
+            boolean changed=r!=rows||Math.round(th)!=Math.round(tileH)||Math.round(tw)!=Math.round(tileW)
+                ||Math.round(ico)!=Math.round(iconSize)||Math.round(txt*2)!=Math.round(textSize*2);
+            rows=r;tileH=th;tileW=tw;iconSize=ico;textSize=txt;
+            if(changed&&feedResultsVisible)renderFeedResultsPopout(feedResultsEntries);
+        }
+        @Override protected void dispatchDraw(Canvas canvas){
+            super.dispatchDraw(canvas);
+            float w=getWidth(),h=getHeight(),inset=dp(3);
+            for(float k:new float[]{dp(6),dp(11)})canvas.drawLine(w-inset-k,h-inset,w-inset,h-inset-k,gripPaint);
+        }
+        @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+            super.onLayout(changed,l,t,r,b);
+            if(!placed&&getWidth()>0&&getParent() instanceof ViewGroup){
+                placed=true;
+                if(feedResultsDrag==null||!feedResultsDrag.hasSaved()){
+                    Rect safe=UiViewport.bounds((ViewGroup)getParent());
+                    float w=getWidth()*getScaleX(),h=getHeight()*getScaleY();
+                    setX(safe.left+Math.max(0,(safe.width()-w)/2f));
+                    setY(Math.max(safe.top,Math.min(safe.top+dp(128),safe.bottom-h)));
+                }
+            }
+            if(releaseAfterLayout&&!resizing){releaseAfterLayout=false;post(this::releaseDrag);}
+        }
+        private void releaseDrag(){if(!resizing&&feedResultsDrag!=null)feedResultsDrag.release();}
+        @Override public boolean dispatchTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN&&e.getX()>=getWidth()-dp(GRIP)&&e.getY()>=getHeight()-dp(GRIP)){
+                resizing=true;
+                resizeX=e.getRawX();resizeY=e.getRawY();resizeW=widthDp;resizeH=heightDp;
+                resizeLeft=getX();resizeTop=getY();
+                if(feedResultsDrag!=null)feedResultsDrag.hold();
+                if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            if(!resizing)return super.dispatchTouchEvent(e);
+            if(action==MotionEvent.ACTION_MOVE){
+                float perDp=getResources().getDisplayMetrics().density*Math.max(0.1f,getScaleX());
+                int w=Math.round(resizeW+(e.getRawX()-resizeX)/perDp),h=Math.round(resizeH+(e.getRawY()-resizeY)/perDp);
+                if(getParent() instanceof ViewGroup){
+                    Rect safe=UiViewport.bounds((ViewGroup)getParent());
+                    w=Math.min(w,Math.max(1,Math.round((safe.right-resizeLeft)/perDp)));
+                    h=Math.min(h,Math.max(1,Math.round((safe.bottom-resizeTop)/perDp)));
+                }
+                setSize(w,h);
+            }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                resizing=false;
+                saveFeedResultsSize(widthDp,heightDp);
+                if(isLayoutRequested())releaseAfterLayout=true;else releaseDrag();
+            }
+            return true;
+        }
         @Override public boolean onInterceptTouchEvent(MotionEvent e){
-            if(feedResultsDrag==null)return false;
+            if(resizing||feedResultsDrag==null)return false;
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
                     if(down!=null)down.recycle();
@@ -1077,10 +1196,15 @@ public final class Pad {
                 case MotionEvent.ACTION_MOVE:
                     if(down!=null){
                         float dx=Math.abs(e.getRawX()-down.getRawX()),dy=Math.abs(e.getRawY()-down.getRawY());
-                        if(Math.hypot(dx,dy)>ViewConfiguration.get(getContext()).getScaledTouchSlop()&&dy>dx){
-                            feedResultsDrag.onTouch(this,down);
+                        if(Math.hypot(dx,dy)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){
+                            boolean scrollable=feedResultsStrip!=null&&(feedResultsStrip.canScrollHorizontally(-1)||feedResultsStrip.canScrollHorizontally(1));
+                            boolean onControls=feedResultsControls!=null&&down.getX()>=feedResultsControls.getLeft()&&down.getY()<=feedResultsControls.getBottom();
+                            if(dy>dx||!scrollable||onControls){
+                                feedResultsDrag.onTouch(this,down);
+                                down.recycle();down=null;
+                                return true;
+                            }
                             down.recycle();down=null;
-                            return true;
                         }
                     }
                     return false;
