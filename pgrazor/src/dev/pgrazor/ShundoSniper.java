@@ -843,9 +843,9 @@ public final class ShundoSniper {
 
     public static void show(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        Context ui = MapTheme.wrap(activity);
+        Context ui = Theme.wrap(activity);
         LinearLayout body = new LinearLayout(ui); body.setOrientation(LinearLayout.VERTICAL);
-        int pad = MapTheme.dp(ui, 16); body.setPadding(pad, pad, pad, pad);
+        int pad = Theme.dp(ui, 16); body.setPadding(pad, pad, pad, pad);
         // Experimental, and it teleports and catches far more than a player could: say so before anything else.
         TextView warning = new TextView(ui);
         warning.setText("Experimental. Constant teleporting and remote catching raise the risk of an account warning or ban. Use an alt account, not your main.");
@@ -883,7 +883,7 @@ public final class ShundoSniper {
                     setMinIv(MIN_IVS[i], () -> { minIvButton.setText(minIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
                 });
             DialogLifecycle.bind(activity, choose, null);
-            choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
+            choose.setOnShowListener(d -> Theme.chrome(choose));
             choose.show();
         });
         exactIvButton.setOnClickListener(v -> {
@@ -895,7 +895,7 @@ public final class ShundoSniper {
                 .setPositiveButton("Save", null).setNeutralButton("Clear", null).setNegativeButton("Cancel", null).create();
             DialogLifecycle.bind(activity, prompt, null);
             prompt.setOnShowListener(d -> {
-                MapTheme.style(edit); MapTheme.styleButtons(prompt);
+                Theme.style(edit); Theme.chrome(prompt);
                 prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
                     String norm = ShundoPacing.normalizeExactIv(edit.getText().toString());
                     if (norm == null) { edit.setError("Enter a/d/s with 0–15 or x (e.g. 0/15/15 or x/15/15)"); return; }
@@ -919,7 +919,7 @@ public final class ShundoSniper {
                     Control.event("shundo-sniper", "teleport gap " + GAPS[i] + " s");
                 });
             DialogLifecycle.bind(activity, choose, null);
-            choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
+            choose.setOnShowListener(d -> Theme.chrome(choose));
             choose.show();
         });
         android.widget.Button maxKmButton = new android.widget.Button(ui); maxKmButton.setAllCaps(false);
@@ -932,7 +932,7 @@ public final class ShundoSniper {
                     Control.event("shundo-sniper", "max distance " + (MAX_KMS[i] == 0 ? "off" : MAX_KMS[i] + " km"));
                 });
             DialogLifecycle.bind(activity, choose, null);
-            choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
+            choose.setOnShowListener(d -> Theme.chrome(choose));
             choose.show();
         });
         android.widget.Button extraButton = new android.widget.Button(ui); extraButton.setAllCaps(false);
@@ -947,9 +947,10 @@ public final class ShundoSniper {
                     Control.event("shundo-sniper", "extra wait " + EXTRA_MINS[i] + " min");
                 });
             DialogLifecycle.bind(activity, choose, null);
-            choose.setOnShowListener(d -> MapTheme.styleButtons(choose));
+            choose.setOnShowListener(d -> Theme.chrome(choose));
             choose.show();
         });
+
         TextView state = new TextView(ui); state.setText(statusText()); state.setPadding(0, pad / 2, 0, 0); body.addView(state);
         on.setOnCheckedChangeListener((v, checked) -> {
             setEnabled(activity, checked); if (checked != enabled) on.setChecked(enabled); state.setText(statusText());
@@ -971,9 +972,9 @@ public final class ShundoSniper {
         };
         DialogLifecycle.bind(activity, dialog, () -> main.removeCallbacks(refresh));
         dialog.setOnShowListener(d -> {
-            MapTheme.style(body); MapTheme.styleButtons(dialog);
-            warning.setTextColor(MapTheme.dark() ? android.graphics.Color.rgb(255, 196, 87) : android.graphics.Color.rgb(150, 90, 0));
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(MapTheme.surface()));
+            Theme.style(body); Theme.chrome(dialog);
+            warning.setTextColor(Theme.warn());
+            Theme.card(dialog);
             main.post(refresh);
         });
         dialog.show();

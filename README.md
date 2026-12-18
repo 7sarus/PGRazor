@@ -16,7 +16,6 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 
 - The Feeds chooser omits LivePokeMap and Hot Raids. This only describes the chooser; it does not remove other Hot Raids functionality.
 - Shiny Sniper is fork-specific: it searches PoGoCoordinates only, has no Discord sign-in gate, and adds exact A/D/S IV filtering. Upstream's catch-all, Zorua, and Backgrounds-only sniper changes are not carried over.
-- Upstream Area Catch, Radius Spin, reward bubbles/toasts, and the Auto Catch-to-Autopilot rename are not included.
 - Mini window / picture-in-picture is not available from the quick menu.
 
 ### Added or customized in this fork
