@@ -335,9 +335,10 @@ Root send(void *sender,const char *method_name,void *request){
 // Whether the map Pokemon is still there. A held encounter outlives its spawn timer, but the game takes
 // the map Pokemon away when it despawns; then the berry and throws go straight to the game's RPCs.
 bool on_map(){return st.target&&!unbox<bool>(call(st.target.get(),"get_Destroyed"));}
-// A Golden Razz Berry, else a Razz Berry, before each throw; none on hand goes straight to the throw.
+// A Pinap Berry (705), Silver Pinap Berry (708), else Razz Berry (701) before each throw; none on hand goes straight to the throw.
 void feed_berry(uint64_t now){
- int berry=item_id("GoldenRazzBerry");if(!count(berry)){berry=item_id("RazzBerry");if(!count(berry))berry=0;}
+ int berry=0;
+ for(const int id:{705,708,701}){if(count(id)){berry=id;break;}}
  if(!berry){throw_ball(now);return;}
  void *sender=rpc_sender("UseItemEncounterProto","UseItemEncounterOutProto",st.berry_reflection,st.berry_method);
  Root request=new_request("UseItemEncounterProto");
