@@ -4,6 +4,18 @@ This repository is a fork of [PGRazor](https://github.com/jpitty03/PGRazor) by [
 
 This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) and its companion installer (`PGRazor-Root.apk`). For the original documentation, non-root APK builds, and `x86_64` emulator support, see [jpitty03/PGRazor](https://github.com/jpitty03/PGRazor).
 
+## Fork status & upstream divergence
+
+- **Upstream sync:** Up to date with [`upstream/main`](https://github.com/jpitty03/PGRazor) at [`df4cf0f`](https://github.com/jpitty03/PGRazor/commit/df4cf0f) (including [`v0.3.26`](https://github.com/jpitty03/PGRazor/releases/tag/v0.3.26) / `37607c9`), merged at [`702c604`](../../commit/702c604) (`0` commits behind `upstream/main`).
+- **Initial divergence:** Branched from upstream [`v0.3.6`](https://github.com/jpitty03/PGRazor/commit/c998ed1) (`c998ed1`) starting at [`a0c69c5`](../../commit/a0c69c5) (`feat(joystick): add directional lock badge and continuous steering`), followed by root-only packaging and README scoping at [`7297cf7`](../../commit/7297cf7).
+- **Current delta:** `228` commits ahead of `upstream/main` on `main` (at [`3ec6b18`](../../commit/3ec6b18)):
+  - [`7297cf7`](../../commit/7297cf7) — root-only packaging, Linux build tooling, and feature-branch version stamping
+  - [`8953fe0`](../../commit/8953fe0) — omit `LivePokeMap` and `Hot Raids` from the `Feeds` chooser (`FeedChooser`)
+  - [`e78325c`](../../commit/e78325c), [`d483fba`](../../commit/d483fba), [`e96755e`](../../commit/e96755e), [`b8c558c`](../../commit/b8c558c) — PoGoCoordinates bulk `pokemon,a/d/s` CSV search, one-group-per-refresh trickle, `5s`/`10s` auto-refresh, and resizable popout (`0ee6e18`–`381455d`)
+  - [`e26fe96`](../../commit/e26fe96), [`f3d42d9`](../../commit/f3d42d9) — 5-city Maps (`NYC`, `SYD`, `SG`, `VAN`, `LON`) in `Feeds` and `Nearby` with per-city rate limits
+  - [`702c604`](../../commit/702c604) — upstream `v0.3.26..df4cf0f` integration (`Theme`, `transferProtect` research keep, `gym-itinerary-v1`; fork transfer reason codes `keep-level`/`custom-iv` renumbered to `26`/`27`)
+  - [`1b53b73`](../../commit/1b53b73) — Shiny Sniper berry priority changed to Pinap (`705`) -> Silver Pinap (`708`) -> Razz (`701`) without Golden Razz
+
 ## Changes from upstream
 
 - Release workflows build only the Zygisk module and root installer; non-root APK packaging is disabled.
@@ -14,17 +26,17 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 
 ### Not included or changed
 
-- The Feeds chooser omits LivePokeMap and Hot Raids. This only describes the chooser; it does not remove other Hot Raids functionality.
-- Shiny Sniper is fork-specific: it searches PoGoCoordinates only, has no Discord sign-in gate, and adds exact A/D/S IV filtering. Upstream's catch-all, Zorua, and Backgrounds-only sniper changes are not carried over.
+- The Feeds chooser omits `LivePokeMap` and `Hot Raids` and adds **City Maps**. This only describes the chooser; it does not remove other Hot Raids functionality.
+- Shiny Sniper searches `PoGoCoordinates` only (no PGRazor Discord `SniperAccess` gate or shared 100% feed), adds exact `a/d/s` IV filtering, keeps catch-non-shiny/Zorua and backgrounds-only support, and prioritizes Pinap -> Silver Pinap -> Razz berries.
 - Mini window / picture-in-picture is not available from the quick menu.
 
 ### Added or customized in this fork
 
-- Road-following map routing adds walk-via-roads and double-tap teleport modes.
-- Instant map loading and Battery Minimal map controls adjust map refresh and rendering.
-- External gamepad support adds joystick and button input.
-- The root installer adds a Quick Settings tile and separate launch actions for vanilla Pokémon GO and PGRazor.
-- Pokémon export supports PvPoke CSV and JSON formats.
+- PoGoCoordinates bulk `pokemon,a/d/s` CSV search with single-group trickle, `5s`/`10s` auto-refresh, and resizable popout strip.
+- City Maps feed & Nearby provider (`NYC`, `Sydney`, `Singapore`, `Vancouver`, `London`) with per-city cooldowns and `429`/`403` backoff.
+- Auto-transfer custom `a/d/s` IV keep rule (`K3`), road-following map routing (`mapTap` modes `0..5`), Instant map loading, Battery Minimal map, and external gamepad input.
+- Root installer Quick Settings tile and separate launch actions for vanilla Pokémon GO vs PGRazor.
+- Pokémon export supporting PvPoke CSV and JSON formats.
 
 ## Root installation
 
