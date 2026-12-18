@@ -39,7 +39,7 @@ public final class LogExport {
         String[][] keys={{"Stops","Gyms","Raids"},
             {"cooldown.fx","cooldown.fy","vgp.fx","vgp.fy","transfer.fx","transfer.fy","gym-feed.fx","gym-feed.fy","local-time.fx","local-time.fy"},
             {"category","radius","minIv","myShinies","filters_v1"},
-            {"feedMode","radiusKm","refreshIntervalIndex","filters_v1"}};
+            {"feedMode","radiusKm","refreshIntervalIndex","refreshSec","filters_v1"}};
         try {
             JSONObject groups=new JSONObject();
             for(int i=0;i<scopes.length;i++) {

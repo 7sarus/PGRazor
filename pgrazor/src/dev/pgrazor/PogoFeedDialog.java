@@ -74,11 +74,25 @@ public final class PogoFeedDialog {
     }
     /** Legacy preset radii, only used to migrate the old saved choice to the free km value. */
     private static final double[] LEGACY_RADII = {1, 5, 25, 100, 0};
-    /** Auto-refresh choices picked from the Auto refresh list; 0 = "Off" (manual, Refresh button only). */
-    private static final int[] REFRESH_INTERVALS_SEC = {30, 60, 300, 900, 1800, 0};
-    private static final String[] REFRESH_LABELS = {"30s", "1m", "5m", "15m", "30m", "Off"};
-    /** PGRazorX: the same choices, spelled out for the Auto refresh picker. */
-    private static final String[] REFRESH_NAMES = {"30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "Off (manual)"};
+    /** Auto-refresh choices in seconds; 0 = "Off" (manual, Refresh button only). */
+    private static final int[] LEGACY_REFRESH_INTERVALS_SEC = {30, 60, 300, 900, 1800, 0};
+    private static final int[] POGO_REFRESH_INTERVALS_SEC = {5, 10, 30, 60, 300, 900, 1800, 0};
+    private static int[] refreshIntervals(FeedSource src) {
+        return src == FeedSource.POGOCOORDINATES ? POGO_REFRESH_INTERVALS_SEC : LEGACY_REFRESH_INTERVALS_SEC;
+    }
+    private static int indexOfInterval(int[] intervals, int sec) {
+        for (int i = 0; i < intervals.length; i++) if (intervals[i] == sec) return i;
+        return intervals.length - 1;
+    }
+    private static String refreshLabel(int sec) {
+        return sec <= 0 ? "Off" : sec < 60 ? sec + "s" : (sec / 60) + "m";
+    }
+    private static String refreshName(int sec) {
+        if (sec <= 0) return "Off (manual)";
+        if (sec < 60) return sec + " seconds";
+        int mins = sec / 60;
+        return mins == 1 ? "1 minute" : mins + " minutes";
+    }
     private static final int DEFAULT_REFRESH_SECONDS = 300;
     /** A 429 always backs off at least this long regardless of a shorter server Retry-After. */
     private static final long MIN_BACKOFF_MS = 30_000L;
@@ -203,7 +217,7 @@ public final class PogoFeedDialog {
         private PogoFeedModes.Mode mode = PogoFeedModes.Mode.POKEMON;
         /** Search radius in km typed by the user; 0 = Global (no location). */
         private double radiusKm;
-        private int refreshIntervalIndex = REFRESH_INTERVALS_SEC.length - 1; // Off (default)
+        private int refreshIntervalIndex; // resolved per FeedSource in constructor
         /** Manual mode: no automatic refresh at all (any interval, normal or PvP league searches);
          *  searches only run from the Refresh button or when the filters/radius are changed. */
         private boolean manualMode;
@@ -232,13 +246,22 @@ public final class PogoFeedDialog {
                 prefs.edit().putFloat("radiusKm", (float) radiusKm).apply();
             }
             if (radiusKm > maxRadiusKm()) radiusKm = 0;
-            refreshIntervalIndex = clamp(prefs.getInt("refreshIntervalIndex", REFRESH_INTERVALS_SEC.length - 1) /* default: Off */, 0, REFRESH_INTERVALS_SEC.length - 1);
-            if (prefs.getBoolean("manualMode", false)) { // migrate the old separate Auto/Manual toggle
-                refreshIntervalIndex = REFRESH_INTERVALS_SEC.length - 1;
-                prefs.edit().remove("manualMode").putInt("refreshIntervalIndex", refreshIntervalIndex).apply();
+            final int[] intervals = refreshIntervals(source);
+            int savedSec;
+            if (prefs.contains("refreshSec")) {
+                savedSec = prefs.getInt("refreshSec", 0);
+            } else {
+                int legacyIdx = clamp(prefs.getInt("refreshIntervalIndex", LEGACY_REFRESH_INTERVALS_SEC.length - 1) /* default: Off */, 0, LEGACY_REFRESH_INTERVALS_SEC.length - 1);
+                savedSec = LEGACY_REFRESH_INTERVALS_SEC[legacyIdx];
             }
-            manualMode = REFRESH_INTERVALS_SEC[refreshIntervalIndex] == 0;
-            refreshSeconds = REFRESH_INTERVALS_SEC[refreshIntervalIndex] > 0 ? REFRESH_INTERVALS_SEC[refreshIntervalIndex] : DEFAULT_REFRESH_SECONDS;
+            if (prefs.getBoolean("manualMode", false)) { // migrate the old separate Auto/Manual toggle
+                savedSec = 0;
+                prefs.edit().remove("manualMode").putInt("refreshSec", 0).apply();
+            }
+            refreshIntervalIndex = indexOfInterval(intervals, savedSec);
+            int chosenSec = intervals[refreshIntervalIndex];
+            manualMode = chosenSec == 0;
+            refreshSeconds = chosenSec > 0 ? chosenSec : DEFAULT_REFRESH_SECONDS;
             filters = loadFilters();
             loadStore();
             entries = listFor(mode);
@@ -645,21 +668,23 @@ public final class PogoFeedDialog {
             intervalRow = FeedUi.button(ui, "Auto refresh");
             intervalRow.setOnClickListener(v -> {
                 // PGRazorX: pick the interval from a list; the current one carries a tick.
-                String[] names = new String[REFRESH_LABELS.length];
-                for (int i = 0; i < names.length; i++)
-                    names[i] = REFRESH_NAMES[i] + (i == refreshIntervalIndex ? "   \u2713" : "");
+                final int[] intervals = refreshIntervals(source);
+                String[] names = new String[intervals.length];
+                for (int i = 0; i < intervals.length; i++)
+                    names[i] = refreshName(intervals[i]) + (i == refreshIntervalIndex ? "   \u2713" : "");
                 AlertDialog dlg = FeedTheme.showListDialog(ui, "Auto refresh", names, (d, which) -> {
-                    if (which == refreshIntervalIndex) return;
+                    if (which < 0 || which >= intervals.length || which == refreshIntervalIndex) return;
                     boolean wasManual = manualMode;
                     refreshIntervalIndex = which;
-                    manualMode = REFRESH_INTERVALS_SEC[refreshIntervalIndex] == 0;
-                    if (!manualMode) refreshSeconds = REFRESH_INTERVALS_SEC[refreshIntervalIndex];
+                    int chosenSec = intervals[which];
+                    manualMode = chosenSec == 0;
+                    if (!manualMode) refreshSeconds = chosenSec;
                     // Leaving Off restarts the countdown from now instead of firing a search at once.
                     if (wasManual && !manualMode) lastFetchStartedElapsed = SystemClock.elapsedRealtime();
-                    prefs.edit().putInt("refreshIntervalIndex", refreshIntervalIndex).apply();
+                    prefs.edit().putInt("refreshSec", chosenSec).apply();
                     updateRows();
                     toast(manualMode ? "Auto refresh off. Use Refresh to search."
-                                     : "Auto refresh every " + REFRESH_LABELS[refreshIntervalIndex]);
+                                     : "Auto refresh every " + refreshLabel(chosenSec));
                     updateStatus();
                 });
                 trackOwn(dlg);
@@ -898,7 +923,7 @@ public final class PogoFeedDialog {
             if (radiusRow instanceof FeedUi.RowButton)
                 ((FeedUi.RowButton) radiusRow).setValue(radiusKm > 0 ? formatKm(radiusKm) + " km" : globalLabel());
             if (intervalRow instanceof FeedUi.RowButton)
-                ((FeedUi.RowButton) intervalRow).setValue(REFRESH_LABELS[refreshIntervalIndex]);
+                ((FeedUi.RowButton) intervalRow).setValue(refreshLabel(refreshIntervals(source)[refreshIntervalIndex]));
             if (filtersRow instanceof FeedUi.RowButton) {
                 String v = mode == PogoFeedModes.Mode.POKEMON ? pokemonSummary(filters) : PogoFeedModes.summary(mode, PogoFeedModes.load(prefs, mode));
                 ((FeedUi.RowButton) filtersRow).setValue(v.length() > 28 ? v.substring(0, 27) + "…" : v);
