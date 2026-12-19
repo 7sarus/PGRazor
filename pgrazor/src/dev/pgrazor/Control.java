@@ -600,7 +600,7 @@ public final class Control {
     public static void setTransferKeepLevel(int level){if(!validTransferKeepLevel(level)||level==transferKeepLevel)return;invalidateQuickBallOutcome();transferKeepLevel=level;saveSettings();event("auto-transfer-keep-level",level==0?"off":String.valueOf(level));}
     public static String transferKeepCustomIv(){return transferKeepCustomIv;}
     public static boolean setTransferKeepCustomIv(String raw){
-        String normalized=ShundoPacing.normalizeExactIv(raw);
+        String normalized=PogoFeedFilters.normalizeExactIv(raw);
         if(normalized==null)return false;
         if(normalized.equals(transferKeepCustomIv))return true;
         invalidateQuickBallOutcome();transferKeepCustomIv=normalized;saveSettings();
@@ -985,6 +985,12 @@ public final class Control {
     public static int mapTapEpoch() { return mapTapEpoch; }
     public static void setMapTapMode(int mode) { mapTapEpoch++; mapTapMode=mode>=0 && mode<=5 ? mode : 0; cancelRoadWalk(); saveSettings(); event("map-tap-mode",""+mapTapMode); }
     public static boolean mapTapAllowed() { return desiredEnabled && mapTapMode!=0 && mapTapReady() && hostLive(); }
+    static void stopForRoadLookup() {
+        releaseActiveJoystick();
+        gameRoutes.stop("Manual walking started");
+        engine.stop();
+        saveState();
+    }
     public static long beginRoadWalk() { return roadWalkSeq.incrementAndGet(); }
     public static void cancelRoadWalk() {
         roadWalkSeq.incrementAndGet();
@@ -1632,7 +1638,7 @@ public final class Control {
                 if(p.getProperty("transferProtectSplit")==null&&(transferProtect&4)!=0)transferProtect|=128;
                 try { transferKeepIv=Integer.parseInt(p.getProperty("transferKeepIv",String.valueOf(TRANSFER_KEEP_IV_DEFAULT))); if(!validTransferKeepIv(transferKeepIv))transferKeepIv=TRANSFER_KEEP_IV_DEFAULT; } catch(NumberFormatException e){transferKeepIv=TRANSFER_KEEP_IV_DEFAULT;}
                 try { transferKeepLevel=Integer.parseInt(p.getProperty("transferKeepLevel","0")); if(!validTransferKeepLevel(transferKeepLevel))transferKeepLevel=0; } catch(NumberFormatException e){transferKeepLevel=0;}
-                String customIv=ShundoPacing.normalizeExactIv(p.getProperty("transferKeepCustomIv",""));
+                String customIv=PogoFeedFilters.normalizeExactIv(p.getProperty("transferKeepCustomIv",""));
                 if(customIv==null){transferKeepCustomIv="";autoTransferEnabled=false;}else transferKeepCustomIv=customIv;
                 transferKeepAll=Boolean.parseBoolean(p.getProperty("transferKeepAll","false"));
                 transferOverlayEnabled=Boolean.parseBoolean(p.getProperty("transferOverlay","false"));

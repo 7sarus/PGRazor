@@ -263,7 +263,7 @@ final class NycPokeMapClient {
             return Math.max(0, lowest);
         }
         if (f.hasExactIv()) {
-            int[] p = ShundoPacing.parseExactIv(f.getExactIv());
+            int[] p = PogoFeedFilters.parseExactIv(f.getExactIv());
             if (p != null) {
                 int minSum = (p[0] >= 0 ? p[0] : 0) + (p[1] >= 0 ? p[1] : 0) + (p[2] >= 0 ? p[2] : 0);
                 return Math.max(0, (minSum * 100) / 45);

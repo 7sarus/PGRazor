@@ -299,6 +299,8 @@ public final class ControlMapTapTest {
   Control.applyMapTap(13.0,57.0,1,Control.mapTapEpoch(),android.os.SystemClock.elapsedRealtime());
   android.os.Handler.drain();
   check(p.releases==3&&Control.engine.walking&&Control.engine.targetLatitude==13.0,"mode 1 releases joystick before walkTo");
+  Control.stopForRoadLookup();
+  check(!Control.engine.walking&&p.releases==4,"stopForRoadLookup stops active walk and releases joystick");
   long seqBeforeCancel=RoadRouter.shared().pendingSeq();
   int toastsBeforeCancel=Pad.toastCancels;
   Control.cancelRoadWalk();
@@ -353,7 +355,7 @@ class ControlJavaTests(unittest.TestCase):
             sources.extend(ROOT / 'src/dev/pgrazor' / name for name in (
                 'Control.java', 'MapCatchStatus.java', 'MotionEngine.java', 'RoadRouter.java', 'LocationState.java', 'GameRoutesController.java',
                 'CameraHeadingState.java', 'CameraSteering.java', 'JoystickVisibilityState.java',
-                'BerryPriority.java', 'MapTapSequence.java', 'CooldownState.java', 'ShundoPacing.java',
+                'BerryPriority.java', 'MapTapSequence.java', 'CooldownState.java', 'PogoFeedFilters.java', 'ShundoPacing.java',
                 'VgpController.java', 'CatchOutcomeController.java', 'SettingsWriter.java', 'SmartCatchPreferences.java', 'VgpTriggerPreferences.java', 'SessionStatsHistory.java', 'GymAutomationPreferences.java', 'BuddyEmotionPreferences.java', 'ResearchPreferences.java',
                 'NearbyController.java', 'NearbyData.java', 'NearbyMerger.java', 'NearbyItem.java', 'NearbyCombiner.java', 'PokemonTypes.java'))
             sources.extend([ROOT / 'test/ControlWildEventTest.java', ROOT / 'test/ControlEggInventoryTest.java', ROOT / 'test/ControlAdventureSyncTest.java', ROOT / 'test/ControlLogRetentionTest.java', ROOT / 'test/ControlQuickSummaryTest.java',ROOT / 'test/ControlQuickBallTest.java',

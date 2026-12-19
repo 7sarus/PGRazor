@@ -847,12 +847,15 @@ public final class Pad {
     }
     static void startRoadWalk(Activity activity, double targetLat, double targetLon, int requiredTapMode, int requiredTapEpoch, Runnable straightFallback, Runnable onApplied) {
         if (!Control.canEnable()) { Toast.makeText(activity, "Location adapter is not ready", Toast.LENGTH_SHORT).show(); return; }
+        if (!Double.isFinite(targetLat) || !Double.isFinite(targetLon) || Math.abs(targetLat) > 90 || Math.abs(targetLon) > 180) {
+            Toast.makeText(activity, "Select valid coordinates", Toast.LENGTH_SHORT).show(); return;
+        }
+        Control.stopForRoadLookup();
         double fromLat = Control.engine.latitude, fromLon = Control.engine.longitude;
         if (!Double.isFinite(fromLat) || !Double.isFinite(fromLon) || Math.abs(fromLat) > 90 || Math.abs(fromLon) > 180) {
             Toast.makeText(activity, "Location adapter is not ready", Toast.LENGTH_SHORT).show(); return;
         }
         if (RoadRouter.haversineMeters(fromLat, fromLon, targetLat, targetLon) < 2.0) {
-            Control.releaseActiveJoystick();
             if (straightFallback != null) straightFallback.run();
             else Control.walkTo(targetLat, targetLon);
             if (onApplied != null) onApplied.run();
@@ -876,9 +879,9 @@ public final class Pad {
                         Control.event("walk-via-roads", String.format(Locale.US, "stops=%d lat=%.7f lon=%.7f", result.waypoints.length, targetLat, targetLon));
                     } else {
                         String why = result.failureReason != null && !result.failureReason.isEmpty() ? result.failureReason : "unavailable";
-                        showRoadToast(activity, "Road routing " + why + "; walking straight line");
                         if (straightFallback != null) straightFallback.run();
                         else Control.walkTo(targetLat, targetLon);
+                        showRoadToast(activity, "Road routing " + why + "; walking straight line");
                     }
                     if (onApplied != null) onApplied.run();
                     else Control.refreshPad();

@@ -64,8 +64,8 @@ public final class SettingsBackupRules {
         if(key.equals("autoRaidBossLimits")){try{AutoRaidPreferences.normalizeBossLimits(value,null);}catch(IllegalArgumentException invalid){throw new JSONException(invalid.getMessage());}return;}
         if(key.equals("shundoMaxKm")){require(java.util.Arrays.asList("0","1","5","10","25","50","100","500").contains(value),"Invalid Shiny Sniper max distance");return;}
         if(key.equals("shundoMinIv")){require(value.equals("100")||value.equals("90")||value.equals("80")||value.equals("0"),"Invalid Shiny Sniper min IV");return;}
-        if(key.equals("shundoExactIv")){require(ShundoPacing.normalizeExactIv(value)!=null,"Invalid Shiny Sniper exact IV");return;}
-        if(key.equals("transferKeepCustomIv")){require(ShundoPacing.normalizeExactIv(value)!=null,"Invalid transfer custom IV");return;}
+        if(key.equals("shundoExactIv")){require(PogoFeedFilters.normalizeExactIv(value)!=null,"Invalid Shiny Sniper exact IV");return;}
+        if(key.equals("transferKeepCustomIv")){require(PogoFeedFilters.normalizeExactIv(value)!=null,"Invalid transfer custom IV");return;}
         if(key.equals("shundoGap")){require(value.equals("0")||value.equals("10")||value.equals("30")||value.equals("60")||value.equals("90"),"Invalid Shiny Sniper teleport gap");return;}
         if(key.equals("shundoLiveInterval")){require(value.equals("30")||value.equals("60")||value.equals("180")||value.equals("300")||value.equals("600"),"Invalid Shiny Sniper LivePokeMap refresh");return;}
         if(key.equals("shundoLiveArea")){require(value.equals("world")||value.matches("(na|sa|eu|af|as|oc)(,(na|sa|eu|af|as|oc)){0,4}"),"Invalid Shiny Sniper LivePokeMap area");return;}

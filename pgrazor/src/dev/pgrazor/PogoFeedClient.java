@@ -388,7 +388,7 @@ public final class PogoFeedClient {
         b.put("cp_max", JSONObject.NULL);
         b.put("level_min", f.getMinLevel() > 0 ? (Object) f.getMinLevel() : JSONObject.NULL);
         b.put("level_max", f.getMaxLevel() < 50 ? (Object) f.getMaxLevel() : JSONObject.NULL);
-        int[] exact = f.hasExactIv() ? ShundoPacing.parseExactIv(f.getExactIv()) : null;
+        int[] exact = f.hasExactIv() ? PogoFeedFilters.parseExactIv(f.getExactIv()) : null;
         if (exact != null) {
             b.put("iv_mode", "raw");
             b.put("iv_percent_min", JSONObject.NULL);

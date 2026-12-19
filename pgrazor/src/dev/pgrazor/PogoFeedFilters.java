@@ -50,12 +50,12 @@ public final class PogoFeedFilters {
         public BulkTarget(int speciesId, String exactIv) {
             if (speciesId < 1 || speciesId > MAX_SPECIES_ID)
                 throw new IllegalArgumentException("Species id out of range: " + speciesId);
-            String norm = ShundoPacing.normalizeExactIv(exactIv);
+            String norm = normalizeExactIv(exactIv);
             if (norm == null || norm.isEmpty())
                 throw new IllegalArgumentException("Exact IV must be a/d/s (0-15 or x).");
             this.speciesId = speciesId;
             this.exactIv = norm;
-            this.pattern = ShundoPacing.parseExactIv(norm);
+            this.pattern = parseExactIv(norm);
         }
     }
 
@@ -108,7 +108,7 @@ public final class PogoFeedFilters {
         this.showMyBackgrounds = showMyBackgrounds;
         this.backgroundOnly = backgroundOnly;
         this.exactIv = exactIv == null ? "" : exactIv;
-        this.exactIvPattern = this.exactIv.isEmpty() ? null : ShundoPacing.parseExactIv(this.exactIv);
+        this.exactIvPattern = this.exactIv.isEmpty() ? null : parseExactIv(this.exactIv);
         this.bulkTargets = bulkTargets == null || bulkTargets.isEmpty()
                 ? Collections.<BulkTarget>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(bulkTargets));
@@ -236,14 +236,14 @@ public final class PogoFeedFilters {
     public List<BulkTarget> getBulkTargets() { return bulkTargets; }
     public boolean hasBulkTargets() { return !bulkTargets.isEmpty(); }
     public boolean matchesExactIv(boolean hasStats, double iv, int atk, int def, int sta) {
-        return exactIvPattern == null || ShundoPacing.exactIvMatches(exactIvPattern, hasStats, iv, atk, def, sta);
+        return exactIvPattern == null || exactIvMatches(exactIvPattern, hasStats, iv, atk, def, sta);
     }
 
     /** True if the row matches at least one bulk CSV rule (species + a/d/s with x wildcards). */
     public boolean matchesBulk(int speciesId, boolean hasStats, double iv, int atk, int def, int sta) {
         for (BulkTarget target : bulkTargets) {
             if (target.speciesId == speciesId && target.pattern != null
-                    && ShundoPacing.exactIvMatches(target.pattern, hasStats, iv, atk, def, sta)) return true;
+                    && exactIvMatches(target.pattern, hasStats, iv, atk, def, sta)) return true;
         }
         return false;
     }
@@ -336,7 +336,7 @@ public final class PogoFeedFilters {
             sawContent = true;
             if (col1.isEmpty()) throw new IllegalArgumentException("Line " + (i + 1) + ": missing Pokémon.");
             int speciesId = resolveSpeciesId(col1, byExact, byKey, i + 1);
-            String normIv = ShundoPacing.normalizeExactIv(col2);
+            String normIv = normalizeExactIv(col2);
             if (normIv == null || normIv.isEmpty())
                 throw new IllegalArgumentException("Line " + (i + 1) + ": invalid a/d/s '" + col2 + "' (use 0–15 or x).");
             String dedupeKey = speciesId + ":" + normIv;
@@ -407,7 +407,7 @@ public final class PogoFeedFilters {
     private static boolean isHeaderRow(String col1, String col2) {
         String lower = col1.toLowerCase(Locale.ROOT);
         return ("pokemon".equals(lower) || "pokémon".equals(lower) || "species".equals(lower) || "name".equals(lower))
-                && ShundoPacing.normalizeExactIv(col2) == null;
+                && normalizeExactIv(col2) == null;
     }
 
     private static final String[] VARIANT_PREFIXES = {
@@ -581,7 +581,7 @@ public final class PogoFeedFilters {
         if (!o.has(key) || o.isNull(key)) return "";
         Object v = o.get(key);
         if (!(v instanceof String)) throw new JSONException("Filter 'exact_iv' must be a string.");
-        String norm = ShundoPacing.normalizeExactIv((String) v);
+        String norm = normalizeExactIv((String) v);
         if (norm == null) throw new JSONException("Filter 'exact_iv' must be a/d/s (0-15 or x).");
         return norm;
     }
@@ -609,5 +609,69 @@ public final class PogoFeedFilters {
             ids.add(id);
         }
         return new ArrayList<>(ids);
+    }
+
+    /**
+     * Normalizes an exact IV pattern ({@code a/d/s}, each {@code 0..15} or {@code x}/{@code X} wildcard).
+     * Returns {@code ""} for empty/whitespace-only (filter off), canonical lowercase form when valid,
+     * or {@code null} when malformed.
+     */
+    public static String normalizeExactIv(String raw) {
+        if (raw == null) return "";
+        for (int i = 0; i < raw.length(); i++) if (raw.charAt(i) < ' ') return null;
+        if (raw.trim().isEmpty()) return "";
+        int[] iv = parseExactIv(raw);
+        if (iv == null) return null;
+        return (iv[0] < 0 ? "x" : iv[0]) + "/" + (iv[1] < 0 ? "x" : iv[1]) + "/" + (iv[2] < 0 ? "x" : iv[2]);
+    }
+
+    /** Parses a non-empty {@code a/d/s} IV pattern into {@code int[3]} ({@code -1} = wildcard {@code x}), else {@code null}. */
+    public static int[] parseExactIv(String raw) {
+        if (raw == null) return null;
+        for (int i = 0; i < raw.length(); i++) if (raw.charAt(i) < ' ') return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        String[] parts = trimmed.split("/", -1);
+        if (parts.length != 3) return null;
+        int[] out = new int[3];
+        for (int i = 0; i < 3; i++) {
+            String p = parts[i].trim();
+            if ("x".equalsIgnoreCase(p)) {
+                out[i] = -1;
+                continue;
+            }
+            if (!p.matches("0|[1-9][0-9]?")) return null;
+            int v = Integer.parseInt(p);
+            if (v > 15) return null;
+            out[i] = v;
+        }
+        return out;
+    }
+
+    /** Lowest possible IV percent (0..100) consistent with {@code pattern}. */
+    public static int exactIvFloor(int[] pattern) {
+        int sum = 0;
+        for (int v : pattern) sum += Math.max(0, v);
+        return (int) Math.floor(sum * 100.0 / 45.0);
+    }
+
+    /** Highest possible IV percent (0..100) consistent with {@code pattern}. */
+    public static int exactIvCeiling(int[] pattern) {
+        int sum = 0;
+        for (int v : pattern) sum += v < 0 ? 15 : v;
+        return (int) Math.ceil(sum * 100.0 / 45.0);
+    }
+
+    /** Whether a spawn's known IVs match {@code pattern}. */
+    public static boolean exactIvMatches(int[] pattern, boolean known, double iv, int atk, int def, int sta) {
+        if (pattern == null || !known) return false;
+        if (atk < 0 || atk > 15 || def < 0 || def > 15 || sta < 0 || sta > 15) {
+            if (iv >= 99.99) { atk = def = sta = 15; }
+            else if (iv >= 0.0 && iv <= 0.01) { atk = def = sta = 0; }
+            else return false;
+        }
+        return (pattern[0] < 0 || pattern[0] == atk)
+            && (pattern[1] < 0 || pattern[1] == def)
+            && (pattern[2] < 0 || pattern[2] == sta);
     }
 }

@@ -142,9 +142,9 @@ public final class ShundoSniper {
             gapSeconds = gap(p.getProperty("shundoGap", String.valueOf(DEFAULT_GAP)));
             maxKm = maxKm(p.getProperty("shundoMaxKm", "0"));
             minIv = minIv(p.getProperty("shundoMinIv", "100"));
-            String normExact = ShundoPacing.normalizeExactIv(p.getProperty("shundoExactIv", ""));
+            String normExact = PogoFeedFilters.normalizeExactIv(p.getProperty("shundoExactIv", ""));
             exactIv = normExact != null ? normExact : "";
-            exactIvPattern = ShundoPacing.parseExactIv(exactIv);
+            exactIvPattern = PogoFeedFilters.parseExactIv(exactIv);
             catchNonShiny = "true".equals(p.getProperty("shundoCatchAll", p.getProperty("shundoCatchNonShiny")));
             backgroundsOnly = "true".equals(p.getProperty("shundoBackgrounds"));
             extraMin = extraMin(p.getProperty("shundoExtraMin", String.valueOf(DEFAULT_EXTRA_MIN)));
@@ -180,6 +180,7 @@ public final class ShundoSniper {
     }
     private static String minIvLabel() {
         synchronized (LOCK) {
+            if (!exactIv.isEmpty()) return "Min IV: (Exact IV set)";
             for (int i = 0; i < MIN_IVS.length; i++) if (MIN_IVS[i] == minIv) return "Min IV: " + MIN_IV_LABELS[i];
             return "Min IV: " + MIN_IV_LABELS[0];
         }
@@ -194,7 +195,7 @@ public final class ShundoSniper {
     }
     // Under LOCK: whether a feed row's IV passes the active IV rule (exact x/x/x overrides minIv).
     private static boolean ivOk(boolean known, double iv, int atk, int def, int sta) {
-        if (exactIvPattern != null) return ShundoPacing.exactIvMatches(exactIvPattern, known, iv, atk, def, sta);
+        if (exactIvPattern != null) return PogoFeedFilters.exactIvMatches(exactIvPattern, known, iv, atk, def, sta);
         return minIv <= 0 || (known && iv >= minIv);
     }
     private static String maxKmLabel() {
@@ -255,6 +256,7 @@ public final class ShundoSniper {
     static void setMinIv(int value, Runnable after) {
         synchronized (LOCK) {
             if (minIv == value) { if (after != null) after.run(); return; }
+            if (catchNonShiny && value < minIv) offerPassed();
             minIv = value; candidates.clear();
             nextPogo = 0; pogoTurn = 0;
             if (enabled && target == null && !teleporting) status = looking();
@@ -266,8 +268,9 @@ public final class ShundoSniper {
     static void setExactIv(String normalized, Runnable after) {
         synchronized (LOCK) {
             if (exactIv.equals(normalized)) { if (after != null) after.run(); return; }
+            if (catchNonShiny) offerPassed();
             exactIv = normalized;
-            exactIvPattern = ShundoPacing.parseExactIv(normalized);
+            exactIvPattern = PogoFeedFilters.parseExactIv(normalized);
             candidates.clear();
             nextPogo = 0; pogoTurn = 0;
             if (enabled && target == null && !teleporting) status = looking();
@@ -331,7 +334,7 @@ public final class ShundoSniper {
     /** Transport slot 19: request, held target, keep-IV floor, and optional background filter. */
     public static String config() {
         synchronized (LOCK) {
-            int keep = catchNonShiny ? (exactIvPattern != null ? ShundoPacing.exactIvFloor(exactIvPattern) : minIv) : -1;
+            int keep = catchNonShiny ? (exactIvPattern != null ? PogoFeedFilters.exactIvFloor(exactIvPattern) : minIv) : -1;
             int bg = backgroundsOnly ? 1 : 0;
             if (!enabled || target == null) return "S1|0|0|0|" + (enabled ? 1 : 0) + "|" + keep + "|" + bg;
             if (target.spot) return String.format(Locale.US, "S2|%d|%d|%.7f|%.7f|%d|1|%d|%d", request, target.dex, target.lat, target.lon, go ? 1 : 0, keep, bg);
@@ -595,8 +598,8 @@ public final class ShundoSniper {
         synchronized (LOCK) {
             pogoClient = pogo; exact = exactIvPattern != null ? exactIv : "";
             if (exactIvPattern != null) {
-                ivFloor = ShundoPacing.exactIvFloor(exactIvPattern);
-                ivCeil = ShundoPacing.exactIvCeiling(exactIvPattern);
+                ivFloor = PogoFeedFilters.exactIvFloor(exactIvPattern);
+                ivCeil = PogoFeedFilters.exactIvCeiling(exactIvPattern);
             } else {
                 ivFloor = minIv; ivCeil = 100;
             }
@@ -872,15 +875,11 @@ public final class ShundoSniper {
         minIvButton.setText(minIvLabel()); body.addView(minIvButton);
         android.widget.Button exactIvButton = new android.widget.Button(ui); exactIvButton.setAllCaps(false);
         exactIvButton.setText(exactIvLabel()); body.addView(exactIvButton);
-        boolean hasExact; synchronized (LOCK) { hasExact = !exactIv.isEmpty(); }
-        // Inactive IV filter is greyed (alpha) but still tappable: tapping it switches modes (below).
-        minIvButton.setAlpha(hasExact ? 0.45f : 1f);
-        exactIvButton.setAlpha(hasExact ? 1f : 0.45f);
         minIvButton.setOnClickListener(v -> {
             AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Min IV")
                 .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> {
-                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); exactIvButton.setAlpha(0.45f); minIvButton.setAlpha(1f); });
-                    setMinIv(MIN_IVS[i], () -> { minIvButton.setText(minIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
+                    setExactIv("", () -> exactIvButton.setText(exactIvLabel()));
+                    setMinIv(MIN_IVS[i], () -> minIvButton.setText(minIvLabel()));
                 });
             DialogLifecycle.bind(activity, choose, null);
             choose.setOnShowListener(d -> Theme.chrome(choose));
@@ -889,21 +888,21 @@ public final class ShundoSniper {
         exactIvButton.setOnClickListener(v -> {
             android.widget.EditText edit = new android.widget.EditText(ui);
             edit.setSingleLine(true);
-            edit.setHint("a/d/s (0–15 or x, e.g. 0/15/15)");
+            edit.setHint("e.g. 0/15/15 or x/15/15");
             synchronized (LOCK) { edit.setText(exactIv); }
-            AlertDialog prompt = new AlertDialog.Builder(ui).setTitle("Exact IV (overrides Min IV)").setView(edit)
+            AlertDialog prompt = new AlertDialog.Builder(ui).setTitle("Exact IV").setView(edit)
                 .setPositiveButton("Save", null).setNeutralButton("Clear", null).setNegativeButton("Cancel", null).create();
             DialogLifecycle.bind(activity, prompt, null);
             prompt.setOnShowListener(d -> {
                 Theme.style(edit); Theme.chrome(prompt);
                 prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
-                    String norm = ShundoPacing.normalizeExactIv(edit.getText().toString());
-                    if (norm == null) { edit.setError("Enter a/d/s with 0–15 or x (e.g. 0/15/15 or x/15/15)"); return; }
-                    setExactIv(norm, () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(norm.isEmpty() ? 1f : 0.45f); exactIvButton.setAlpha(norm.isEmpty() ? 0.45f : 1f); });
+                    String norm = PogoFeedFilters.normalizeExactIv(edit.getText().toString());
+                    if (norm == null) { edit.setError("Use a/d/s, 0-15 or x"); return; }
+                    setExactIv(norm, () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setText(minIvLabel()); });
                     prompt.dismiss();
                 });
                 prompt.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w -> {
-                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setAlpha(1f); exactIvButton.setAlpha(0.45f); });
+                    setExactIv("", () -> { exactIvButton.setText(exactIvLabel()); minIvButton.setText(minIvLabel()); });
                     prompt.dismiss();
                 });
             });

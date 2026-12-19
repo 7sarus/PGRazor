@@ -318,7 +318,7 @@ public final class PogoFeedFilterDialog {
             collectNumbers();
             if (bulkError != null) { status.setText(bulkError); return; }
             if (onApply != null && onApply.apply(working)) { dialog.dismiss(); return; }
-            if (exactIvField != null && ShundoPacing.normalizeExactIv(exactIvField.getText().toString()) == null)
+            if (exactIvField != null && PogoFeedFilters.normalizeExactIv(exactIvField.getText().toString()) == null)
                 status.setText("Exact IV must be a/d/s using 0–15 or x (e.g. 0/15/15 or x/15/x), or blank.");
             else
                 status.setText("Some values look off (e.g. min above max). Please review and try again.");
