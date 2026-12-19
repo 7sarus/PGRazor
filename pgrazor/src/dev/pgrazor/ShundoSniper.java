@@ -317,6 +317,7 @@ public final class ShundoSniper {
         String name = names == null ? "" : names.optString(Integer.toString(dex), "");
         return name.isEmpty() ? "#" + dex : name;
     }
+    private static String startLabel() { return enabled ? "Stop Shiny Sniper" : "Start Shiny Sniper"; }
     private static String speciesLabel() {
         synchronized (LOCK) { return "Species: " + (species.isEmpty() ? "All" : species.size() + " selected"); }
     }
@@ -849,19 +850,6 @@ public final class ShundoSniper {
         Context ui = Theme.wrap(activity);
         LinearLayout body = new LinearLayout(ui); body.setOrientation(LinearLayout.VERTICAL);
         int pad = Theme.dp(ui, 16); body.setPadding(pad, pad, pad, pad);
-        // Access: the sniper is for PGRazor Discord members; the sign-in happens on Discord's page in the browser.
-        // The button is small and in the top right corner, away from Start: it was being pressed by mistake.
-        LinearLayout accessRow = new LinearLayout(ui); accessRow.setOrientation(LinearLayout.HORIZONTAL);
-        accessRow.setGravity(android.view.Gravity.CENTER_VERTICAL); accessRow.setPadding(0, 0, 0, pad / 2);
-        // Signed in, the Sign out button says so; the line is for sign-in progress and problems.
-        TextView access = new TextView(ui); access.setText(SniperAccess.signedIn(activity) ? "" : SniperAccess.status(activity)); access.setTextSize(12);
-        accessRow.addView(access, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Button accessButton = new android.widget.Button(ui); accessButton.setAllCaps(false);
-        accessButton.setTextSize(12); accessButton.setMinHeight(0); accessButton.setMinimumHeight(0); accessButton.setMinWidth(0); accessButton.setMinimumWidth(0);
-        accessButton.setPadding(pad * 3 / 4, pad / 4, pad * 3 / 4, pad / 4);
-        accessButton.setText(SniperAccess.signedIn(activity) ? "Sign out" : "Sign in");
-        accessRow.addView(accessButton, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Theme.dp(ui, 32)));
-        body.addView(accessRow);
         // It teleports and catches far more than a player could: say so before the controls.
         TextView warning = new TextView(ui);
         warning.setText("Constant teleporting and remote catching raise the risk of an account warning or ban. Use an alt account, not your main.");
@@ -871,7 +859,7 @@ public final class ShundoSniper {
 
         // Source: PoGoCoordinates only; its own sign-in is under Feeds. No PGRazor Discord sign-in needed.
         TextView source = new TextView(ui); source.setText("Source: PoGoCoordinates only (sign in under Feeds if asked)."); body.addView(source);
-        CheckBox on = new CheckBox(ui); on.setText("Shiny Sniper on"); on.setChecked(enabled); body.addView(on);
+        android.widget.Button on = new android.widget.Button(ui); on.setAllCaps(false); on.setText(startLabel()); body.addView(on);
         TextView help = new TextView(ui);
         help.setText("Teleports to Pokémon matching your IV filter and checks each (shiny only unless Catch non-shiny is on). Held in encounter until your cooldown ends, then caught. VGP+ pauses while this runs.");
         CheckBox catchNonShinyBox = new CheckBox(ui); catchNonShinyBox.setText("Catch non-shiny too (needed for Zorua)");
@@ -965,8 +953,8 @@ public final class ShundoSniper {
             choose.show();
         });
         TextView state = new TextView(ui); state.setText(statusText()); state.setPadding(0, pad / 2, 0, 0); body.addView(state);
-        on.setOnCheckedChangeListener((v, checked) -> {
-            setEnabled(activity, checked); if (checked != enabled) on.setChecked(enabled); state.setText(statusText());
+        on.setOnClickListener(v -> {
+            setEnabled(activity, !enabled); on.setText(startLabel()); state.setText(statusText());
         });
         catchNonShinyBox.setOnCheckedChangeListener((v, checked) -> {
             setCatchNonShiny(checked);
@@ -978,7 +966,7 @@ public final class ShundoSniper {
         Runnable refresh = new Runnable() {
             public void run() {
                 if (!dialog.isShowing()) return;
-                if (on.isChecked() != enabled) on.setChecked(enabled);
+                on.setText(startLabel());
                 state.setText(statusText());
 
 
