@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029764) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50508029764/artifacts/17317019807) |
 | `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029407) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50508029407/artifacts/17317198908) |
 | `pr/walk-via-roads` | [`061f1fae`](https://github.com/7sarus/PGRazor/actions/runs/50507625227) | fix(walk): continue ladder and report no-road-route on rejected snaps | ✅ Success | 2026-12-19 15:54 UTC (21:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50507625227/artifacts/17317354230) |
 | `pr/shundo-exact-iv` | [`6abe615a`](https://github.com/7sarus/PGRazor/actions/runs/50504944174) | Merge upstream/main and address PR #73 review comments | ✅ Success | 2026-12-19 15:28 UTC (20:58 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50504944174/artifacts/17316143365) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`1ea30d4e`](https://github.com/7sarus/PGRazor/actions/runs/50233167963) | docs(readme): document fork status and upstream divergence | ✅ Success | 2026-12-18 05:33 UTC (11:03 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50233167963/artifacts/17198018770) |
 | `main` | [`1ea30d4e`](https://github.com/7sarus/PGRazor/actions/runs/50233167945) | docs(readme): document fork status and upstream divergence | ✅ Success | 2026-12-18 05:33 UTC (11:03 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50233167945/artifacts/17198871563) |
 | `main` | [`3ec6b182`](https://github.com/7sarus/PGRazor/actions/runs/50232796081) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-18 05:30 UTC (11:00 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50232796081/artifacts/17198492745) |
-| `main` | [`3ec6b182`](https://github.com/7sarus/PGRazor/actions/runs/50232796053) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-18 05:30 UTC (11:00 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50232796053/artifacts/17197878119) |
 
 ## Repository layout
 
