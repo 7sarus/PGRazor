@@ -850,11 +850,11 @@ public final class Pad {
         if (!Double.isFinite(targetLat) || !Double.isFinite(targetLon) || Math.abs(targetLat) > 90 || Math.abs(targetLon) > 180) {
             Toast.makeText(activity, "Select valid coordinates", Toast.LENGTH_SHORT).show(); return;
         }
-        Control.stopForRoadLookup();
         double fromLat = Control.engine.latitude, fromLon = Control.engine.longitude;
         if (!Double.isFinite(fromLat) || !Double.isFinite(fromLon) || Math.abs(fromLat) > 90 || Math.abs(fromLon) > 180) {
             Toast.makeText(activity, "Location adapter is not ready", Toast.LENGTH_SHORT).show(); return;
         }
+        Control.stopForRoadLookup();
         if (RoadRouter.haversineMeters(fromLat, fromLon, targetLat, targetLon) < 2.0) {
             if (straightFallback != null) straightFallback.run();
             else Control.walkTo(targetLat, targetLon);

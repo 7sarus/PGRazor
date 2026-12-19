@@ -243,12 +243,12 @@ public final class RoadRouter {
         } catch (RouteFailure e) {
             failure = e;
         }
-        if (acceptsRoad(points, fromLat, fromLon, toLat, toLon, directMeters)) {
+        if (points != null) {
             double[][] capped = prepareWaypoints(points, toLat, toLon);
             synchronized (cache) { cache.put(key, new CachedRoute(capped, clock.nowMs())); }
             return Result.road(capped);
         }
-        if (points != null && failure == null) failure = new RouteFailure("no road route", false);
+        if (failure == null) failure = new RouteFailure("no road route", false);
         boolean cancelledBefore = isCancelled(cancelled) || (failure != null && "cancelled".equals(failure.reason));
         if (!cancelledBefore) {
             synchronized (cache) {
@@ -647,7 +647,11 @@ public final class RoadRouter {
             if (http.getContentLengthLong() > MAX_BYTES) throw new IOException("Route response too large");
             InputStream stream = (code >= 200 && code < 300) ? http.getInputStream()
                 : (code == 400 ? http.getErrorStream() : null);
-            String body = stream == null ? null : readBounded(stream);
+            String body = null;
+            if (stream != null) {
+                try { body = readBounded(stream); }
+                catch (IOException ignored) { body = null; }
+            }
             return new Response(code, retryAfter, body);
         } finally {
             holder.compareAndSet(http, null);
