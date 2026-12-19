@@ -172,6 +172,7 @@ public final class ControlPokemonDumpEventTest {
     'dev/pgrazor/AccountSwitcher.java': 'package dev.pgrazor; final class AccountSwitcher { static void reset(){} }',
     'dev/pgrazor/PipMode.java': 'package dev.pgrazor; final class PipMode { static boolean keeps(android.app.Activity activity){return false;} }',
     'dev/pgrazor/MultiAccount.java': 'package dev.pgrazor; public final class MultiAccount { public static void tick(){} public static boolean running(){return false;} }',
+    'dev/pgrazor/PtcImport.java': 'package dev.pgrazor; public final class PtcImport { public static void tick(){} public static int signInMode(){return 0;} public static void signInMessage(){} public static void signedInWithoutTrainer(boolean now){} public static String setupName(){return \"\";} public static boolean settingUp(){return false;} public static void setupEvent(String d){} public static void caught(){} }',
     'dev/pgrazor/Trade.java': 'package dev.pgrazor; public final class Trade { public static String config(){return null;} public static void reset(){} public static void publish(String s){} }',
     'dev/pgrazor/OneShotAutomation.java': '''package dev.pgrazor;
 public final class OneShotAutomation {
@@ -243,7 +244,7 @@ public final class SmartCatchSettings {
  static int speed(){return prefs.speed();}
  static boolean shinyOnly(){return prefs.shinyOnly();}
  static boolean backgroundOnly(){return prefs.backgroundOnly();}
- static boolean premiumIv(){return prefs.premiumIv();} static boolean premiumRare(){return prefs.premiumRare();}
+ static boolean premiumIv(){return prefs.premiumIv();} static boolean premiumRare(){return prefs.premiumRare();} static int maxBall(){return prefs.maxBall();}
  static boolean vgpHeld(){return false;}
  static String vgpHeldStatus(){return "";}
  static String vgpHeldStatus(int wanted){return "";}

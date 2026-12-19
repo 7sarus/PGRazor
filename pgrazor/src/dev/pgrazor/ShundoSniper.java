@@ -950,7 +950,6 @@ public final class ShundoSniper {
             choose.setOnShowListener(d -> Theme.chrome(choose));
             choose.show();
         });
-
         TextView state = new TextView(ui); state.setText(statusText()); state.setPadding(0, pad / 2, 0, 0); body.addView(state);
         on.setOnCheckedChangeListener((v, checked) -> {
             setEnabled(activity, checked); if (checked != enabled) on.setChecked(enabled); state.setText(statusText());

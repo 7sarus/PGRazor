@@ -72,9 +72,9 @@ void event(const std::string &message){
 }
 
 using pgr_battery::Config;
-// "B3|r|f|q|d|m"; anything malformed or stale means everything off (the game's values come back).
+// "B3|r|f|q|d|m[|w]"; anything malformed or stale means everything off (the game's values come back).
 Config configured(){
- Config c;auto tr=transport();PgrRuntimeTransportSample a{};char s[20]{};uint32_t n=0;
+ Config c;auto tr=transport();PgrRuntimeTransportSample a{};char s[32]{};uint32_t n=0;
  if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault||tr->get_string(20,s,sizeof(s)-1,&n))return c;
  return pgr_battery::parse(s,n);
 }
@@ -343,14 +343,14 @@ const char *const kMapRendererGetters[kMapGetterCount]={
  "get_WaterMeshRenderer","get_WaterBorderMeshRenderer","get_ParkMeshRenderer","get_PierMeshRenderer",
  "get_ExtraMeshRenderer","get_ExtraBorderMeshRenderer"
 };
-bool map_bound=false,map_unavailable_logged=false;int map_ticks=0;
+bool minimal_map_bound=false,map_unavailable_logged=false;int map_ticks=0;
 void *map_tile_class=nullptr,*gameobject_class=nullptr,*comp_get_go=nullptr,*go_get_active=nullptr,*go_set_active=nullptr,
      *map_deco_getter=nullptr,*map_renderer_getters[kMapGetterCount]{};
-void bind_map(){
- if(map_bound)return;
+void bind_minimal_map(){
+ if(minimal_map_bound)return;
  map_tile_class=opt_cls("Niantic.Holoholo.Map","GameMapTile");
  if(!map_tile_class)return;
- map_bound=true;
+ minimal_map_bound=true;
  gameobject_class=opt_cls("UnityEngine","GameObject");
  void *comp=opt_cls("UnityEngine","Component");
  comp_get_go=opt_method(comp,"get_gameObject",0);
@@ -369,7 +369,7 @@ void minimal_map(bool on){
    return;
   }
   if(!map_visible())return;
-  bind_map();
+  bind_minimal_map();
   if(!map_tile_class){
    if(!map_unavailable_logged){map_unavailable_logged=true;event("minimal map unavailable: GameMapTile not found");}
    return;
@@ -416,6 +416,12 @@ void minimal_map(bool on){
  }
 }
 
+#include "map_detail.inc"
+void ensure_bound(){
+ if(initialized)return;
+ auto api=static_cast<const PgrBootApi*>(pgrazor_runtime_bootstrap_api(1));boot.version=1;boot.size=sizeof(boot);
+ require(api&&api->snapshot(&boot)==0,"runtime unavailable");bind();bind_plants();owner=uint64_t(gettid());initialized=true;
+}
 std::string last_logged;
 void apply(const Config &c){
  if(c.quality&&!hooks_tried)install_hooks();
@@ -449,6 +455,8 @@ void apply(const Config &c){
  }
  plants(c.quality);
  minimal_map(c.minimal_map);
+ {MapConfig m;m.buildings=m.ground=m.sky=m.effects=m.view=c.quality;m.world=c.world;  // Minimal graphics is all five
+  const std::string note=map_detail(m,clock_ms());if(!note.empty())event(note);}
  if(!changed)return;
  char text[320];
  std::snprintf(text,sizeof(text),"fps %d, render scale %.2f, lod bias %.2f, msaa %d, shadows %s/%s, shadow distance %.0f, fog %s, hdr %s, opaque texture %s, game render steps %s%s",
@@ -464,14 +472,12 @@ void apply(const Config &c){
 void pgr_battery_tick(uint64_t tid,const PgrSharedMetadataOutput *){
  if(busy||faulted||!tid||tid!=uint64_t(gettid())||(owner&&owner!=tid))return;
  struct Guard{Guard(){busy=true;}~Guard(){busy=false;}}guard;
- const uint64_t now=clock_ms();if(now<next_apply)return;next_apply=now+kApplyEveryMs;
+ const uint64_t now=clock_ms();
+ if(now<next_apply)return;next_apply=now+kApplyEveryMs;
  const Config c=configured();
- if(!c.any()&&!held()&&hidden.empty()&&!encounter)return;
+ if(!c.any()&&!held()&&!map_held()&&hidden.empty()&&!encounter)return;
  try{
-  if(!initialized){
-   auto api=static_cast<const PgrBootApi*>(pgrazor_runtime_bootstrap_api(1));boot.version=1;boot.size=sizeof(boot);
-   require(api&&api->snapshot(&boot)==0,"runtime unavailable");bind();bind_plants();owner=tid;initialized=true;
-  }
+  ensure_bound();
   require(fn<void*(*)()>(boot.runtime.thread_current)()!=nullptr,"owner thread not attached");
   apply(c);
  }catch(const Failure &f){faulted=true;skip.store(false);event(std::string("Battery usage stopped: ")+f.where);}

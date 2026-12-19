@@ -37,7 +37,7 @@ public final class ControlSettingsTest {
             Control.setGamepadEnabled(true);
             if(!Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay must default on");
             Control.setVgpStatusOverlay(false);
-            if(Control.batteryMinimalMap()||!Control.batteryConfig().equals("B3|0|0|0|0|0"))throw new AssertionError("Minimal map must default off");
+            if(Control.batteryMinimalMap()||Control.batteryNoWorld()||!Control.batteryConfig().equals("B3|0|0|0|0|0|0"))throw new AssertionError("Minimal map / Hide 3D world must default off");
             Control.setBatteryMinimalMap(true);
             Control.setQuickBallReady(false,"Loading"); Control.setQuickSummaryReady(false,"Loading");
         }
@@ -73,7 +73,10 @@ public final class ControlSettingsTest {
         if(Control.joystickRadius()!=76||Control.joystickScalesWithUi()||Control.effectiveJoystickRadius()!=76)throw new AssertionError("Joystick radius lost across process restart");
         if(!Control.gamepadEnabled())throw new AssertionError("External gamepad setting lost across process restart");
         if(Control.vgpStatusOverlay())throw new AssertionError("VGP status overlay hide state lost across process restart");
-        if(!Control.batteryMinimalMap()||!Control.batteryConfig().equals("B3|0|0|0|0|1"))throw new AssertionError("Minimal map setting lost across process restart");
+        if(!Control.batteryMinimalMap()||Control.batteryNoWorld()||!Control.batteryConfig().equals("B3|0|0|0|0|1|0"))throw new AssertionError("Minimal map setting lost across process restart");
+        Control.setBatteryNoWorld(true);
+        if(!Control.batteryConfig().equals("B3|0|0|0|0|1|1"))throw new AssertionError("Hide 3D world battery config mismatch");
+        Control.setBatteryNoWorld(false);
         if(!Control.eggPreview()||!Control.eggPreviewConfig().equals("E1|1"))throw new AssertionError("Egg Preview setting lost across process restart");
         if(!Control.concealUsername()||!Control.concealUsernameText().equals("Player42")||!Control.concealUsernameConfig().equals("U2|1|Player42"))throw new AssertionError("Conceal username setting lost across process restart");
 

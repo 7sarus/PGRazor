@@ -321,7 +321,12 @@ void test_parser() {
   {
     const char *s = "B3|0|0|0|0|1";
     Config c = parse(s, static_cast<uint32_t>(std::strlen(s)));
-    assert(c.valid && !c.res && !c.fps && !c.quality && !c.dark && c.minimal_map && c.any());
+    assert(c.valid && !c.res && !c.fps && !c.quality && !c.dark && c.minimal_map && !c.world && c.any());
+  }
+  {
+    const char *s = "B3|0|0|0|0|0|1";
+    Config c = parse(s, static_cast<uint32_t>(std::strlen(s)));
+    assert(c.valid && !c.res && !c.fps && !c.quality && !c.dark && !c.minimal_map && c.world && c.any());
   }
   const char *const bads[] = {
       nullptr,

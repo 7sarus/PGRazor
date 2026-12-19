@@ -259,8 +259,9 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Replacement name", "Custom 1 to 24 letter or digit name shown when Conceal username is on.");
         put(DESCRIPTIONS, "Lower resolution", "Draw the map and Pokémon at half resolution.");
         put(DESCRIPTIONS, "Limit to 20 FPS", "Cap the game at 20 frames per second.");
-        put(DESCRIPTIONS, "Low graphics quality", "Turn off shadows, fog, reflections and other heavy effects.");
+        put(DESCRIPTIONS, "Minimal graphics", "No shadows, fog, buildings, roads, sky or effects, and a short view.");
         put(DESCRIPTIONS, "Minimal map", "Hide roads, 3D buildings, water, parks and map props for lighter graphics and memory load.");
+        put(DESCRIPTIONS, "Hide the 3D world", "Menus only. For unattended runs.");
         put(DESCRIPTIONS, "Accounts", "Switch, add or manage game accounts.");
         put(DESCRIPTIONS, "Export / import settings", "Back up or restore every saved setting.");
         put(DESCRIPTIONS, "Run log / export", "Open the run log and export it as text.");
@@ -327,8 +328,9 @@ final class SettingsSearch {
         put(SYNONYMS, "Joystick radius", "joystick size diameter scale larger smaller");
         put(SYNONYMS, "Limit to 20 FPS", "fps frames battery performance");
         put(SYNONYMS, "Lower resolution", "resolution battery performance graphics");
-        put(SYNONYMS, "Low graphics quality", "graphics quality battery performance shadows");
+        put(SYNONYMS, "Minimal graphics", "low graphics quality battery performance shadows buildings roads sky effects lag low end");
         put(SYNONYMS, "Minimal map", "minimal map roads buildings water parks strip lite light battery performance");
+        put(SYNONYMS, "Hide the 3D world", "map battery performance lag low end black unattended");
         put(SYNONYMS, "Proximity pocket mode", "pocket proximity sensor screen off blackout battery");
         put(SYNONYMS, "Export / import settings", "backup restore settings");
         put(SYNONYMS, "Run log / export", "log txt diagnostics export");
