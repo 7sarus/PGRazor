@@ -77,14 +77,14 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `pr/shundo-exact-iv` | [`6abe615a`](https://github.com/7sarus/PGRazor/actions/runs/50504944174) | Merge upstream/main and address PR #73 review comments | ✅ Success | 2026-12-19 15:28 UTC (20:58 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50504944174/artifacts/17316143365) |
+| `pr/walk-via-roads` | [`c2296c79`](https://github.com/7sarus/PGRazor/actions/runs/50501426573) | refactor(walk): remove unused RouteFailure fields and RoadRouter constructors | ✅ Success | 2026-12-19 14:53 UTC (20:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50501426573/artifacts/17315331403) |
+| `main` | [`1ea30d4e`](https://github.com/7sarus/PGRazor/actions/runs/50233167963) | docs(readme): document fork status and upstream divergence | ✅ Success | 2026-12-18 05:33 UTC (11:03 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50233167963/artifacts/17198018770) |
+| `main` | [`1ea30d4e`](https://github.com/7sarus/PGRazor/actions/runs/50233167945) | docs(readme): document fork status and upstream divergence | ✅ Success | 2026-12-18 05:33 UTC (11:03 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50233167945/artifacts/17198871563) |
+| `main` | [`3ec6b182`](https://github.com/7sarus/PGRazor/actions/runs/50232796081) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-18 05:30 UTC (11:00 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50232796081/artifacts/17198492745) |
 | `main` | [`3ec6b182`](https://github.com/7sarus/PGRazor/actions/runs/50232796053) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-18 05:30 UTC (11:00 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50232796053/artifacts/17197878119) |
 | `main` | [`e78325c6`](https://github.com/7sarus/PGRazor/actions/runs/49866822256) | feat: add bulk pokemon,a/d/s CSV search to PoGoCoordinates feed | ❌ Failure | 2026-12-16 18:03 UTC (23:33 IST) | — |
 | `main` | [`e78325c6`](https://github.com/7sarus/PGRazor/actions/runs/49866822094) | feat: add bulk pokemon,a/d/s CSV search to PoGoCoordinates feed | ❌ Failure | 2026-12-16 18:03 UTC (23:33 IST) | — |
-| `main` | [`747eee68`](https://github.com/7sarus/PGRazor/actions/runs/49855445721) | fix: drop duplicate pokemon-dump publish dispatch in Control | ✅ Success | 2026-12-16 17:09 UTC (22:39 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49855445721/artifacts/17027570449) |
-| `main` | [`747eee68`](https://github.com/7sarus/PGRazor/actions/runs/49855445669) | fix: drop duplicate pokemon-dump publish dispatch in Control | ✅ Success | 2026-12-16 17:09 UTC (22:39 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49855445669/artifacts/17026118887) |
-| `main` | [`500a0f4c`](https://github.com/7sarus/PGRazor/actions/runs/49805317548) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-16 13:15 UTC (18:45 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49805317548/artifacts/17003593408) |
-| `main` | [`500a0f4c`](https://github.com/7sarus/PGRazor/actions/runs/49805317539) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-16 13:15 UTC (18:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/49805317539/artifacts/17003163178) |
-| `main` | [`8953fe0d`](https://github.com/7sarus/PGRazor/actions/runs/49345968718) | feat(feeds): hide LivePokeMap and Hot Raids entries | ✅ Success | 2026-12-14 17:18 UTC (22:48 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/49345968718/artifacts/16787528184) |
 
 ## Repository layout
 
