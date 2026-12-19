@@ -255,19 +255,14 @@ final class NycPokeMapClient {
         if (f.hasBulkTargets()) {
             int lowest = 100;
             for (PogoFeedFilters.BulkTarget t : f.getBulkTargets()) {
-                int[] p = t.pattern;
-                if (p == null) return 0;
-                int minSum = (p[0] >= 0 ? p[0] : 0) + (p[1] >= 0 ? p[1] : 0) + (p[2] >= 0 ? p[2] : 0);
-                lowest = Math.min(lowest, (minSum * 100) / 45);
+                if (t.pattern == null) return 0;
+                lowest = Math.min(lowest, PogoFeedFilters.exactIvFloor(t.pattern));
             }
             return Math.max(0, lowest);
         }
         if (f.hasExactIv()) {
             int[] p = PogoFeedFilters.parseExactIv(f.getExactIv());
-            if (p != null) {
-                int minSum = (p[0] >= 0 ? p[0] : 0) + (p[1] >= 0 ? p[1] : 0) + (p[2] >= 0 ? p[2] : 0);
-                return Math.max(0, (minSum * 100) / 45);
-            }
+            if (p != null) return PogoFeedFilters.exactIvFloor(p);
         }
         return Math.max(0, f.getMinIv());
     }
