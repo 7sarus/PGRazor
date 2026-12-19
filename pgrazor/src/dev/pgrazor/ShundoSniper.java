@@ -849,12 +849,26 @@ public final class ShundoSniper {
         Context ui = Theme.wrap(activity);
         LinearLayout body = new LinearLayout(ui); body.setOrientation(LinearLayout.VERTICAL);
         int pad = Theme.dp(ui, 16); body.setPadding(pad, pad, pad, pad);
-        // Experimental, and it teleports and catches far more than a player could: say so before anything else.
+        // Access: the sniper is for PGRazor Discord members; the sign-in happens on Discord's page in the browser.
+        // The button is small and in the top right corner, away from Start: it was being pressed by mistake.
+        LinearLayout accessRow = new LinearLayout(ui); accessRow.setOrientation(LinearLayout.HORIZONTAL);
+        accessRow.setGravity(android.view.Gravity.CENTER_VERTICAL); accessRow.setPadding(0, 0, 0, pad / 2);
+        // Signed in, the Sign out button says so; the line is for sign-in progress and problems.
+        TextView access = new TextView(ui); access.setText(SniperAccess.signedIn(activity) ? "" : SniperAccess.status(activity)); access.setTextSize(12);
+        accessRow.addView(access, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Button accessButton = new android.widget.Button(ui); accessButton.setAllCaps(false);
+        accessButton.setTextSize(12); accessButton.setMinHeight(0); accessButton.setMinimumHeight(0); accessButton.setMinWidth(0); accessButton.setMinimumWidth(0);
+        accessButton.setPadding(pad * 3 / 4, pad / 4, pad * 3 / 4, pad / 4);
+        accessButton.setText(SniperAccess.signedIn(activity) ? "Sign out" : "Sign in");
+        accessRow.addView(accessButton, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Theme.dp(ui, 32)));
+        body.addView(accessRow);
+        // It teleports and catches far more than a player could: say so before the controls.
         TextView warning = new TextView(ui);
-        warning.setText("Experimental. Constant teleporting and remote catching raise the risk of an account warning or ban. Use an alt account, not your main.");
+        warning.setText("Constant teleporting and remote catching raise the risk of an account warning or ban. Use an alt account, not your main.");
         warning.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         warning.setPadding(0, 0, 0, pad / 2);
         body.addView(warning);
+
         // Source: PoGoCoordinates only; its own sign-in is under Feeds. No PGRazor Discord sign-in needed.
         TextView source = new TextView(ui); source.setText("Source: PoGoCoordinates only (sign in under Feeds if asked)."); body.addView(source);
         CheckBox on = new CheckBox(ui); on.setText("Shiny Sniper on"); on.setChecked(enabled); body.addView(on);
@@ -867,6 +881,7 @@ public final class ShundoSniper {
         synchronized (LOCK) { backgroundBox.setChecked(backgroundsOnly); }
         body.addView(backgroundBox);
         TextView backgroundHelp = new TextView(ui); backgroundHelp.setText("Catches only Pokémon with a location or special background."); body.addView(backgroundHelp);
+
         android.widget.Button speciesButton = new android.widget.Button(ui); speciesButton.setAllCaps(false);
         speciesButton.setText(speciesLabel()); body.addView(speciesButton);
         speciesButton.setOnClickListener(v -> SmartCatchSpeciesDialog.show(activity, "Shiny Sniper species", "species", MAX_SPECIES,
@@ -959,12 +974,14 @@ public final class ShundoSniper {
         backgroundBox.setOnCheckedChangeListener((v, checked) -> setBackgroundsOnly(checked));
 
         ScrollView scroll = new ScrollView(ui); scroll.addView(body);
-        AlertDialog dialog = new AlertDialog.Builder(ui).setTitle("Shiny Sniper (Experimental)").setView(scroll).setPositiveButton("Done", null).create();
+        AlertDialog dialog = new AlertDialog.Builder(ui).setTitle("Shiny Sniper").setView(scroll).setPositiveButton("Done", null).create();
         Runnable refresh = new Runnable() {
             public void run() {
                 if (!dialog.isShowing()) return;
                 if (on.isChecked() != enabled) on.setChecked(enabled);
                 state.setText(statusText());
+
+
                 main.postDelayed(this, 1000);
             }
         };

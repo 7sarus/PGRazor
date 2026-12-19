@@ -245,7 +245,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Show EP overlay", "Show the buddy excitement status overlay.");
         put(DESCRIPTIONS, "Feeding priority", "Choose the berry order used by the buddy engine.");
         put(DESCRIPTIONS, "Reserve per berry", "Keep this many of each berry before feeding.");
-        put(DESCRIPTIONS, "Shiny Sniper (Experimental)", "Teleport to spawns and catch the shiny ones.");
+        put(DESCRIPTIONS, "Shiny Sniper", "Teleport to spawns and catch the shiny ones.");
         put(DESCRIPTIONS, "Shiny Scanner (Experimental)", "Check nearby wild Pokémon for shinies without catching.");
         put(DESCRIPTIONS, "Research", "Auto-claim, delete and catch field research.");
         put(DESCRIPTIONS, "Halloween 2026", "Event preferences for Halloween 2026.");
@@ -337,9 +337,11 @@ final class SettingsSearch {
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
         put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
 
-        put(SYNONYMS, "Shiny Sniper (Experimental)", "shiny sniper shundo teleport non-shiny zorua species background");
+
+        put(SYNONYMS, "Shiny Sniper", "shiny sniper shundo teleport non-shiny zorua species background");
 
         put(SYNONYMS, "Instant map loading", "instant loading map refresh spawns fetch throttle fast");
+
 
     }
 }

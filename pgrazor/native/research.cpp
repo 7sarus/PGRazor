@@ -7,6 +7,7 @@
 #include "runtime_transport.h"
 #include "vgp_results.h"
 #include "vgp_aux.h"
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <dlfcn.h>
@@ -17,6 +18,10 @@
 #include <set>
 #include <string>
 #include <vector>
+// Story research (Special and Timed) is claimed part by part and then page by page when ticked, and a
+// "take a snapshot" task, in field or story research, can be completed with the buddy or a wild Pokemon on
+// the map. Every other story
+// task is only listed in the log.
 // Field research automation: claims completed field research, removes field research whose template
 // the player selected, and optionally catches the waiting research reward encounters without the
 // encounter screen. Every request goes through the game's own quest services or RPC handler, one at a
@@ -130,8 +135,11 @@ struct State {
  Root quests,rpc,i18n,player;std::string account;
  Encounter enc=E_IDLE;Root encounter,catch_response,pokemon_bag,send_reflection;void *send_method=nullptr;
  std::string enc_id;uint64_t enc_pokemon=0;int throws=0;Throw ball;
+ std::set<std::string> blocked;bool enc_story=false;  // claims refused until a reward encounter is caught
  std::set<std::string> enc_handled;  // waiting encounters already attempted; never attempted twice
- int challenge=-1,active=-1;
+ int challenge=-1,active=-1,completed=-1;
+ std::string story_dump,pending_what;bool snapping=false,story_failed=false,snap_wild=false;
+ Root snap_reflection;void *snap_method=nullptr;
  Root promise;pgr_research::Action pending=pgr_research::NONE;std::string pending_templ;uint64_t since=0;
  std::set<std::string> handled;      // quest instances requested (or given up on); not requested again
  std::string pending_id;std::map<std::string,int> failed;std::map<std::string,uint64_t> not_before;  // removal retries
@@ -149,8 +157,8 @@ bool services(){
   Root current=resolve("Niantic.Holoholo.Quests","IQuestService");
   if(!current||current.get()==st.quests.get())return true;
   // Services are looked up again; the quests already requested stay recorded (ids are per account).
-  st.quests.reset();st.rpc.reset();st.player.reset();st.i18n.reset();st.pokemon_bag.reset();st.send_reflection.reset();
-  st.send_method=nullptr;st.retry=0;st.next_scan=0;status("ready","Quest service changed; services looked up again");return false;
+  st.quests.reset();st.rpc.reset();st.player.reset();st.i18n.reset();st.pokemon_bag.reset();st.send_reflection.reset();st.snap_reflection.reset();
+  st.send_method=nullptr;st.snap_method=nullptr;st.retry=0;st.next_scan=0;status("ready","Quest service changed; services looked up again");return false;
  }
  const uint64_t now=clock_ms();if(now<st.retry)return false;st.retry=now+kRetryMs;
  st.quests=resolve("Niantic.Holoholo.Quests","IQuestService");st.rpc=resolve("Niantic.Holoholo.Quests","IQuestRpcService");
@@ -204,8 +212,54 @@ std::string label(void *quest,const std::string &id,const std::string &templ,int
  if(complete){if(st.labels.size()>=pgr_research::kMaxTemplates)st.labels.clear();st.labels[templ]=out;}
  return out;
 }
-// Active field research, read from the game's own quest cache.
-std::vector<pgr_research::Quest> field_research(){
+// One story quest's own numbers, shared by a page and its parts.
+void read_goal(void *q,int &status,int &progress,int &target,std::string &id){
+ void *status_class=nullptr;status=enum_field(q,"Status","Holoholo.Rpc.QuestProto.Types.Status",&status_class);
+ if(st.active<0)st.active=literal(status_class,"Active");if(st.completed<0)st.completed=literal(status_class,"Completed");
+ id=text(object_field(q,"QuestId","System.String"));progress=field<int>(q,"Progress","System.Int32");target=0;
+ if(void *goal=object_field(q,"Goal","Holoholo.Rpc.QuestGoalProto")){Root g(goal);target=field<int>(g.get(),"Target","System.Int32");}
+}
+std::string quest_type(void *q){void *k=nullptr;const int v=enum_field(q,"QuestType","Holoholo.Rpc.QuestType",&k);return literal_name(k,v);}
+// The names of a task's conditions ("WithBuddy", "WithPokemonType", ...), bounded.
+std::vector<std::string> conditions(void *q){
+ std::vector<std::string> out;void *goal=object_field(q,"Goal","Holoholo.Rpc.QuestGoalProto");if(!goal)return out;Root g(goal);
+ Root list(object_field(g.get(),"Condition","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestConditionProto>"));if(!list)return out;
+ const int n=count(list.get(),256);
+ for(int i=0;i<n&&i<16;i++){Root c=item(list.get(),i);if(!c)continue;void *k=nullptr;
+  const int v=enum_field(c.get(),"Type","Holoholo.Rpc.QuestConditionProto.Types.ConditionType",&k);out.push_back(literal_name(k,v));}
+ return out;
+}
+// A snapshot task that can be completed: of the buddy (no condition, or only "with your buddy"), or of a
+// wild Pokemon (no condition, or only a species list and/or a type list, which become the filters).
+struct Snap {std::string key,templ;int need=0;bool wild=false;std::vector<int> species,types;};
+bool enum_list(void *owner,const char *name,const char *type,std::vector<int> &out){
+ Root list(object_field(owner,name,type));if(!list)return false;const int n=count(list.get(),512);
+ for(int i=0;i<n;i++){void *args[]={&i};out.push_back(unbox<int32_t>(call(list.get(),"get_Item",1,args)));}
+ return !out.empty();
+}
+bool snapshot_task(void *q,Snap &snap){
+ const std::string type=quest_type(q);
+ if(type=="QuestTakeSnapshot"){for(const auto &w:conditions(q))if(w!="WithBuddy")return false;return true;}
+ if(type!="QuestTakeWildSnapshot")return false;
+ snap.wild=true;void *goal=object_field(q,"Goal","Holoholo.Rpc.QuestGoalProto");if(!goal)return true;Root g(goal);
+ Root list(object_field(g.get(),"Condition","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestConditionProto>"));if(!list)return true;
+ const int n=count(list.get(),256);if(n>16)return false;
+ for(int i=0;i<n;i++){
+  Root c=item(list.get(),i);if(!c)return false;void *k=nullptr;
+  const int kind=enum_field(c.get(),"Type","Holoholo.Rpc.QuestConditionProto.Types.ConditionType",&k);const std::string name=literal_name(k,kind);
+  if(name=="WithPokemonType"){
+   Root w(call(c.get(),"get_WithPokemonType"));
+   if(!w||!enum_list(w.get(),"PokemonType","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.HoloPokemonType>",snap.types))return false;
+  }else if(name=="WithPokemonCategory"){
+   Root w(call(c.get(),"get_WithPokemonCategory"));
+   if(!w||!enum_list(w.get(),"PokemonIds","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.HoloPokemonId>",snap.species))return false;
+  }else return false;
+ }
+ return true;
+}
+// Active field research, read from the game's own quest cache, with the snapshot tasks among it that the
+// buddy can complete.
+std::vector<pgr_research::Quest> field_research(std::vector<Snap> &snaps){
  Root qp(call(st.quests.get(),"get_QuestsProto"));require(bool(qp)&&class_name(qp.get())=="QuestsProto","Quest list identity");
  Root list(object_field(qp.get(),"Quest","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestProto>"));require(bool(list),"Quest list");
  const int n=count(list.get(),kMaxQuests);std::vector<pgr_research::Quest> out;std::string catalog;
@@ -222,6 +276,8 @@ std::vector<pgr_research::Quest> field_research(){
   if(void *goal=object_field(q.get(),"Goal","Holoholo.Rpc.QuestGoalProto")){Root g(goal);f.target=field<int>(g.get(),"Target","System.Int32");}
   bool valid=!f.templ.empty()&&f.templ.size()<=pgr_research::kMaxTemplateBytes;for(char c:f.templ)valid=valid&&pgr_research::template_char(c);
   if(!valid)continue;
+  try{Snap snap;if(f.status==st.active&&f.target>0&&f.progress<f.target&&!f.id.empty()&&snapshot_task(q.get(),snap)){
+   snap.key=f.id+"/snap//"+std::to_string(f.progress);snap.templ=f.templ;snap.need=f.target-f.progress;snaps.push_back(snap);}}catch(const Failure&){}
   if(!f.bonus){const std::string l=label(q.get(),f.id,f.templ,f.target);const auto bar=l.find('|');
    catalog+=(catalog.empty()?"":",")+std::string("{\"t\":")+quote(f.templ)+",\"d\":"+quote(l.substr(1,bar-1))+",\"r\":"+quote(l.substr(bar+1))+",\"c\":\""+l[0]+"\"}";}
   out.push_back(f);
@@ -229,8 +285,165 @@ std::vector<pgr_research::Quest> field_research(){
  if(catalog!=st.catalog){st.catalog=catalog;event("{\"kind\":\"research\",\"phase\":\"catalog\",\"tasks\":["+catalog+"]}");}
  return out;
 }
+// The kinds of a task's rewards ("Item", "PokemonEncounter", ...), for the log listing.
+std::string rewards(void *q){
+ std::string out;try{
+  Root list(object_field(q,"QuestRewards","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestRewardProto>"));if(!list)return out;
+  const int n=count(list.get(),64);
+  for(int i=0;i<n&&i<6;i++){Root r=item(list.get(),i);if(!r)continue;void *k=nullptr;const int v=enum_field(r.get(),"Type","Holoholo.Rpc.QuestRewardProto.Types.Type",&k);out+=(out.empty()?"":",")+quote(literal_name(k,v));}
+ }catch(const Failure&){}
+ return out;
+}
+// Every quest that is not field research, read from the game's quest cache: what the log lists, and the
+// Special and Timed research that can be claimed, and every other kind (weekly, pass, walking) under its
+// own switch.
+std::vector<pgr_research::Story> story_research(std::vector<Snap> &snaps,std::vector<std::string> &templates){
+ Root qp(call(st.quests.get(),"get_QuestsProto"));require(bool(qp),"Quest list identity");
+ Root list(object_field(qp.get(),"Quest","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestProto>"));require(bool(list),"Quest list");
+ const int n=count(list.get(),kMaxQuests);std::vector<pgr_research::Story> out;std::string dump;
+ for(int i=0;i<n;i++){
+  Root q=item(list.get(),i);require(q&&class_name(q.get())=="QuestProto","Quest identity");
+  void *context_class=nullptr;const int context=enum_field(q.get(),"QuestContext","Holoholo.Rpc.QuestProto.Types.Context",&context_class);
+  const std::string kind=literal_name(context_class,context);if(kind=="ChallengeQuest")continue;
+  pgr_research::Story s;read_goal(q.get(),s.status,s.progress,s.target,s.id);
+  s.kind=kind=="StoryQuest"||kind=="NonNarrativeStoryQuest"?pgr_research::kStorySpecial:kind=="TimedStoryQuest"?pgr_research::kStoryTimed:pgr_research::kStoryOther;
+  const std::string templ=text(object_field(q.get(),"TemplateId","System.String"));
+  if(void *branches=object_field(q.get(),"BranchRewards","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestBranchRewardProto>")){
+   Root b(branches);s.branching=count(b.get(),4096)>0;}
+  const std::string type=quest_type(q.get());
+  const size_t dump_at=dump.size();
+  dump+=(dump.empty()?"":",")+std::string("{\"t\":")+quote(templ)+",\"c\":"+quote(kind)+",\"y\":"+quote(type)+",\"s\":"+std::to_string(s.status)+
+   ",\"p\":"+std::to_string(s.progress)+",\"g\":"+std::to_string(s.target)+",\"b\":"+(s.branching?"1":"0")+",\"d\":"+(field<int64_t>(q.get(),"CompletionTimestampMs","System.Int64")?"1":"0")+",\"parts\":[";
+  Root multi(call(q.get(),"get_MultiPart"));
+  if(multi){
+   Root subs(object_field(multi.get(),"SubQuests","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestProto>"));
+   const int parts=subs?count(subs.get(),1024):0;
+   for(int j=0;j<parts&&j<64;j++){
+    Root sub=item(subs.get(),j);if(!sub)continue;pgr_research::Part part;read_goal(sub.get(),part.status,part.progress,part.target,part.id);
+    const std::string sub_type=quest_type(sub.get());const auto with=conditions(sub.get());
+    std::string w;for(const auto &name:with)w+=(w.empty()?"":",")+quote(name);
+    dump+=std::string(j?",":"")+"{\"y\":"+quote(sub_type)+",\"s\":"+std::to_string(part.status)+",\"p\":"+std::to_string(part.progress)+
+     ",\"g\":"+std::to_string(part.target)+",\"d\":"+(field<int64_t>(sub.get(),"CompletionTimestampMs","System.Int64")?"1":"0")+",\"w\":["+w+"],\"r\":["+rewards(sub.get())+"]}";
+    Snap snap;
+    if(s.kind&&s.status==st.active&&part.status==st.active&&part.progress<part.target&&!part.id.empty()&&snapshot_task(sub.get(),snap)){
+     snap.key=s.id+"/snap/"+part.id+"/"+std::to_string(part.progress);snap.templ=templ;snap.need=part.target-part.progress;snaps.push_back(snap);}
+    else if(s.kind&&part.status==st.active&&part.progress<part.target&&sub_type.find("Snapshot")!=std::string::npos){
+     static std::set<std::string> said;if(said.size()<64&&said.insert(s.id+"/"+part.id).second)status("snapshot-wait","Snapshot task not supported: "+sub_type+" "+w,templ);}
+    s.parts.push_back(part);
+   }
+  }else{Snap snap;if(s.kind&&s.status==st.active&&s.progress<s.target&&snapshot_task(q.get(),snap)){
+   snap.key=s.id+"/snap//"+std::to_string(s.progress);snap.templ=templ;snap.need=s.target-s.progress;snaps.push_back(snap);}}
+  dump+="]}";if(dump.size()>14000)dump.resize(dump_at);  // the log line is bounded; the quest is still handled
+  out.push_back(s);templates.push_back(templ);
+ }
+ if(dump!=st.story_dump){st.story_dump=dump;event("{\"kind\":\"research\",\"phase\":\"story\",\"quests\":["+dump+"]}");}
+ return out;
+}
+// What is remembered as requested for a story claim: one part, or the page as it stands (its first part
+// names the page, since a quest keeps its id from page to page).
+std::string story_key(const pgr_research::Story &s,int index){
+ return index>=0?s.id+"/"+s.parts[size_t(index)].id:s.id+"/page/"+(s.parts.empty()?std::string():s.parts[0].id);
+}
+void submit_story(const pgr_research::Story &s,int index,const std::string &templ){
+ const std::string key=story_key(s,index);st.handled.insert(key);
+ st.pending=pgr_research::CLAIM;st.pending_templ=templ;st.pending_id=key;st.since=clock_ms();++st.actions;
+ st.pending_what=std::string(s.kind==pgr_research::kStoryTimed?"Timed":s.kind==pgr_research::kStorySpecial?"Special":"Other")+" research "+(index>=0?"task":"page");
+ // The game's own claim path, as for field research: no branch choice, a full stamp card is not bypassed.
+ Root id=managed_string(s.id),sub=managed_string(index>=0?s.parts[size_t(index)].id:std::string());
+ bool exclusive=false,bypass=false;struct {uint8_t has;int32_t value;} choice{0,0};uint64_t pokemon=0;
+ void *args[]={id.get(),sub.get(),&exclusive,&choice,&bypass,&pokemon};
+ st.promise=Root(call(st.quests.get(),"CompleteQuest",6,args));require(bool(st.promise),"Request outcome unknown; not retried");
+}
+void *closed_rpc(Root &rpc,const char *request,const char *response,Root &keep,void *&cached);
+// Reports one snapshot session of the buddy, as the game does when its camera closes.
+bool send_snapshot(const Snap &snap){
+ Root buddies=resolve("Niantic.Holoholo.Buddy","IBuddyPokemonService");if(!buddies||!unbox<bool>(call(buddies.get(),"get_HasBuddy")))return false;
+ Root buddy(call(buddies.get(),"get_BuddyPokemon"));if(!buddy)return false;
+ const uint64_t pokemon=field<uint64_t>(buddy.get(),"BuddyPokemonId","System.UInt64");if(!pokemon)return false;
+ Root rpc;void *send=closed_rpc(rpc,"CompleteSnapshotSessionProto","CompleteSnapshotSessionOutProto",st.snap_reflection,st.snap_method);
+ Root request(fn<void*(*)(void*)>(boot.runtime.object_new)(cls("Holoholo.Rpc","CompleteSnapshotSessionProto")));require(bool(request),"request allocation");call(request.get(),".ctor");
+ const int64_t started=unbox<int64_t>(call(st.quests.get(),"GetCurrentTimeMs"))-20000;
+ put<uint64_t>(request.get(),"PhotoPokemonId","System.UInt64",pokemon);
+ put<int>(request.get(),"NumPhotosTaken","System.Int32",snap.need<1?1:snap.need>5?5:snap.need);
+ put<int64_t>(request.get(),"SnapshotSessionStartTime","System.Int64",started);
+ int id=literal(cls("Holoholo.Rpc","Method"),"CompleteSnapshotSession"),zero=0,timeout=10000;void *args[]={&id,request.get(),&zero,&timeout,&zero};
+ st.handled.insert(snap.key);st.pending_id=snap.key;st.pending_templ=snap.templ;st.snapping=true;st.since=clock_ms();++st.actions;
+ st.promise=Root(invoke(send,rpc.get(),args));require(bool(st.promise),"Snapshot outcome unknown; not retried");
+ return true;
+}
+// ---- Wild snapshots: a wild Pokemon on the map that fits the task, with its encounter open ----
+template<class T>T raw(void *o,size_t off){T v{};std::memcpy(&v,static_cast<char*>(o)+off,sizeof(v));return v;}
+// The offset of the one instance field of this type on a class (its names change with the game).
+size_t offset_by_type(void *k,const char *type){
+ void *iter=nullptr;int found=0;size_t offset=0;
+ while(auto f=fn<void*(*)(void*,void**)>(exp("class_get_fields"))(k,&iter)){
+  if(fn<int(*)(void*)>(boot.meta.field_get_flags)(f)&0x10)continue;
+  if(typename_of(fn<void*(*)(void*)>(boot.meta.field_get_type)(f))!=type)continue;
+  offset=fn<size_t(*)(void*)>(exp("field_get_offset"))(f);++found;
+ }
+ require(found==1,type);return offset;
+}
+std::string enum_text(void *o,const char *name){
+ void *f=field_info(o,name);void *k=fn<void*(*)(void*)>(boot.meta.class_from_type)(fn<void*(*)(void*)>(boot.meta.field_get_type)(f));
+ require(k&&fn<bool(*)(void*)>(exp("class_is_enum"))(k),name);int v=0;fn<void(*)(void*,void*,void*)>(boot.runtime.field_get_value)(o,f,&v);return literal_name(k,v);
+}
+struct WildMap {void *k=nullptr,*get_id=nullptr,*finder=nullptr;size_t response=0,proto=0;std::set<uint64_t> asked;uint64_t next_ask=0;Root keep;void *send=nullptr;std::set<std::string> notes;} wild;
+constexpr uint64_t kWildAskMs=15000;
+std::string ids(const std::vector<int> &list){std::string out;for(size_t i=0;i<list.size()&&i<6;i++)out+=(i?",":" #")+std::to_string(list[i]);return out;}
+bool among(const std::vector<int> &list,int value){return std::find(list.begin(),list.end(),value)!=list.end();}
+// Reports one snapshot session of a wild Pokemon, as the game does when its encounter camera closes. A
+// Pokemon whose encounter is already open (the player or Autopilot opened it) is used first; otherwise one
+// encounter is opened and the snapshot follows on a later pass.
+bool send_wild_snapshot(const Snap &snap){
+ if(!wild.k){
+  void *k=cls("Niantic.Holoholo.Map","WildMapPokemon");
+  auto of=[](void *c,const char *name,int n){void *m=fn<void*(*)(void*,const char*,int)>(boot.meta.class_get_method_from_name)(c,name,n);require(m,name);return m;};
+  wild.get_id=of(k,"get_EncounterId",0);wild.finder=of(cls("UnityEngine","Object"),"FindObjectsOfType",2);
+  wild.response=offset_by_type(k,"Holoholo.Rpc.EncounterOutProto");wild.proto=offset_by_type(k,"Holoholo.Rpc.WildPokemonProto");wild.k=k;
+ }
+ Root type=type_object(wild.k);bool inactive=false;void *find_args[]={type.get(),&inactive};
+ Root list(invoke(wild.finder,nullptr,find_args));if(!list)return false;
+ const uintptr_t n=raw<uintptr_t>(list.get(),0x18);require(n<=5000,"map Pokemon count");
+ Root gm=resolve("","IGameMasterData");require(bool(gm),"game master unavailable");
+ void *ask=nullptr;uint64_t ask_id=0;unsigned on_map=0,fitting=0;
+ for(uintptr_t i=0;i<n;++i){
+  void *p=raw<void*>(list.get(),0x20+i*8);if(!p||klass(p)!=wild.k)continue;++on_map;
+  const uint64_t id=unbox<uint64_t>(invoke(wild.get_id,p));if(!id||unbox<bool>(call(p,"get_Destroyed")))continue;
+  void *proto=raw<void*>(p,wild.proto);if(!proto)continue;
+  void *pokemon=field<void*>(proto,"Pokemon","Holoholo.Rpc.PokemonProto");if(!pokemon)continue;
+  const int species=unbox<int32_t>(call(pokemon,"get_PokemonId"));if(species<=0||(!snap.species.empty()&&!among(snap.species,species)))continue;
+  bool flag=false;void *settings_args[]={gm.get(),&flag};void *settings=call(pokemon,"GetPokemonSettings",2,settings_args);if(!settings)continue;
+  const int t1=enum_field(settings,"type1_","Holoholo.Rpc.HoloPokemonType",nullptr),t2=enum_field(settings,"type2_","Holoholo.Rpc.HoloPokemonType",nullptr);
+  if(!snap.types.empty()&&!among(snap.types,t1)&&!among(snap.types,t2))continue;
+  ++fitting;void *response=raw<void*>(p,wild.response);
+  if(!response){if(!ask&&!wild.asked.count(id)){ask=p;ask_id=id;}continue;}
+  if(enum_text(response,"Status")!="EncounterSuccess")continue;
+  void *spawn=field<void*>(proto,"SpawnPointId","System.String");if(!spawn)continue;
+  Root rpc;void *send=closed_rpc(rpc,"CompleteWildSnapshotSessionProto","CompleteWildSnapshotSessionOutProto",wild.keep,wild.send);
+  Root request(fn<void*(*)(void*)>(boot.runtime.object_new)(cls("Holoholo.Rpc","CompleteWildSnapshotSessionProto")));require(bool(request),"request allocation");call(request.get(),".ctor");
+  put<int>(request.get(),"PhotoPokedexId","System.Int32",species);
+  put<int>(request.get(),"NumPhotosTaken","System.Int32",snap.need<1?1:snap.need>5?5:snap.need);
+  put<int>(request.get(),"Type1","Holoholo.Rpc.HoloPokemonType",t1);put<int>(request.get(),"Type2","Holoholo.Rpc.HoloPokemonType",t2);
+  put_object(request.get(),"SpawnPointId","System.String",spawn);put<uint64_t>(request.get(),"EncounterId","System.UInt64",id);
+  int method_id=literal(cls("Holoholo.Rpc","Method"),"CompleteWildSnapshotSession"),zero=0,timeout=10000;void *args[]={&method_id,request.get(),&zero,&timeout,&zero};
+  st.handled.insert(snap.key);st.pending_id=snap.key;st.pending_templ=snap.templ;st.snapping=true;st.snap_wild=true;st.since=clock_ms();++st.actions;
+  st.promise=Root(invoke(send,rpc.get(),args));require(bool(st.promise),"Snapshot outcome unknown; not retried");
+  return true;
+ }
+ if(ask&&clock_ms()>=wild.next_ask){
+  if(wild.asked.size()>=64)wild.asked.clear();
+  wild.asked.insert(ask_id);wild.next_ask=clock_ms()+kWildAskMs;++st.actions;
+  Root promise(call(ask,"SendEncounterRequest"));require(bool(promise),"encounter not sent");
+  status("snapshot","Opened an encounter for a wild snapshot",snap.templ);
+ }
+ // Said once per task and count, so the log shows why nothing was taken.
+ const std::string note=snap.key+"|"+std::to_string(fitting);
+ if(!ask&&wild.notes.insert(note).second){if(wild.notes.size()>200)wild.notes.clear();status("snapshot-wait","Wild snapshot waiting: "+std::to_string(fitting)+" fitting of "+std::to_string(on_map)+" on the map ("+
+  std::to_string(snap.species.size())+" species"+ids(snap.species)+", "+std::to_string(snap.types.size())+" types"+ids(snap.types)+" wanted)",snap.templ);}
+ return false;
+}
 void submit(const pgr_research::Quest &q,pgr_research::Action action){
- Root id=managed_string(q.id);st.handled.insert(q.id);
+ Root id=managed_string(q.id);st.handled.insert(q.id);st.pending_what="field research reward";
  st.pending=action;st.pending_templ=q.templ;st.pending_id=q.id;st.since=clock_ms();++st.actions;
  if(action==pgr_research::CLAIM){
   // The game's own claim path: no sub quest, no branch choice, a full stamp card is not bypassed.
@@ -253,15 +466,30 @@ void finish(bool ok,const std::string &message){
  st.promise.reset();st.pending=pgr_research::NONE;st.pending_templ.clear();st.pending_id.clear();
  st.next_action=clock_ms()+kGapMs;st.next_scan=0;
 }
+void finish_snapshot(bool ok,const std::string &message){
+ status(ok?"snapshot":"error",message,st.pending_templ);
+ st.promise.reset();st.snapping=false;st.snap_wild=false;st.pending_templ.clear();st.pending_id.clear();st.next_action=clock_ms()+kGapMs;st.next_scan=0;
+}
 void poll(uint64_t tid){
  auto api=static_cast<const PgrVgpResultsApi*>(pgrazor_vgp_results_api(1));require(api,"Promise observer unavailable");
  PgrVgpResultsResult out{};const int rc=api->poll(st.promise.get(),1,tid,&out);Root result;result.h=out.value_handle;
  const bool claim=st.pending==pgr_research::CLAIM;
+ if(st.snapping){
+  if(!rc){if(clock_ms()-st.since>=kTimeoutMs)finish_snapshot(false,"Snapshot outcome unknown; not retried");return;}
+  if(rc!=PGR_VR_DONE||!result){finish_snapshot(false,"Snapshot failed; not retried");return;}
+  const bool of_wild=st.snap_wild;
+  require(class_name(result.get())==(of_wild?"CompleteWildSnapshotSessionOutProto":"CompleteSnapshotSessionOutProto"),"Snapshot response identity");
+  const std::string name=enum_text(result.get(),"Status");
+  if(name=="Success")finish_snapshot(true,of_wild?"Took a wild snapshot for a research task":"Took a snapshot of your buddy for a research task");
+  else finish_snapshot(false,"Snapshot refused: "+name);
+  return;
+ }
  if(!rc){if(clock_ms()-st.since>=kTimeoutMs)finish(false,"Request outcome unknown; not retried");return;}
  if(rc!=PGR_VR_DONE||!result){finish(false,claim?"Claim failed; not retried":"Removal failed; not retried");return;}
  require(class_name(result.get())==(claim?"CompleteQuestOutProto":"RemoveQuestOutProto"),"Quest response identity");
  void *k=nullptr;const int value=enum_field(result.get(),"Status",claim?"Holoholo.Rpc.CompleteQuestOutProto.Types.Status":"Holoholo.Rpc.RemoveQuestOutProto.Types.Status",&k);
- if(value==literal(k,"Success"))finish(true,claim?"Claimed field research reward":"Removed unwanted field research");
+ if(value==literal(k,"Success"))finish(true,claim?"Claimed "+st.pending_what:"Removed unwanted field research");
+ else if(claim&&literal_name(k,value)=="ErrorQuestAlreadyCompleted"){st.blocked.insert(st.pending_id);finish(false,"Claim waits: catch this research's reward encounter first");}
  else finish(false,(claim?"Claim refused: ":"Removal refused: ")+literal_name(k,value));
 }
 // The waiting research reward encounters, as the game's quest cache lists them.
@@ -270,6 +498,10 @@ Root waiting_encounters(){
  return Root(object_field(qp.get(),"QuestPokemonEncounter","Niantic.Protobuf.Collections.RepeatedField<Holoholo.Rpc.QuestPokemonEncounterProto>"));
 }
 void enc_done(const std::string &message,bool ok){
+ // With the reward caught, the claims the game refused meanwhile are asked again.
+ // Its research can hand out another encounter under the same quest id, so the id is free again.
+ if(ok&&st.enc_story){for(const auto &key:st.blocked)st.handled.erase(key);st.blocked.clear();st.enc_handled.erase(st.enc_id);}
+ st.enc_story=false;
  st.promise.reset();st.encounter.reset();st.catch_response.reset();st.enc=E_IDLE;st.throws=0;
  status(ok?"caught":"error",message);st.next_action=clock_ms()+kGapMs;st.next_scan=0;
 }
@@ -279,37 +511,42 @@ int available_ball(int preferred){
  for(int ball:{preferred,1,2,3}){int item=ball;void *args[]={&item};if(unbox<int>(call(bag.get(),"GetItemCount",1,args))>0)return ball;}
  return 0;
 }
-// Starts one waiting field research encounter through the game's quest RPC service.
-bool begin_encounter(){
+// Starts one waiting research encounter through the game's quest RPC service: a field research reward, or
+// (story_rewards) a reward of Special, Timed or any other research.
+// The game refuses further claims on such research until its reward encounter is caught.
+bool begin_encounter(bool field_rewards,bool story_rewards){
  Root list=waiting_encounters();if(!list)return false;const int n=count(list.get(),50);
  for(int i=0;i<n;i++){
   Root e=item(list.get(),i);require(e&&class_name(e.get())=="QuestPokemonEncounterProto","Encounter identity");
   const std::string id=text(object_field(e.get(),"QuestId","System.String"));if(id.empty()||st.enc_handled.count(id))continue;
   void *k=nullptr;const int type=enum_field(e.get(),"EncounterType","Holoholo.Rpc.EncounterType",&k);
-  if(type!=literal(k,"ChallengeQuest"))continue;  // field research rewards only; weekly/party and other encounters stay manual
+  const bool of_story=type!=literal(k,"ChallengeQuest");
+  if(of_story){if(!story_rewards||literal_name(k,type)=="TutorialEncounter")continue;}
+  else if(!field_rewards)continue;
   Root pokemon(object_field(e.get(),"Pokemon","Holoholo.Rpc.PokemonProto"));require(bool(pokemon),"Encounter Pokemon");
   st.ball=throw_settings();if(!available_ball(st.ball.ball)){status("error","No Poké, Great or Ultra Balls left; encounters wait");st.next_action=clock_ms()+kRetryMs*6;return false;}
   st.enc_handled.insert(id);st.enc_id=id;st.enc_pokemon=field<uint64_t>(pokemon.get(),PGR_GAME_SHARED_METADATA_CPP_H_DET_ID_NAME,"System.UInt64");require(st.enc_pokemon!=0,"Encounter id");
-  st.encounter=std::move(e);st.throws=0;
+  st.encounter=std::move(e);st.throws=0;st.enc_story=of_story;
   void *args[]={st.encounter.get()};st.promise=Root(call(st.rpc.get(),"BeginQuestEncounter",1,args));require(bool(st.promise),"Encounter outcome unknown; not retried");
   st.enc=E_BEGIN;st.since=clock_ms();++st.actions;return true;
  }
  return false;
 }
-// The game's typed RPC handler, closed over CatchPokemonProto -> CatchPokemonOutProto once.
-void *catch_sender(Root &rpc){
+// The game's typed RPC handler, closed over one request -> response pair once (kept in keep/cached).
+void *closed_rpc(Root &rpc,const char *request,const char *response,Root &keep,void *&cached){
  Root bag=resolve("Niantic.Holoholo","IItemBag");require(bool(bag),"item bag unavailable");
  rpc=Root(field<void*>(bag.get(),PGR_GAME_GYM_RUNTIME_CPP_ERHP_NAME,"Niantic.Holoholo.Rpc.IRpcHandler"));require(bool(rpc),"RPC unavailable");
- if(st.send_method)return st.send_method;
+ if(cached)return cached;
  void *open=method(rpc.get(),"SendRpc",5);require(fn<bool(*)(void*)>(boot.meta.method_is_generic)(open),"generic RPC");
  Root reflected(fn<void*(*)(void*,void*)>(exp("method_get_object"))(open,klass(rpc.get())));
  Root types(fn<void*(*)(void*,uintptr_t)>(boot.runtime.array_new)(cls("System","Type"),2));
- void *ks[]={cls("Holoholo.Rpc","CatchPokemonProto"),cls("Holoholo.Rpc","CatchPokemonOutProto")};
+ void *ks[]={cls("Holoholo.Rpc",request),cls("Holoholo.Rpc",response)};
  for(int i=0;i<2;i++){Root t=type_object(ks[i]);void **slot=reinterpret_cast<void**>(static_cast<char*>(types.get())+32+i*8);fn<void(*)(void*,void**,void*)>(exp("gc_wbarrier_set_field"))(types.get(),slot,t.get());}
- void *args[]={types.get()};st.send_reflection=Root(call(reflected.get(),"MakeGenericMethod",1,args));
- void *closed=fn<void*(*)(void*)>(exp("method_get_from_reflection"))(st.send_reflection.get());require(closed&&fn<bool(*)(void*)>(boot.meta.method_is_inflated)(closed),"closed RPC");
- return st.send_method=closed;
+ void *args[]={types.get()};keep=Root(call(reflected.get(),"MakeGenericMethod",1,args));
+ void *closed=fn<void*(*)(void*)>(exp("method_get_from_reflection"))(keep.get());require(closed&&fn<bool(*)(void*)>(boot.meta.method_is_inflated)(closed),"closed RPC");
+ return cached=closed;
 }
+void *catch_sender(Root &rpc){return closed_rpc(rpc,"CatchPokemonProto","CatchPokemonOutProto",st.send_reflection,st.send_method);}
 // One throw with the VGP+ ball and rating. Ratings are requested, not guaranteed outcomes.
 void throw_ball(){
  const int ball=available_ball(st.ball.ball);if(!ball){enc_done("Out of balls after "+std::to_string(st.throws)+" throws",false);return;}
@@ -336,6 +573,8 @@ void transfer_caught(uint64_t tid){
  const int rc=aux->transfer(st.catch_response.get(),st.pokemon_bag.get(),tid,2500,&out);
  if(rc==PGR_VX_OK){if(clock_ms()-st.since>=kTransferMs)enc_done("Caught; transfer inventory update timed out",true);return;}
  if(rc!=PGR_VX_SUCCESS){enc_done("Caught; transfer skipped",true);return;}
+ // A Special, Timed or other research reward is always kept.
+ if(st.enc_story){fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(out.pokemon_handle);fn<void(*)(uintptr_t)>(boot.runtime.gchandle_free)(out.gm_handle);enc_done("Caught research reward; kept",true);return;}
  Root response(st.catch_response.get()),bag(st.pokemon_bag.get());
  if(pgr_research_transfer_caught(out.caught_id,response.h,bag.h,out.pokemon_handle,out.gm_handle,tid,keep_all()?1:0)){
   response.h=0;bag.h=0;enc_done("Caught research encounter; checking transfer rules",true);return;}
@@ -357,7 +596,7 @@ void poll_encounter(uint64_t tid){
  }
  require(class_name(result.get())=="CatchPokemonOutProto","Catch response identity");
  const int value=enum_field(result.get(),"Status","Holoholo.Rpc.CatchPokemonOutProto.Types.Status",&k);const std::string name=literal_name(k,value);
- if(name=="CatchSuccess"){if(pgr_catch_record)pgr_catch_record(result.get(),nullptr,"research");st.catch_response=std::move(result);st.enc=E_TRANSFER;st.since=clock_ms();transfer_caught(tid);return;}
+ if(name=="CatchSuccess"){if(pgr_catch_record)pgr_catch_record(result.get(),nullptr,"research");if(st.enc_story){enc_done("Caught research reward; kept",true);return;}st.catch_response=std::move(result);st.enc=E_TRANSFER;st.since=clock_ms();transfer_caught(tid);return;}
  if((name=="CatchEscape"||name=="CatchMissed")&&st.throws<kMaxThrows){throw_ball();return;}
  enc_done(name=="CatchEscape"||name=="CatchMissed"?"Stopped after "+std::to_string(st.throws)+" throws":"Catch refused: "+name,false);
 }
@@ -371,12 +610,20 @@ void step(uint64_t tid){
  // A switched account rebuilds every service and forgets its quests. Checked with each scan (every 5 s),
  // not every frame: a managed call and a string copy per frame for something that rarely changes.
  if(text(call(st.player.get(),"get_PlayerId"))!=st.account){st=State{};return;}
- const auto c=config();const auto quests=field_research();
- {std::set<std::string> listed;for(const auto &q:quests)listed.insert(q.id);
+ std::vector<Snap> snaps,story_snaps;const auto c=config();const auto quests=field_research(snaps);
+ // Story research is read apart from field research: a layout surprise there must not stop field research.
+ std::vector<pgr_research::Story> stories;std::vector<std::string> story_templates;
+ try{stories=story_research(story_snaps,story_templates);st.story_failed=false;snaps.insert(snaps.end(),story_snaps.begin(),story_snaps.end());}
+ catch(const Failure &e){stories.clear();if(!st.story_failed){st.story_failed=true;status("error",std::string("Story research unreadable: ")+e.where);}}
+ // What was asked for is forgotten only once its quest is no longer listed. A scan that could not read
+ // story research proves nothing about what is listed, so it forgets nothing.
+ if(!st.story_failed){std::set<std::string> listed;for(const auto &q:quests)listed.insert(q.id);
+  for(const auto &s:stories){listed.insert(story_key(s,pgr_research::kStoryPage));for(size_t i=0;i<s.parts.size();++i)listed.insert(story_key(s,int(i)));}
+  for(const auto &s:snaps)listed.insert(s.key);
   pgr_research::forget_unlisted(st.handled,listed,st.pending_id);pgr_research::forget_unlisted(st.failed,listed,st.pending_id);
   pgr_research::forget_unlisted(st.not_before,listed,st.pending_id);}
  // With nothing switched on the scan only keeps the task list for Settings current.
- if(!c.valid||(!c.claim&&!c.remove&&!c.catch_encounters)){st.next_scan=now+kOffScanMs;return;}
+ if(!c.valid||(!c.claim&&!c.remove&&!c.catch_encounters&&!c.story&&!c.tasks)){st.next_scan=now+kOffScanMs;return;}
  if(now<st.next_action)return;
  if(now-st.window>=kWindowMs){st.window=now;st.actions=0;st.capped=false;}
  if(st.actions>=kMaxActionsPerWindow){
@@ -402,9 +649,33 @@ void step(uint64_t tid){
     st.claims_waiting=claims_wait;submit(q,wanted);return;
    }
  st.claims_waiting=claims_wait;
+ // A waiting reward encounter of story research goes first: the game refuses that research's next claim
+ // until it is caught.
+ if(c.catch_encounters&&begin_encounter(false,true))return;
+ // Then story research: one met part or finished page at a time, never while the game is completing a reward.
+ if(c.story&&!claims_wait&&st.active>=0&&st.completed>=0)
+  for(size_t i=0;i<stories.size();++i){
+   // A part already asked for is neither claimed again nor counted as done, so the next met part is
+   // found and the page waits until the game lists every part as claimed.
+   pgr_research::Story open=stories[i];
+   for(size_t j=0;j<open.parts.size();++j)if(open.parts[j].status!=st.completed&&st.handled.count(story_key(stories[i],int(j))))open.parts[j].status=-1;
+   const int index=pgr_research::decide_story(open,c,st.active,st.completed);if(index==pgr_research::kStoryNone)continue;
+   if(st.handled.count(story_key(stories[i],index)))continue;
+   if(unbox<bool>(call(st.quests.get(),"get_ExclusiveQuestCompletionInProgress")))break;
+   submit_story(stories[i],index,story_templates[i]);return;
+  }
+ // Then snapshot tasks the buddy can complete, once per task and progress.
+ if(c.tasks&pgr_research::kTaskSnapshot)
+  for(const auto &snap:snaps){
+   if(st.handled.count(snap.key))continue;
+   if(!snap.wild){if(send_snapshot(snap))return;continue;}
+   // A wild snapshot that cannot be put together is given up for this task, not tried again every pass.
+   try{if(send_wild_snapshot(snap))return;}
+   catch(const Failure &e){if(st.snapping)throw;st.handled.insert(snap.key);status("error",std::string("Wild snapshot: ")+e.where,snap.templ);}
+  }
  // Then the waiting research encounters, one at a time. VGP may run alongside: the caught
  // Pokemon waits for the shared transfer slot to be free.
- if(c.catch_encounters)begin_encounter();
+ if(c.catch_encounters)begin_encounter(true,false);
 }
 }  // namespace
 void pgr_research_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata){
@@ -413,8 +684,8 @@ void pgr_research_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata){
  owner=tid;md=metadata;
  try{step(tid);}
  catch(const Failure &e){
-  if(st.enc!=E_IDLE)enc_done(e.where,false);else if(st.pending!=pgr_research::NONE)finish(false,e.where);else status("error",e.where);
+  if(st.enc!=E_IDLE)enc_done(e.where,false);else if(st.snapping)finish_snapshot(false,e.where);else if(st.pending!=pgr_research::NONE)finish(false,e.where);else status("error",e.where);
   st.next_scan=clock_ms()+kRetryMs;
- }catch(...){st.promise.reset();st.pending=pgr_research::NONE;st.enc=E_IDLE;st.encounter.reset();st.catch_response.reset();status("error","Research stopped: native failure");st.next_scan=clock_ms()+kRetryMs;}
+ }catch(...){st.promise.reset();st.pending=pgr_research::NONE;st.snapping=false;st.enc=E_IDLE;st.encounter.reset();st.catch_response.reset();status("error","Research stopped: native failure");st.next_scan=clock_ms()+kRetryMs;}
 }
-void pgr_research_stop(){if(owner&&owner!=uint64_t(gettid()))return;if(!busy){st.promise.reset();st.pending=pgr_research::NONE;st.enc=E_IDLE;st.encounter.reset();st.catch_response.reset();}}
+void pgr_research_stop(){if(owner&&owner!=uint64_t(gettid()))return;if(!busy){st.promise.reset();st.pending=pgr_research::NONE;st.snapping=false;st.enc=E_IDLE;st.encounter.reset();st.catch_response.reset();}}

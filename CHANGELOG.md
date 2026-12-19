@@ -10,6 +10,7 @@
 - **Shiny sparkles in storage:** shiny Pokémon show sparkles behind them in the storage list while storage IVs are on, in place of the game's small shiny mark. Where a location background is drawn in a cell, the game's small background badge is hidden too.
 - **Autopilot auto-off timer** (Autopilot): switches Autopilot off 15 minutes to 4 hours after you turn it on.
 - **Hide the 3D world** (Display & Performance > Battery usage): stops drawing the map and everything on it, leaving only menus, for unattended runs.
+- **Special and Timed research** (Research): new switches claim finished Special, Timed, weekly and pass research tasks and pages for you. Research with a reward choice stays manual. **Auto-catch research encounters** now also catches the reward encounters of that research (always kept), which the game requires before the next claim. **Complete tasks automatically** takes wild snapshots for snapshot tasks, in field research too; buddy snapshots are included but not yet confirmed on a live task.
 - **Highest ball** (Autopilot): caps the ball Autopilot moves up to when your standard ball runs out or by catch chance, so it doesn't spend Ultra Balls you're saving. The shiny, IV and legendary Ultra Ball rules still apply.
 
 ### Improvements & fixes
@@ -19,6 +20,7 @@
 - Global settings now shares saved GPX routes too: every account sees one list, and an account's own routes are moved into it.
 - Auto-Raid and Auto Max close the XP screen after a battle even with Skip cutscenes off.
 - **Shiny Sniper:** new **LivePokeMap area** option reads only the regions you tick instead of the whole world, for a much smaller request. A max distance is meant to narrow the read the same way (not yet confirmed). The LivePokeMap options gray out while that feed is off.
+- **Shiny Sniper:** no longer labelled Experimental. The dialog has less text, and Sign in / Sign out is a small button in the top right corner so it is not pressed by mistake.
 - Manual gym disc spins now count toward the cooldown.
 - Cooldown history shows the caught Pokémon on throw rows, and its buttons fit on small screens.
 - Session stats has a Last 7 days card next to Last hour and Last 24 hours.
