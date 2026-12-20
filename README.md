@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`9e9ee597`](https://github.com/7sarus/PGRazor/actions/runs/50658652383) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 17:45 UTC (23:15 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50658652383/artifacts/17379566391) |
 | `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439237) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50643439237/artifacts/17373546153) |
 | `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439299) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50643439299/artifacts/17372214056) |
 | `main` | [`a970117e`](https://github.com/7sarus/PGRazor/actions/runs/50533759411) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 20:07 UTC (01:37 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50533759411/artifacts/17328103237) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029764) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50508029764/artifacts/17317019807) |
 | `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029407) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50508029407/artifacts/17317198908) |
 | `pr/walk-via-roads` | [`061f1fae`](https://github.com/7sarus/PGRazor/actions/runs/50507625227) | fix(walk): continue ladder and report no-road-route on rejected snaps | ✅ Success | 2026-12-19 15:54 UTC (21:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50507625227/artifacts/17317354230) |
-| `pr/shundo-exact-iv` | [`6abe615a`](https://github.com/7sarus/PGRazor/actions/runs/50504944174) | Merge upstream/main and address PR #73 review comments | ✅ Success | 2026-12-19 15:28 UTC (20:58 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50504944174/artifacts/17316143365) |
 
 ## Repository layout
 
