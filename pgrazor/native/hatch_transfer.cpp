@@ -122,6 +122,8 @@ std::string kept_label(int code,uint32_t keep_iv){
   case 12:return "event";case 13:return "background";case 14:return "XXS";case 15:return "XXL";
   case 19:return "0% IV";case 20:return "costume";case 21:return "shadow";case 22:return "Dynamax";case 23:return "Gigantamax";
   case 24:return "raid";case 25:return "research";
+  case 27:{char pat[16]{};if(pgr_transfer_keep_custom_format(keep_iv,pat,sizeof(pat)))return std::string("IV ")+pat;return "custom IV";}
+  case 28:return "unverified form";
   default:return "could not be checked ("+std::to_string(code)+")";
  }
 }
