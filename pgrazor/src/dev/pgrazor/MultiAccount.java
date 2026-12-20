@@ -224,7 +224,7 @@ public final class MultiAccount {
             if (running) throw new IllegalStateException("A multi-account run is already going.");
             kind = k; home = cur; settings = write(prefs); ids.clear(); ids.addAll(order); results.clear();
             if (kind == Kind.RAID) {
-                raidStarted = System.currentTimeMillis();
+                raidStarted = Math.max(System.currentTimeMillis(), raidStarted + 1);
                 raidAccounts = order.size();
                 openRaidLog();
             }
