@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439237) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50643439237/artifacts/17373546153) |
 | `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439299) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50643439299/artifacts/17372214056) |
 | `main` | [`a970117e`](https://github.com/7sarus/PGRazor/actions/runs/50533759411) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 20:07 UTC (01:37 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50533759411/artifacts/17328103237) |
 | `main` | [`a970117e`](https://github.com/7sarus/PGRazor/actions/runs/50533759338) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 20:07 UTC (01:37 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50533759338/artifacts/17328635992) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029407) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50508029407/artifacts/17317198908) |
 | `pr/walk-via-roads` | [`061f1fae`](https://github.com/7sarus/PGRazor/actions/runs/50507625227) | fix(walk): continue ladder and report no-road-route on rejected snaps | ✅ Success | 2026-12-19 15:54 UTC (21:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50507625227/artifacts/17317354230) |
 | `pr/shundo-exact-iv` | [`6abe615a`](https://github.com/7sarus/PGRazor/actions/runs/50504944174) | Merge upstream/main and address PR #73 review comments | ✅ Success | 2026-12-19 15:28 UTC (20:58 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50504944174/artifacts/17316143365) |
-| `pr/walk-via-roads` | [`c2296c79`](https://github.com/7sarus/PGRazor/actions/runs/50501426573) | refactor(walk): remove unused RouteFailure fields and RoadRouter constructors | ✅ Success | 2026-12-19 14:53 UTC (20:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50501426573/artifacts/17315331403) |
 
 ## Repository layout
 
