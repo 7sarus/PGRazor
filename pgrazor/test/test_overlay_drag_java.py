@@ -62,7 +62,6 @@ public class View {
  public boolean postDelayed(Runnable r, long d){delayed = r; delayedDelay = d; return true;}
  public boolean removeCallbacks(Runnable r){if(delayed == r) delayed = null; return true;}
  public void fireDelayed(){Runnable r = delayed; delayed = null; if(r != null) r.run();}
- public void getLocationOnScreen(int[] xy){xy[0] = (int)x; xy[1] = (int)y;}
  public void addOnLayoutChangeListener(OnLayoutChangeListener l){}
  public void removeOnLayoutChangeListener(OnLayoutChangeListener l){}
  public void setPressed(boolean p){pressed = p;}
@@ -83,7 +82,6 @@ public class View {
 }""",
     "android/view/ViewGroup.java": "package android.view; import android.content.Context; public class ViewGroup extends View { public static class LayoutParams {} public ViewGroup(Context ctx){super(ctx);} public void requestDisallowInterceptTouchEvent(boolean d){} }",
     "dev/pgrazor/AccountProfiles.java": "package dev.pgrazor; import android.content.*; public class AccountProfiles { public static SharedPreferences preferences(Context c, String n){return new SharedPreferences();} }",
-    "dev/pgrazor/Control.java": "package dev.pgrazor; public class Control { public static void event(String k, String d){} }",
     "dev/pgrazor/UiViewport.java": "package dev.pgrazor; import android.graphics.Rect; import android.view.View; public class UiViewport { public static Rect bounds(View v){return new Rect(0,0,v.getWidth(),v.getHeight());} }",
 }
 

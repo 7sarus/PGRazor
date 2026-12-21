@@ -194,8 +194,7 @@ public final class Pad {
         panelView.setOnApplyWindowInsetsListener((view,insets) -> {settings.applyInsets(insets);return insets;});
         panelView.requestApplyInsets();
 
-
-        vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{toggleVgpPokestopsOnly();return true;});
+        vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{cycleVgpMode();return true;});
         vgpActivity=text("Autopilot",12,ink());vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams vgpLayout=new FrameLayout.LayoutParams(dp(220),-2,Gravity.TOP|Gravity.LEFT);overlays.addView(vgpActivity,vgpLayout);vgpActivity.setVisibility(View.GONE);
         buddyEmotionStatus=text("EP: waiting",12,ink());buddyEmotionStatus.setPadding(dp(10),dp(6),dp(10),dp(6));buddyEmotionStatus.setMaxLines(3);
@@ -391,7 +390,7 @@ public final class Pad {
             if(b==null||b.getWidth()<=0||b.getHeight()<=0)return;
             float ratio=Math.min(box/b.getWidth(),box/b.getHeight()),w=b.getWidth()*ratio,h=b.getHeight()*ratio;
             dst.set(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f);canvas.drawBitmap(b,null,dst,live?art:gray);}
-        protected void onDraw(Canvas canvas){super.onDraw(canvas);boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly();canvas.save();canvas.scale(getWidth()/54f,getHeight()/54f);
+        protected void onDraw(Canvas canvas){super.onDraw(canvas);boolean on=Control.vgpEnabled();canvas.save();canvas.scale(getWidth()/54f,getHeight()/54f);
             paint.setStyle(Paint.Style.FILL);paint.setColor(surface());canvas.drawRoundRect(1,1,53,53,13,13,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.2f);paint.setColor(on?accent():Theme.border());canvas.drawRoundRect(1,1,53,53,13,13,paint);
             Bitmap icon=on?connected:disconnected;
@@ -404,7 +403,9 @@ public final class Pad {
             else if(icon!=null&&icon.getWidth()>0&&icon.getHeight()>0){float box=30f,ratio=Math.min(box/icon.getWidth(),box/icon.getHeight()),w=icon.getWidth()*ratio,h=icon.getHeight()*ratio;dst.set(27-w/2f,20-h/2f,27+w/2f,20+h/2f);canvas.drawBitmap(icon,null,dst,art);}
             else{paint.setColor(on?Theme.success():Theme.faint());canvas.drawCircle(27,19,12,paint);paint.setColor(surface());paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.5f);canvas.drawArc(19,11,35,27,-55,290,false,paint);canvas.drawLine(27,7,27,19,paint);}
             if(on&&(wanted&Control.VGP_POWER_SPOTS)!=0)maxParticle(canvas,45,9,(running&Control.VGP_POWER_SPOTS)!=0);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(on?accent():Theme.faint());paint.setTextSize(9.5f);paint.setTypeface(Theme.mono());paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(stops?(on?"STOPS":"OFF·S"):(on?"ON":"OFF"),27,49,paint);
+            int mode=wanted&3;
+            String label=mode==1?(on?"MONS":"OFF·M"):mode==2?(on?"STOPS":"OFF·S"):(on?"ON":"OFF");
+            paint.setStyle(Paint.Style.FILL);paint.setColor(on?accent():Theme.faint());paint.setTextSize(9.5f);paint.setTypeface(Theme.mono());paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(label,27,49,paint);
             canvas.restore();}
         // A four-pointed Max Particle sparkle on a surface disc.
         private void maxParticle(Canvas canvas,float cx,float cy,boolean live){
@@ -577,36 +578,16 @@ public final class Pad {
         if(shundoOverlay!=null){shundoOverlay.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
         if(nearbyOverlay!=null){nearbyOverlay.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
         if(gymAutomationStatus!=null){gymAutomationStatus.setVisibility(gymFeedOverlay.getVisibility());setTextIfChanged(gymAutomationStatus,GymAutomationSettings.overlayStatus());}
-        boolean vgpVisible=Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing());
-        if(!vgpVisible){
-            if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.GONE)vgpToggle.setVisibility(View.GONE);
-            if(vgpActivity!=null&&vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
-        }else{
-            boolean on=Control.vgpEnabled(),stops=Control.vgpPokestopsOnly(),showStatus=Control.vgpStatusOverlay()||Control.vgpStatusNeedsAttention();String status=Control.vgpStatus();
-            int wanted=Control.vgpOptionsSetting()&Control.VGP_LANES,running=on?Control.vgpRunningLanes():0;
-            int look=(on?1:0)|(Theme.dark()?2:0)|(stops?4:0)|(wanted<<3)|(running<<7);
-            boolean statusChanged=look!=vgpToggleLook||!android.text.TextUtils.equals(lastVgpStatus,status);
-            if(vgpToggle!=null&&vgpToggle.getVisibility()!=View.VISIBLE)vgpToggle.setVisibility(View.VISIBLE);
-            if(statusChanged){
-                lastVgpStatus=status;
-                if(vgpToggle!=null)setDescriptionIfChanged(vgpToggle,"Autopilot "+(on?"on":"off")+" ("+(stops?"PokéStops only":"Pokémon and PokéStops")+"); tap to turn "+(on?"off":"on")+", long press to switch mode. "+status+powerSpotsDescription());
-            }
-            if(vgpToggle!=null&&look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.wanted=wanted;vgpToggle.running=running;vgpToggle.invalidate();}
-            if(vgpActivity!=null){
-                if(!showStatus){
-                    if(vgpActivity.getVisibility()!=View.GONE)vgpActivity.setVisibility(View.GONE);
-                }else{
-                    boolean becameVisible=vgpActivity.getVisibility()!=View.VISIBLE;
-                    if(becameVisible)vgpActivity.setVisibility(View.VISIBLE);
-                    if(statusChanged||becameVisible)setTextIfChanged(vgpActivity,"Autopilot"+(stops?" (Stops)":"")+"  |  "+status);
-                }
-            }
-        }
+        if(vgpToggle!=null){vgpToggle.setVisibility(Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);
+            int wanted=Control.vgpOptionsSetting()&Control.VGP_LANES,running=Control.vgpEnabled()?Control.vgpRunningLanes():0;
+            setDescriptionIfChanged(vgpToggle,"Autopilot "+(Control.vgpEnabled()?"on":"off")+" ("+vgpModeLabel(wanted&3)+"); tap to turn "+(Control.vgpEnabled()?"off":"on")+", long press to cycle mode. "+Control.vgpStatus()+powerSpotsDescription());
+            int look=(Control.vgpEnabled()?1:0)|(Theme.dark()?2:0)|(wanted<<2)|(running<<6);if(look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.wanted=wanted;vgpToggle.running=running;vgpToggle.invalidate();}}
 
         // Pair the status line with the toggle so the cooldown shutoff reason is visible even when VGP is off.
         if(buddyEmotionStatus!=null){buddyEmotionStatus.setVisibility(BuddyEmotionSettings.overlayEnabled()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(buddyEmotionStatus,BuddyEmotionSettings.status());}
         if(catchChance!=null){catchChance.setVisibility(CatchChance.visible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(catchChance,CatchChance.text());}
         if(automationStatus!=null){automationStatus.setVisibility((MultiAccount.overlayVisible()||Trade.overlayVisible()||OneShotAutomation.overlayVisible()||EzDailies.running()||AutoRaid.running()||AutoRocket.running()||AutoMax.running()||AutoGym.running()||StampRally.running())&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(automationStatus,MultiAccount.overlayVisible()?MultiAccount.overlayStatus():Trade.overlayVisible()?"Trade | "+Trade.overlayStatus():EzDailies.running()?"Dailies | "+EzDailies.status():AutoRaid.running()?"Auto-Raid | "+AutoRaid.status():AutoRocket.running()?"Auto Rocket | "+AutoRocket.status():AutoMax.running()?"Auto Max | "+AutoMax.status():AutoGym.running()?"Auto Gym | "+AutoGym.status():StampRally.running()?"PokéStop Tour | "+StampRally.status():OneShotAutomation.overlayStatus());}
+        if(vgpActivity!=null){boolean showStatus=Control.vgpOverlayVisible()&&(Control.vgpStatusOverlay()||Control.vgpStatusNeedsAttention())&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing());if(vgpActivity.getVisibility()!=(showStatus?View.VISIBLE:View.GONE))vgpActivity.setVisibility(showStatus?View.VISIBLE:View.GONE);if(showStatus){int mode=Control.vgpOptionsSetting()&3;setTextIfChanged(vgpActivity,"Autopilot"+(mode==1?" (Pokémon)":mode==2?" (Stops)":"")+"  |  "+Control.vgpStatus());}}
         if(mapCatchBadge!=null)mapCatchBadge.refresh(!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())&&!Control.catchScreenVisible());
         if(vgpMarker!=null){boolean show=Control.vgpTargetVisible()&&!settings.isVisible();vgpMarker.setVisibility(show?View.VISIBLE:View.GONE);if(show){vgpMarker.setX(Control.vgpTargetX()*parent.getWidth()-dp(19)*vgpMarker.getScaleX());vgpMarker.setY(Control.vgpTargetY()*parent.getHeight()-dp(36)-dp(46)*vgpMarker.getScaleY());vgpMarker.invalidate();}}
         if(transferToggle!=null){transferToggle.setVisibility(Control.transferOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setDescriptionIfChanged(transferToggle,transferToggleDescription());
@@ -629,7 +610,6 @@ public final class Pad {
     }
     // The toggles' drawn state; they are redrawn only when it changes, not on every 100 ms tick.
     private int vgpToggleLook=-1,transferToggleLook=-1;
-    private String lastVgpStatus;
     private static void setDescriptionIfChanged(View view,CharSequence value){
         if(!android.text.TextUtils.equals(view.getContentDescription(),value))view.setContentDescription(value);
     }
@@ -929,6 +909,8 @@ public final class Pad {
         if (Looper.myLooper() == Looper.getMainLooper()) clear.run();
         else MAIN_HANDLER.post(clear);
     }
+    private static String vgpModeLabel(int mode){return mode==1?"Pokémon only":mode==2?"PokéStops only":"Pokémon & PokéStops";}
+    private void cycleVgpMode(){int mode=Control.cycleVgpMode();showStickBanner("Autopilot: "+vgpModeLabel(mode));refresh();}
     private boolean quickWalk(double latitude,double longitude) {
         if(!Control.canEnable()){Toast.makeText(activity,"Location adapter is not ready",Toast.LENGTH_SHORT).show();return false;}
         try {

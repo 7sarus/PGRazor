@@ -251,14 +251,13 @@ export const featureGuides = [
       'Tap the Autopilot button on the map to start or stop it; its status shows underneath.',
     ],
     notes: [
-
+      'Unreleased: long-press the Autopilot button on the map for about a second to switch modes, and keep holding to step every second through Pokémon and PokéStops, Pokémon only, and PokéStops only. Power Spot collection stays unchanged.',
       'Autopilot starts off and stops when the app leaves the foreground. A manual wild encounter pauses it.',
       'It attempts loaded, visible wild Pokémon plus Pokémon attracted by your incense; the game still decides encounter eligibility and a declined encounter is skipped.',
       'Stop on cooldown (estimated) switches it off for the estimated wait. Auto on/off triggers hold it off once your encounters, catches or PokéStops spun over the last hour, 24 hours or 7 days reach a number you set, and let it run again when they drop.',
       'Optional Auto-spin Gym discs spins loaded gyms of any team within 80 m, checking bag space and each disc cooldown.',
 
       'Unreleased: turn off Autopilot status overlay (Settings > Go Plus, Stops & Items > Autopilot) to hide the status label under the Autopilot button; it still appears while Autopilot+ is paused, for example by a cooldown.',
-      'Unreleased: long-press the Autopilot overlay icon to switch between PokéStops only and both Pokémon and PokéStops; tapping still turns Autopilot on or off. The icon shows STOPS or OFF·S and the status line adds (Stops) while PokéStops-only mode is active.',
 
       'Premium rules take priority over candy rules. Empty selected stock falls back to available regular balls or skips the berry; Master Balls are never used.',
       'Turn off Autopilot status to hide the label under the button; it still appears while Autopilot is paused, for example by a cooldown.',

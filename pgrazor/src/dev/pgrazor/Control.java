@@ -286,6 +286,8 @@ public final class Control {
     public static void setVgpOptions(int value){vgpOptions=value&15;saveSettings();}
     /** Toggle between PokéStops-only and Pokémon + PokéStops while keeping notification options intact. */
     public static boolean toggleVgpPokestopsOnly(){int opts=vgpOptions,next=(opts&3)==2?(opts|3):((opts&~1)|2);setVgpOptions(next);return (next&3)==2;}
+    /** Cycle Pokémon & PokéStops (3) -> Pokémon only (1) -> PokéStops only (2) -> 3, keeping Power Spot and notification bits. */
+    public static int cycleVgpMode(){int opts=vgpOptions,cur=opts&3,nextMode=cur==3?1:cur==1?2:3;setVgpOptions((opts&~3)|nextMode);return nextMode;}
     public static void setVgpReady(boolean ready,String status){vgpReady=ready;vgp.setStatus(status);}
     public static void setVgpStatus(String status){vgp.setStatus(status);}
     /** True while VGP+ is refused, paused or held for a reason the player needs to see. */
