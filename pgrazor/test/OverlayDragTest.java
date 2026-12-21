@@ -74,6 +74,7 @@ public final class OverlayDragTest {
         drag.onTouch(handle, event(MotionEvent.ACTION_DOWN, 160, 260));
         drag.hold();
         check(handle.delayed == null, "hold clears timer");
+        drag.cancelResize();
 
         // 5. Multi-touch pointer down cancels long-press timer and suppresses click on up.
         drag.onTouch(handle, event(MotionEvent.ACTION_DOWN, 160, 260));

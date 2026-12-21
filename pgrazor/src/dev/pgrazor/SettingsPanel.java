@@ -34,6 +34,7 @@ final class SettingsPanel {
         void openMap();
         /** Open the coordinates & speed editor (tied to engine/joystick state Pad owns). */
         void editLocation();
+        void overlayPositions();
     }
 
     private final Activity activity;
@@ -1083,6 +1084,8 @@ final class SettingsPanel {
         uiScale=button("UI scale: "+Control.uiScalePercent()+"%");look.addView(uiScale);
         uiScale.setOnClickListener(v->{final int[] values={100,75,50,25};String[] labels={"100%","75%","50%","25%"};int selected=0;for(int i=0;i<values.length;i++)if(values[i]==Control.uiScalePercent())selected=i;
             new AlertDialog.Builder(dialogContext()).setTitle("Overlay scale").setSingleChoiceItems(labels,selected,(dialog,which)->{host.releaseJoystick(true);Control.setUiScalePercent(values[which]);host.refresh();dialog.dismiss();}).setNegativeButton("Cancel",null).show();});
+        Button positions=button("Overlay positions");look.addView(positions);
+        positions.setOnClickListener(v->host.overlayPositions());
         skipCutscenesSwitch = switchRow(look, "Skip cutscenes"); skipCutscenesSwitch.setChecked(Control.skipCutscenes());
         skipCutscenesSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.skipCutscenes())return; Control.setSkipCutscenes(checked); });
         cutsceneStatus = caption(look, "");  // shown only when the native module reports an error
@@ -1102,7 +1105,7 @@ final class SettingsPanel {
         batteryFpsSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryFps20())Control.setBatteryFps20(checked); });
         batteryQualitySwitch = switchRow(battery, "Minimal graphics"); batteryQualitySwitch.setChecked(Control.batteryLowQuality());
         batteryQualitySwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryLowQuality())Control.setBatteryLowQuality(checked); });
-        caption(battery, "No shadows, fog, buildings, roads, sky or effects, and a short view distance. Lure effects stay.");
+        caption(battery, "Hides shadows, fog, buildings, roads, water, sky and most effects. Keeps lure effects and normal view distance.");
         batteryMinimalMapSwitch = switchRow(battery, "Minimal map"); batteryMinimalMapSwitch.setChecked(Control.batteryMinimalMap());
         batteryMinimalMapSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked!=Control.batteryMinimalMap())Control.setBatteryMinimalMap(checked); });
         caption(battery, "Hides roads, 3D buildings, water, parks and map props while keeping ground, PokéStops, Gyms and spawns.");

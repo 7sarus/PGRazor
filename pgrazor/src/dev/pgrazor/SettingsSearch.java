@@ -245,7 +245,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Show EP overlay", "Show the buddy excitement status overlay.");
         put(DESCRIPTIONS, "Feeding priority", "Choose the berry order used by the buddy engine.");
         put(DESCRIPTIONS, "Reserve per berry", "Keep this many of each berry before feeding.");
-        put(DESCRIPTIONS, "Shiny Sniper", "Teleport to spawns and catch the shiny ones.");
+        put(DESCRIPTIONS, "Shiny Sniper", "Walk or teleport to spawns and catch the shiny ones.");
         put(DESCRIPTIONS, "Shiny Scanner (Experimental)", "Check nearby wild Pokémon for shinies without catching.");
         put(DESCRIPTIONS, "Research", "Auto-claim, delete and catch field research.");
         put(DESCRIPTIONS, "Halloween 2026", "Event preferences for Halloween 2026.");
@@ -259,7 +259,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Replacement name", "Custom 1 to 24 letter or digit name shown when Conceal username is on.");
         put(DESCRIPTIONS, "Lower resolution", "Draw the map and Pokémon at half resolution.");
         put(DESCRIPTIONS, "Limit to 20 FPS", "Cap the game at 20 frames per second.");
-        put(DESCRIPTIONS, "Minimal graphics", "No shadows, fog, buildings, roads, sky or effects, and a short view.");
+        put(DESCRIPTIONS, "Minimal graphics", "Hides scenery and sky while keeping normal view distance.");
         put(DESCRIPTIONS, "Minimal map", "Hide roads, 3D buildings, water, parks and map props for lighter graphics and memory load.");
         put(DESCRIPTIONS, "Hide the 3D world", "Menus only. For unattended runs.");
         put(DESCRIPTIONS, "Accounts", "Switch, add or manage game accounts.");
@@ -336,12 +336,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Run log / export", "log txt diagnostics export");
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
         put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
-
-
-        put(SYNONYMS, "Shiny Sniper", "shiny sniper shundo teleport non-shiny zorua species background");
-
+        put(SYNONYMS, "Shiny Sniper", "shiny sniper shundo teleport walk to each pokémon walking non-shiny zorua species background exact iv");
         put(SYNONYMS, "Instant map loading", "instant loading map refresh spawns fetch throttle fast");
-
-
     }
 }

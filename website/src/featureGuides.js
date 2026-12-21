@@ -415,13 +415,14 @@ export const featureGuides = [
     title: 'Shiny Sniper (experimental)',
     category: 'Automation',
     summary:
-      'Teleport to reported high-IV Pokémon, check each for shiny, and catch a shiny once your cooldown allows.',
+      'Walk or teleport to reported high-IV Pokémon, check each for shiny, and catch a shiny once your cooldown allows.',
     where: 'Settings > Automation > Shiny Sniper, or Quick Menu > Automation.',
     steps: [
       'Read the warning first: constant teleporting and remote catching raise the risk of an account warning or ban. Use an alt account, not your main.',
       'Open Automation and choose Shiny Sniper.',
       'Under Sources, pick where sightings come from: the PGRazor feed, LivePokeMap with your own sign-in, or PoGoCoordinates, which is slower.',
-      'Set Min IV, and optionally limit it with Shiny Sniper species and Max distance from start. Adjust Time between teleports, LivePokeMap refresh, and Extra wait after cooldown (2 minutes by default).',
+      'Set Min IV, and optionally limit it with Shiny Sniper species and Max distance from start. Adjust LivePokeMap refresh and Extra wait after cooldown (2 minutes by default).',
+      'Turn on Walk to each Pokémon to use your selected speed. The sniper skips targets it expects to miss and checks each one on arrival. Leave it off to use Time between teleports.',
       'Optionally turn on Catch non-shiny too (needed for Zorua) to catch every match, or Backgrounds only to catch only shinies with a location or special background.',
       'Tap Start Shiny Sniper. Its card on the map shows progress; tap the moon button to black out the screen and save battery, and tap the screen to bring the game back. Tap Stop Shiny Sniper to end it.',
     ],
@@ -429,7 +430,7 @@ export const featureGuides = [
       'A shiny is held in its encounter until your cooldown estimate plus the extra wait ends, then caught.',
       'With a max distance set, the feed counts show only Pokémon within it.',
       'Autopilot pauses while it runs, and it will not start during Auto-Raid.',
-      'It waits for the account and game to be ready before teleporting and shows what it is waiting for.',
+      'It waits for the account and game to be ready before moving and shows what it is waiting for.',
       'If the map stops loading Pokémon or the game stops following teleports, it stops and asks you to restart Pokémon GO.',
       'Sightings are remote reports and can be gone by the time you arrive.',
     ],
@@ -554,6 +555,7 @@ export const featureGuides = [
       'Find a matching raid nearby, travel to it, wait for enough players, battle, and attempt the bonus catch.',
     where: 'Settings > Automation > One-shot tasks > Auto-Raid, Settings > Battles > Raids > Auto-Raid, or Quick Menu > Automation > Auto-Raid.',
     steps: [
+      "Unreleased: Auto-Raid reuses the cached ScrapedDuck lineup when the server reports no changes.",
       'Open Automation and choose Auto-Raid.',
       'Set Raid tiers and Raid bosses to join. Leave both empty to accept any tier and any boss.',
       'Set Maximum raids, Minimum players in lobby, and Lobby wait, and choose Travel to raids: Teleport or Walk.',
@@ -641,7 +643,7 @@ export const featureGuides = [
     steps: [
       'Open Settings > Display & Performance and find the Battery usage group.',
       'Turn on Lower resolution to draw the map and Pokémon at half resolution. Menus and text stay sharp.',
-      'Turn on Limit to 20 FPS, or Minimal graphics to switch off shadows, fog, water reflections, encounter grass, HDR and anti-aliasing, and to hide map buildings, roads, water, the sky and effects with a shorter view distance.',
+      'Turn on Limit to 20 FPS, or use Minimal graphics to disable shadows, fog, water reflections, encounter grass, HDR and anti-aliasing. Minimal graphics hides buildings, roads, water, sky and most effects while keeping lure effects and normal view distance.',
       'Hide the 3D world stops drawing the map entirely and leaves only menus, for unattended runs.',
       'In Settings > Location & Map > Cooldown & time, turn on Show local time for a draggable clock showing the time at your spoofed location.',
     ],
@@ -694,6 +696,10 @@ export const featureGuides = [
       'Browse remote sightings from LivePokeMap (your own paid subscription) or PoGoCoordinates (Discord sign-in or guest).',
     where: 'Quick Menu > Feeds.',
     steps: [
+      "Unreleased: Reopen PoGoCoordinates to refresh the filter choices for bosses, tasks and rewards.",
+      "Unreleased: A missing despawn time stays unknown. Starting another search drops sightings with no known expiry.",
+      "Unreleased: Live feed refreshes stay between five seconds and ten minutes, with a fallback when the interval is missing.",
+      "Unreleased: The sniper stops waiting if a submitted catch never returns a result.",
       'Open Feeds and choose LivePokeMap or PoGoCoordinates. Each service keeps its own sign-in.',
       'LivePokeMap: subscribe separately, sign in with your own account, and browse remote Pokémon, stops, gyms, raids, and stations around you. Open Filters to set species, IV/level ranges, size, always-show exceptions, PvP ranks, and shiny/background controls; presets are saved locally. PvP only lists just Pokémon within your max rank in the leagues you tick, ignoring the IV, level, and size filters.',
       'PoGoCoordinates: sign in with Discord for higher result limits, or continue as a guest, then search Pokémon, raids, quests, weather, Rocket, and power spots by IV, level, PvP rank, and more.',
@@ -731,6 +737,7 @@ export const featureGuides = [
       'Light/dark themes, overlay scaling, a parent-off gating behavior for dependent controls, and JSON export/import.',
     where: 'Settings > Display & Performance > Interface (Dark theme, UI scale) and Quick menu entries, and Settings > Accounts & Backup > Account & data > Export / import settings.',
     steps: [
+      "Unreleased: Use Overlay positions in Settings to move a panel back on screen or reset its placement.",
       'Turn Dark theme on or off in Settings > Display & Performance > Interface, or tap the theme icon in the Settings home header, to switch the whole interface between light and dark.',
       'In the same group, set UI scale to 100%, 75%, 50%, or 25% to resize the launcher, quick menu, joystick, timer, and overlays.',
       'Under Display & Performance > Quick menu entries, show or hide any of the 15 Quick Menu entries. It changes visibility only, never a feature’s on/off state, and Settings always stays available. Choices are saved per account and included in settings backups.',

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### New features
+
+- **Shiny Sniper** can walk to each target at your selected speed. Turn on **Walk to each Pokémon** to skip targets you can't reach in time and check each one on arrival. Teleporting remains the default.
+
+## v0.3.28
+
+[Full release notes](docs/releases/v0.3.28.md)
+
+### Improvements & fixes
+
+- Minimal graphics keeps the normal map view distance while hiding the sky and scenery.
+- Auto-Raid reuses the saved boss lineup when ScrapedDuck confirms it is unchanged.
+- Reopening PoGoCoordinates refreshes the boss, task and reward filter choices.
+- PoGoCoordinates leaves missing despawn times unknown and drops those sightings on the next search.
+- Live feeds keep server-supplied refresh intervals between 5 seconds and 10 minutes.
+- Shiny Sniper stops and asks you to check the game if a submitted catch has no result after three minutes.
+- Floating panels stay within reach after resizing or rotating. Use Overlay positions in Settings to reset a moved panel.
+
+### Contributors
+
+- Thanks to [@Uppala-mahesh](https://github.com/Uppala-mahesh) for Auto-Raid lineup caching ([#84](https://github.com/jpitty03/PGRazor/pull/84)), PoGoCoordinates filter and despawn fixes ([#85](https://github.com/jpitty03/PGRazor/pull/85), [#86](https://github.com/jpitty03/PGRazor/pull/86)), live feed refresh limits ([#87](https://github.com/jpitty03/PGRazor/pull/87)), the Shiny Sniper timeout ([#88](https://github.com/jpitty03/PGRazor/pull/88)) and floating panel positioning ([#90](https://github.com/jpitty03/PGRazor/pull/90)).
+
 ## v0.3.27
 
 [Full release notes](docs/releases/v0.3.27.md)
