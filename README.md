@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `pr/exempt-appraisal-from-cutscene` | [`452a3848`](https://github.com/7sarus/PGRazor/actions/runs/50857039626) | fix: release appraisal handle when inactive | ✅ Success | 2026-12-21 17:22 UTC (22:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50857039626/artifacts/17463330013) |
 | `pr/exempt-appraisal-from-cutscene` | [`75b7035b`](https://github.com/7sarus/PGRazor/actions/runs/50840241917) | Skip cutscenes: document Appraisal fix in Unreleased changelog | ✅ Success | 2026-12-21 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50840241917/artifacts/17454737084) |
 | `pr/vgp-overlay-long-press` | [`2097b1b1`](https://github.com/7sarus/PGRazor/actions/runs/50786374018) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 11:03 UTC (16:33 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50786374018/artifacts/17431803782) |
 | `pr/vgp-overlay-long-press` | [`e45dc5a9`](https://github.com/7sarus/PGRazor/actions/runs/50784637505) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 10:53 UTC (16:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50784637505/artifacts/17430642513) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`9e9ee597`](https://github.com/7sarus/PGRazor/actions/runs/50658652453) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 17:45 UTC (23:15 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50658652453/artifacts/17379815759) |
 | `main` | [`9e9ee597`](https://github.com/7sarus/PGRazor/actions/runs/50658652383) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 17:45 UTC (23:15 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50658652383/artifacts/17379566391) |
 | `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439237) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50643439237/artifacts/17373546153) |
-| `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439299) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50643439299/artifacts/17372214056) |
 
 ## Repository layout
 
