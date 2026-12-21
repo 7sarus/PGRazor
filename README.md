@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `pr/vgp-overlay-long-press` | [`ab7fb690`](https://github.com/7sarus/PGRazor/actions/runs/50778365493) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 10:15 UTC (15:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50778365493/artifacts/17428023684) |
 | `main` | [`9e9ee597`](https://github.com/7sarus/PGRazor/actions/runs/50658652453) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 17:45 UTC (23:15 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50658652453/artifacts/17379815759) |
 | `main` | [`9e9ee597`](https://github.com/7sarus/PGRazor/actions/runs/50658652383) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 17:45 UTC (23:15 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50658652383/artifacts/17379566391) |
 | `main` | [`11163c13`](https://github.com/7sarus/PGRazor/actions/runs/50643439237) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-20 15:23 UTC (20:53 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50643439237/artifacts/17373546153) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`a970117e`](https://github.com/7sarus/PGRazor/actions/runs/50533759411) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 20:07 UTC (01:37 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50533759411/artifacts/17328103237) |
 | `main` | [`a970117e`](https://github.com/7sarus/PGRazor/actions/runs/50533759338) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 20:07 UTC (01:37 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50533759338/artifacts/17328635992) |
 | `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029764) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/50508029764/artifacts/17317019807) |
-| `main` | [`23fadd4a`](https://github.com/7sarus/PGRazor/actions/runs/50508029407) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-19 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50508029407/artifacts/17317198908) |
 
 ## Repository layout
 
