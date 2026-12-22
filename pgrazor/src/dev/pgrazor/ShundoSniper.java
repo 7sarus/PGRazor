@@ -370,6 +370,9 @@ public final class ShundoSniper {
         Control.saveSettings();
         Control.event("shundo-sniper", "backgrounds only " + (on ? "ON" : "OFF"));
     }
+    static boolean runningOrPending() {
+        synchronized (LOCK) { return enabled || resumeAt != 0; }
+    }
     private static void pass() { passed.addLast(target); while (passed.size() > MAX_TRIED_PLACES) passed.removeFirst(); }
     private static void offerPassed() {
         for (Target t : passed) {
@@ -540,11 +543,12 @@ public final class ShundoSniper {
 
     private static void tick() {
         try {
-            if (!enabled) return;
+            synchronized (LOCK) { if (!enabled) return; }
             long now = System.currentTimeMillis();
             if (!checkReadiness()) return;
             double lat = Control.currentLatitude(), lon = Control.currentLongitude();
             synchronized (LOCK) {
+                if (!enabled) return;
                 // The start delay counts from when the map is ready, not from the tap.
                 if (!CooldownState.valid(startLat, startLon) && CooldownState.valid(lat, lon)) { startLat = lat; startLon = lon; startAt = now + START_DELAY_MS; }
                 if (destination != null) {
@@ -570,6 +574,7 @@ public final class ShundoSniper {
                 // The user's minimum time between teleports, counted from the last one, and the start delay.
                 long wait;
                 synchronized (LOCK) {
+                    if (!enabled) return;
                     wait = (walkToTargets ? startAt : Math.max(lastTeleport + gapSeconds * 1000L, startAt)) - now;
                     if (wait > 0) {
                         double[] km = {0};
@@ -879,11 +884,12 @@ public final class ShundoSniper {
         try {
             double[] ll = client.revealOne(t.encounter, t.revealCode);
             synchronized (LOCK) {
+                if (client != pogo || candidates.get(t.encounter) != t) return;
                 if (ll != null && ll.length == 2 && CooldownState.valid(ll[0], ll[1])) { t.lat = ll[0]; t.lon = ll[1]; }
                 else candidates.remove(t.encounter);
             }
         } catch (Exception e) {
-            synchronized (LOCK) { candidates.remove(t.encounter); }
+            synchronized (LOCK) { if (client != pogo) return; candidates.remove(t.encounter); }
             logPogoNote("PoGoCoordinates: couldn't reveal a location");
         }
     }
@@ -892,8 +898,8 @@ public final class ShundoSniper {
     static void toggle(Activity activity) { setEnabled(activity, !enabled); }
     static boolean overlayShown() { return overlayShown; }
     /** The card's close button: stops the sniper if it is running and hides the card. */
-    static void closeOverlay(Activity activity) { if (enabled) setEnabled(activity, false); overlayShown = false; }
-    /** One line for the card: the spawn being checked (and for how long), a held shiny, or the idle state. */
+    static void closeOverlay(Activity activity) { if (runningOrPending()) setEnabled(activity, false); overlayShown = false; }
+    /** One line for the card: the spawn being checked (and for how long), a held Pokémon, or the idle state. */
     static String overlayStep() {
         synchronized (LOCK) {
             if (!enabled) return resumeAt != 0 || status.startsWith("Stopped") ? status : "Stopped";
@@ -941,7 +947,6 @@ public final class ShundoSniper {
         warning.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         warning.setPadding(0, 0, 0, pad / 2);
         body.addView(warning);
-
         // Source: PoGoCoordinates only; its own sign-in is under Feeds. No PGRazor Discord sign-in needed.
         TextView source = new TextView(ui); source.setText("Source: PoGoCoordinates only (sign in under Feeds if asked)."); body.addView(source);
         android.widget.Button on = new android.widget.Button(ui); on.setAllCaps(false); on.setText(startLabel()); body.addView(on);
