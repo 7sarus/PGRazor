@@ -77,8 +77,8 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560145) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-22 19:53 UTC (01:23 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51154560145/artifacts/17589480688) |
 | `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560057) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-22 19:53 UTC (01:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51154560057/artifacts/17586863874) |
-| `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560145) | Merge remote-tracking branch 'origin/main' | ❌ Failure | 2026-12-22 19:53 UTC (01:23 IST) | — |
 | `pr/exempt-appraisal-from-cutscene` | [`452a3848`](https://github.com/7sarus/PGRazor/actions/runs/50857039626) | fix: release appraisal handle when inactive | ✅ Success | 2026-12-21 17:22 UTC (22:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50857039626/artifacts/17463330013) |
 | `pr/exempt-appraisal-from-cutscene` | [`75b7035b`](https://github.com/7sarus/PGRazor/actions/runs/50840241917) | Skip cutscenes: document Appraisal fix in Unreleased changelog | ✅ Success | 2026-12-21 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50840241917/artifacts/17454737084) |
 | `pr/vgp-overlay-long-press` | [`2097b1b1`](https://github.com/7sarus/PGRazor/actions/runs/50786374018) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 11:03 UTC (16:33 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50786374018/artifacts/17431803782) |
