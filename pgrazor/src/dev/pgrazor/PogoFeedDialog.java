@@ -139,7 +139,7 @@ public final class PogoFeedDialog {
         Context ui = Theme.wrap(activity);
         LinearLayout root = new LinearLayout(ui);
         root.setOrientation(LinearLayout.VERTICAL);
-        AlertDialog dialog = new AlertDialog.Builder(ui)
+        AlertDialog dialog = Theme.builder(ui)
             .setTitle(source.title)
             .setView(root)
             .setNegativeButton("Close", null)
@@ -513,7 +513,7 @@ public final class PogoFeedDialog {
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
             noAutofill(input);
             box.addView(input);
-            AlertDialog ask = new AlertDialog.Builder(ui)
+            AlertDialog ask = Theme.builder(ui)
                 .setTitle("Sign in with a token")
                 .setView(box)
                 .setPositiveButton("Use token", null)
@@ -955,7 +955,7 @@ public final class PogoFeedDialog {
                 : "Up to " + formatKm(maxRadiusKm()) + " km around your current location. Global searches worldwide.", 12);
             hint.setPadding(0, dp(8), 0, 0);
             body.addView(hint);
-            AlertDialog d = new AlertDialog.Builder(ui)
+            AlertDialog d = Theme.builder(ui)
                 .setTitle("Search radius")
                 .setView(body)
                 .setPositiveButton("Set", (x, w) -> applyRadiusInput())
@@ -1791,7 +1791,7 @@ public final class PogoFeedDialog {
             actions.addView(walk, new LinearLayout.LayoutParams(0, dp(48), 1));
             actions.addView(teleport, new LinearLayout.LayoutParams(0, dp(48), 1));
             body.addView(actions);
-            AlertDialog detail = new AlertDialog.Builder(ui)
+            AlertDialog detail = Theme.builder(ui)
                 .setTitle(displayName(e))
                 .setView(body)
                 .setNegativeButton("Close", null)
@@ -1837,7 +1837,7 @@ public final class PogoFeedDialog {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(48));
             lp.topMargin = dp(14);
             body.addView(get, lp);
-            AlertDialog detail = new AlertDialog.Builder(ui)
+            AlertDialog detail = Theme.builder(ui)
                 .setTitle(displayName(e))
                 .setView(body)
                 .setNegativeButton("Close", null)

@@ -1,6 +1,6 @@
 # PGRazor (Fork)
 
-This repository is a fork of [PGRazor](https://github.com/jpitty03/PGRazor) by [jpitty03](https://github.com/jpitty03) ([project website](https://jpitty03.github.io/PGRazor/) | [upstream releases](https://github.com/jpitty03/PGRazor/releases)).
+This repository is a fork of [PGRazor](https://github.com/jpitty03/PGRazor) by [jpitty03](https://github.com/jpitty03) ([project website](https://jpitty03.github.io/PGRazor/) | [upstream releases](https://github.com/jpitty03/PGRazor/releases)). Settings persist across restarts, with light and dark themes and optional Acrylic surfaces with background blur.
 
 This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) and its companion installer (`PGRazor-Root.apk`). For the original documentation, non-root APK builds, and `x86_64` emulator support, see [jpitty03/PGRazor](https://github.com/jpitty03/PGRazor).
 
@@ -29,6 +29,10 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 - The Feeds chooser omits `LivePokeMap` and `Hot Raids` and adds **City Maps**. This only describes the chooser; it does not remove other Hot Raids functionality.
 - Shiny Sniper searches `PoGoCoordinates` only (no PGRazor Discord `SniperAccess` gate or shared 100% feed), adds exact `a/d/s` IV filtering, keeps catch-non-shiny/Zorua and backgrounds-only support, and prioritizes Pinap -> Silver Pinap -> Razz berries.
 - Mini window / picture-in-picture is not available from the quick menu.
+
+**Raid premium catch** is off by default under **Settings → Battles → Raids**. In manually opened raids, throws against legendary, mythical and Ultra Beast bosses get an Excellent rating. With Catch berries & overlay on, it uses Golden Razz first, then regular Razz, regardless of your berry priority. If both run out, it throws without a berry. Auto-Raid keeps its own settings.
+
+**Overlay positions** — Use Overlay positions in Settings to move a panel back on screen or reset its placement.
 
 ### Added or customized in this fork
 

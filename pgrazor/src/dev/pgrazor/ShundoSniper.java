@@ -249,6 +249,7 @@ public final class ShundoSniper {
         int count;
         synchronized (LOCK) {
             species.clear(); species.addAll(parseSpecies(value)); count = species.size();
+            pogoNote = "";
             if (count > 0) candidates.values().removeIf(t -> !species.contains(t.dex));
             nextPogo = 0; pogoTurn = 0;
             if (enabled && target == null && destination == null) status = looking();
@@ -263,6 +264,7 @@ public final class ShundoSniper {
             if (minIv == value) { if (after != null) after.run(); return; }
             if (catchNonShiny && value < minIv) offerPassed();
             minIv = value; candidates.clear();
+            pogoNote = "";
             nextPogo = 0; pogoTurn = 0;
             if (enabled && target == null && destination == null) status = looking();
         }
@@ -409,6 +411,7 @@ public final class ShundoSniper {
     // Under LOCK: forget the spawn in progress and every timer, as a fresh start does.
     private static void resetRunLocked() {
         dark = false; readinessWait = "";
+        pogoNote = "";
         holding = go = targetShiny = targetBackground = false; targetSince = 0;
         if (walk != null) walk.cancel(Control.engine);
         walk = null; destination = target = null;
@@ -970,7 +973,7 @@ public final class ShundoSniper {
         android.widget.Button exactIvButton = new android.widget.Button(ui); exactIvButton.setAllCaps(false);
         exactIvButton.setText(exactIvLabel()); body.addView(exactIvButton);
         minIvButton.setOnClickListener(v -> {
-            AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Min IV")
+            AlertDialog choose = ChoiceList.attach(Theme.builder(ui).setTitle("Min IV")
                 .setNegativeButton("Cancel", null).create(), MIN_IV_LABELS, i -> {
                     setExactIv("", () -> exactIvButton.setText(exactIvLabel()));
                     setMinIv(MIN_IVS[i], () -> minIvButton.setText(minIvLabel()));
@@ -984,7 +987,7 @@ public final class ShundoSniper {
             edit.setSingleLine(true);
             edit.setHint("e.g. 0/15/15 or x/15/15");
             synchronized (LOCK) { edit.setText(exactIv); }
-            AlertDialog prompt = new AlertDialog.Builder(ui).setTitle("Exact IV").setView(edit)
+            AlertDialog prompt = Theme.builder(ui).setTitle("Exact IV").setView(edit)
                 .setPositiveButton("Save", null).setNeutralButton("Clear", null).setNegativeButton("Cancel", null).create();
             DialogLifecycle.bind(activity, prompt, null);
             prompt.setOnShowListener(d -> {
@@ -1023,7 +1026,7 @@ public final class ShundoSniper {
             Control.saveSettings();
         });
         gapButton.setOnClickListener(v -> {
-            AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Time between teleports")
+            AlertDialog choose = ChoiceList.attach(Theme.builder(ui).setTitle("Time between teleports")
                 .setNegativeButton("Cancel", null).create(), GAP_LABELS, i -> {
                     synchronized (LOCK) { gapSeconds = GAPS[i]; }
                     Control.saveSettings(); gapButton.setText(gapLabel());
@@ -1036,9 +1039,16 @@ public final class ShundoSniper {
         android.widget.Button maxKmButton = new android.widget.Button(ui); maxKmButton.setAllCaps(false);
         maxKmButton.setText(maxKmLabel()); body.addView(maxKmButton);
         maxKmButton.setOnClickListener(v -> {
-            AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Max distance from start")
+            AlertDialog choose = ChoiceList.attach(Theme.builder(ui).setTitle("Max distance from start")
                 .setNegativeButton("Cancel", null).create(), MAX_KM_LABELS, i -> {
-                    synchronized (LOCK) { maxKm = MAX_KMS[i]; if (enabled && target == null && destination == null) status = looking(); }
+                    synchronized (LOCK) {
+                        maxKm = MAX_KMS[i];
+                        pogoNote = "";
+                        if (maxKm > 0 && CooldownState.valid(startLat, startLon))
+                            candidates.values().removeIf(t -> t.located() && CooldownState.distance(startLat, startLon, t.lat, t.lon) > maxKm);
+                        nextPogo = 0; pogoTurn = 0;
+                        if (enabled && target == null && destination == null) status = looking();
+                    }
                     Control.saveSettings(); maxKmButton.setText(maxKmLabel());
                     Control.event("shundo-sniper", "max distance " + (MAX_KMS[i] == 0 ? "off" : MAX_KMS[i] + " km"));
                 });
@@ -1051,7 +1061,7 @@ public final class ShundoSniper {
         extraButton.setOnClickListener(v -> {
             String[] labels = new String[EXTRA_MINS.length];
             for (int i = 0; i < labels.length; i++) labels[i] = EXTRA_MINS[i] == 0 ? "None" : "+" + EXTRA_MINS[i] + " min";
-            AlertDialog choose = ChoiceList.attach(new AlertDialog.Builder(ui).setTitle("Extra wait after cooldown")
+            AlertDialog choose = ChoiceList.attach(Theme.builder(ui).setTitle("Extra wait after cooldown")
                 .setNegativeButton("Cancel", null).create(), labels, i -> {
                     synchronized (LOCK) { extraMin = EXTRA_MINS[i]; }
                     Control.saveSettings(); extraButton.setText(extraLabel());
@@ -1071,7 +1081,7 @@ public final class ShundoSniper {
         backgroundBox.setOnCheckedChangeListener((v, checked) -> setBackgroundsOnly(checked));
 
         ScrollView scroll = new ScrollView(ui); scroll.addView(body);
-        AlertDialog dialog = new AlertDialog.Builder(ui).setTitle("Shiny Sniper").setView(scroll).setPositiveButton("Done", null).create();
+        AlertDialog dialog = Theme.builder(ui).setTitle("Shiny Sniper").setView(scroll).setPositiveButton("Done", null).create();
         Runnable refresh = new Runnable() {
             public void run() {
                 if (!dialog.isShowing()) return;

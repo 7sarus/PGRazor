@@ -34,6 +34,10 @@ final class SettingsPanel {
         void openMap();
         /** Open the coordinates & speed editor (tied to engine/joystick state Pad owns). */
         void editLocation();
+        /** Show or dismiss the window that hosts this full-screen panel. */
+        void onSettingsVisibilityChanged(boolean visible);
+        /** Set system bar icons on whichever window currently hosts settings. */
+        void applySettingsSystemBars(boolean darkIcons);
         void overlayPositions();
     }
 
@@ -47,7 +51,7 @@ final class SettingsPanel {
     private View closeIcon, themeIcon, backIcon;
     private TextView title, versionLabel, telegram;
     private SettingsUi.Dot homeDot;
-    private Switch darkSwitch;
+    private Switch darkSwitch, acrylicSwitch, iconsOnlySwitch;
     // Settings search: the index is built once on first use, after every page has painted its labels.
     private SettingsSearch searchIndex;
     private final java.util.List<View> searchTargets=new java.util.ArrayList<>();
@@ -98,7 +102,7 @@ final class SettingsPanel {
     private boolean joystickRadiusDragging;
     private BerryPriorityPicker berryPicker;
     private TextView quickSummaryLabel, vgpStatus, cutsceneStatus, concealUsernameHint, healStatus, smartBattleStatus;
-    private Switch healSwitch, healReviveSwitch, smartBattleSwitch, gymRepeatSwitch;
+    private Switch healSwitch, healReviveSwitch, smartBattleSwitch, gymRepeatSwitch, raidPremiumSwitch;
     private Button healWhen, healThreshold, healItems;
     private final CheckBox[] vgpChoices=new CheckBox[4];
     private CheckBox vgpStatusToggle, vgpCooldownStop;
@@ -944,6 +948,9 @@ final class SettingsPanel {
         battleChoice(raidC,0,"Auto quick attack");
         battleChoice(raidC,1,"Auto charged attack");
         battleChoice(raidC,7,"Auto dodge");
+        raidPremiumSwitch = switchRow(raidC, "Raid premium catch"); raidPremiumSwitch.setChecked(Control.raidPremiumCatch());
+        raidPremiumSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.raidPremiumCatch())return; Control.setRaidPremiumCatch(checked); });
+        caption(raidC, "Get Excellent throws against legendary, mythical and Ultra Beast bosses in manually opened raids. With Catch berries & overlay on, it uses Golden Razz first, then regular Razz, regardless of your berry priority. If both run out, it throws without a berry. Auto-Raid keeps its own settings.");
         travel(raidC, "Auto-Raid", () -> AutoRaidDialog.show(activity));
 
         LinearLayout maxC = group(battleC, "Dynamax");
@@ -1035,6 +1042,7 @@ final class SettingsPanel {
         LinearLayout giftC = group(page, "Friend gifts"); summaryGated.add((View)giftC.getParent());
         String[] giftLabels={"Auto open gifts","Auto send gifts","Add an owned sticker"};
         for(int i=0;i<3;i++){final int bit=1<<i;CheckBox box=new CheckBox(activity);box.setText(giftLabels[i]);box.setChecked((Control.giftOptions()&bit)!=0);giftChoices[i]=box;giftC.addView(box);box.setOnClickListener(v->Control.setGiftOptions(box.isChecked()?Control.giftOptions()|bit:Control.giftOptions()&~bit));}
+        caption(giftC, "The sticker setting also applies to Send & Open Gifts and EZ Dailies. If you run out, gifts go out without stickers.");
         pinPostcardsChoice = new CheckBox(activity);
         pinPostcardsChoice.setText("Pin postcards for Vivillon medal");
         pinPostcardsChoice.setChecked(GiftBatchSettings.pinPostcardsDefault());
@@ -1081,9 +1089,11 @@ final class SettingsPanel {
         LinearLayout look = group(page, "Interface");
         darkSwitch = switchRow(look, "Dark theme"); darkSwitch.setChecked(Control.darkTheme());
         darkSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.darkTheme())return; Control.setDarkTheme(checked); host.applyTheme(); });
+        acrylicSwitch = switchRow(look, "Acrylic UI"); acrylicSwitch.setChecked(Control.acrylicUi());
+        acrylicSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.acrylicUi())return; Control.setAcrylicUi(checked); host.applyTheme(); });
         uiScale=button("UI scale: "+Control.uiScalePercent()+"%");look.addView(uiScale);
         uiScale.setOnClickListener(v->{final int[] values={100,75,50,25};String[] labels={"100%","75%","50%","25%"};int selected=0;for(int i=0;i<values.length;i++)if(values[i]==Control.uiScalePercent())selected=i;
-            new AlertDialog.Builder(dialogContext()).setTitle("Overlay scale").setSingleChoiceItems(labels,selected,(dialog,which)->{host.releaseJoystick(true);Control.setUiScalePercent(values[which]);host.refresh();dialog.dismiss();}).setNegativeButton("Cancel",null).show();});
+            Theme.show(Theme.builder(dialogContext()).setTitle("Overlay scale").setSingleChoiceItems(labels,selected,(dialog,which)->{host.releaseJoystick(true);Control.setUiScalePercent(values[which]);host.refresh();dialog.dismiss();}).setNegativeButton("Cancel",null));});
         Button positions=button("Overlay positions");look.addView(positions);
         positions.setOnClickListener(v->host.overlayPositions());
         skipCutscenesSwitch = switchRow(look, "Skip cutscenes"); skipCutscenesSwitch.setChecked(Control.skipCutscenes());
@@ -1118,6 +1128,8 @@ final class SettingsPanel {
 
         LinearLayout menu = group(page,"Quick menu entries");
         caption(menu,"Choose which entries appear, and drag the handle to change their order. This does not turn features on or off. Settings stays visible at the bottom.");
+        iconsOnlySwitch = switchRow(menu, "Icons only"); iconsOnlySwitch.setChecked(Control.quickMenuIconsOnly());
+        iconsOnlySwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.quickMenuIconsOnly())return; Control.setQuickMenuIconsOnly(checked); host.refresh(); });
         quickMenuList=new RowList();menu.addView(quickMenuList);
         quickMenuDrag=new DragReorder(quickMenuList,this::saveQuickMenuOrder);
         for(int i=0;i<QuickMenu.CUSTOMIZABLE.length;i++){
@@ -1201,7 +1213,7 @@ final class SettingsPanel {
 
         summary(2,active("Auto-transfer",Control.autoTransferEnabled(),"Evolve first",Control.autoTransferEnabled()&&Control.evolveTransferEnabled(),"IVs shown",Control.ivCatchMode()!=0||Control.ivOwnedMode()!=0||Control.storageIvMode()!=0));
         summary(3,active("Autopilot button",Control.vgpOverlay(),"Status",Control.vgpStatusOverlay(),"Stop on cooldown",Control.vgpStopOnCooldown()));
-        summary(4,active("Smart battling",Control.smartBattle(),"Smart healing",Control.healEnabled(),"Auto attacks",Control.battleOptionsSetting()!=0||Control.rocketOptions()!=0,"Gym repeat",Control.gymRepeatSetting()));
+        summary(4,active("Smart battling",Control.smartBattle(),"Smart healing",Control.healEnabled(),"Auto attacks",Control.battleOptionsSetting()!=0||Control.rocketOptions()!=0,"Gym repeat",Control.gymRepeatSetting(),"Raid premium",Control.raidPremiumCatch()));
         summary(5,active("Buddy engine",BuddyEmotionSettings.enabled(),"Auto incubate",Control.autoIncubate(),"Egg Preview",Control.eggPreview(),"Open gifts",(Control.giftOptions()&1)!=0,"Send gifts",(Control.giftOptions()&2)!=0,"Vivillon postcards",GiftBatchSettings.pinPostcardsDefault()));
         summary(6,EzDailies.running()?"EZ Button Dailies running":Trade.running()?"Trade running":AutoRaid.running()?"Auto-Raid running":AutoRocket.running()?"Auto Rocket running":AutoMax.running()?"Auto Max running":AutoGym.running()?"Auto Gym running":StampRally.running()?"PokéStop Tour running":ShundoSniper.active()?"Shiny Sniper running":ShinyScanner.enabled()?"Shiny Scanner on":"Dailies, shundo, shiny scan, raids, Rocket, Max Battles, gyms, PokéStop tours, incense, gifts, trade, evolve, research");
         summary(7,"Halloween · Go Wild");
@@ -1212,19 +1224,41 @@ final class SettingsPanel {
     /** The root panel view; Pad owns attachment to the window and insets wiring. */
     View view(){return panel;}
     boolean isVisible(){return panel.getVisibility()==View.VISIBLE;}
-    /** Bring the full-screen panel up; Pad applies current insets immediately after. */
-    void show(){homeScroll=0;open(-1);panel.setVisibility(View.VISIBLE);panel.bringToFront();panel.requestApplyInsets();syncSystemBars();}
+    void show(){show(null);}
+    /** The page and the home list have independent scroll positions. */
+    static final class Page {
+        final int index,homeY,y;
+        final SearchDraft query;
+        Page(SettingsPanel settings){
+            index=settings.current;
+            homeY=settings.homeScroll;
+            y=settings.bodyScroll.getScrollY();
+            query=index<0 ? new SearchDraft(settings.searchField) : null;
+        }
+    }
+    Page savePage(){return isVisible()?new Page(this):null;}
+    void show(Page page){
+        homeScroll=0;
+        open(page==null || page.index>=pages.size() ? -1 : page.index);
+        panel.setVisibility(View.VISIBLE);host.onSettingsVisibilityChanged(true);panel.bringToFront();panel.requestApplyInsets();syncSystemBars();
+        if(page!=null){
+            homeScroll=page.homeY;
+            if(page.query!=null)page.query.restore(searchField);
+            // open() posts its default scroll first. Restore after the selected page is laid out.
+            bodyScroll.post(()->{if(isVisible() && current==page.index)bodyScroll.scrollTo(0,page.y);});
+        }
+    }
     /**
      * Applies the bar glyphs now and once more after layout. Unity re-applies its own window
      * appearance while it is starting up, so a single call during show() can be undone before the
      * frame is drawn; the posted repeat lands after that.
      */
     private void syncSystemBars(){
-        SettingsUi.systemBars(activity,!Theme.dark());
-        panel.postDelayed(()->{if(panel.getVisibility()==View.VISIBLE)SettingsUi.systemBars(activity,!Theme.dark());},250);
+        host.applySettingsSystemBars(!Theme.dark());
+        panel.postDelayed(()->{if(panel.getVisibility()==View.VISIBLE)host.applySettingsSystemBars(!Theme.dark());},250);
     }
     /** Hidden state matches the original startup and the close affix: returns to the game underneath. */
-    void hide(){panel.setVisibility(View.GONE);SettingsUi.systemBars(activity,false);}
+    void hide(){panel.setVisibility(View.GONE);host.onSettingsVisibilityChanged(false);SettingsUi.systemBars(activity,false);}
     /** Release this panel's dialog polling when its owning activity panel is detached. */
     void close(){
         if(berryPicker!=null)berryPicker.close();
@@ -1451,10 +1485,10 @@ final class SettingsPanel {
         Runnable dependencies=()->{for(java.util.Map.Entry<Integer,CheckBox> entry:boxes.entrySet()){SettingsUi.enabled(entry.getValue(),enabled.isChecked());SettingsUi.enabled(inputs.get(entry.getKey()),enabled.isChecked()&&entry.getValue().isChecked());}};
         enabled.setOnCheckedChangeListener((v,on)->dependencies.run());dependencies.run();
         TextView status=new TextView(activity);status.setText(Control.itemStatus());form.addView(status);
-        AlertDialog dialog=new AlertDialog.Builder(dialogContext()).setTitle("Auto-transfer inventory items").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save & apply",null).create();
+        AlertDialog dialog=Theme.builder(dialogContext()).setTitle("Auto-transfer inventory items").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save & apply",null).create();
         final Runnable[] poll=new Runnable[1];poll[0]=()->{if(!dialog.isShowing())return;Control.requestItemCatalog();populate.run();dependencies.run();status.setText(Control.itemStatus());handler.postDelayed(poll[0],1000);};
         itemDialogs.add(dialog);
-        dialog.setOnDismissListener(d->{handler.removeCallbacks(poll[0]);itemDialogs.remove(dialog);});dialog.show();styleTree(form);handler.post(poll[0]);
+        dialog.setOnDismissListener(d->{handler.removeCallbacks(poll[0]);itemDialogs.remove(dialog);});dialog.show();Theme.chrome(dialog);styleTree(form);handler.post(poll[0]);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{StringBuilder rules=new StringBuilder(),all=new StringBuilder();for(java.util.Map.Entry<Integer,EditText> e:inputs.entrySet()){int cap;try{cap=Integer.parseInt(e.getValue().getText().toString().trim());if(cap<0||cap>100000)throw new NumberFormatException();}catch(NumberFormatException invalid){e.getValue().setError("Enter 0 to 100000");return;}String rule=e.getKey()+":"+cap+";";all.append(rule);if(boxes.get(e.getKey()).isChecked())rules.append(rule);}
             Control.saveItemRules(enabled.isChecked(),rules.toString(),all.toString());dialog.dismiss();host.refresh();});
     }
@@ -1466,7 +1500,7 @@ final class SettingsPanel {
         field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Control.CONCEAL_USERNAME_MAX_LEN)});
         form.addView(field);
-        AlertDialog dialog=new AlertDialog.Builder(dialogContext()).setTitle("Conceal username as").setView(form)
+        AlertDialog dialog=Theme.builder(dialogContext()).setTitle("Conceal username as").setView(form)
             .setNeutralButton("Default",(d,w)->{Control.setConcealUsernameText(Control.CONCEAL_USERNAME_DEFAULT);host.refresh();})
             .setNegativeButton("Cancel",null).setPositiveButton("Apply",null).create();
         DialogLifecycle.bind(activity,dialog,null);
@@ -1480,6 +1514,8 @@ final class SettingsPanel {
     void refresh() {
         refreshHome();
         darkSwitch.setChecked(Control.darkTheme());
+        acrylicSwitch.setChecked(Control.acrylicUi());
+        iconsOnlySwitch.setChecked(Control.quickMenuIconsOnly());
         refreshLocationStatus();
         refreshDiagnostics();
         refreshSummaryVisibility();
@@ -1530,7 +1566,7 @@ final class SettingsPanel {
         SettingsUi.enabled(evolveTransferMode,evolveOn);
         SettingsUi.enabled(evolveTransferList,evolveOn&&Control.evolveTransferMode()==1);
         SettingsUi.enabled(incubatorPriority,Control.autoIncubate()&&Control.incubatorAvailable());
-        SettingsUi.enabled(giftChoices[2],(Control.giftOptions()&2)!=0);
+        SettingsUi.enabled(giftChoices[2],!GiftBatchSettings.running());
         if (pinPostcardsChoice != null) SettingsUi.enabled(pinPostcardsChoice, !GiftBatchSettings.running());
         SettingsUi.enabled((View)joystickSwitch.getParent(),Control.desiredEnabled());
         if(joystickRadiusRow!=null)SettingsUi.enabled(joystickRadiusRow,Control.desiredEnabled()&&Control.joystickVisible());
@@ -1621,6 +1657,7 @@ final class SettingsPanel {
     private void refreshBattles() {
         for(int i=0;i<10;i++)battleChoices[i].setChecked((Control.battleOptionsSetting()&(1<<i))!=0);status(battleStatus,Control.battleStatus());
         gymRepeatSwitch.setChecked(Control.gymRepeatSetting());
+        raidPremiumSwitch.setChecked(Control.raidPremiumCatch());
     }
 
     private void refreshRocket() {

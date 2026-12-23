@@ -14,6 +14,14 @@ public class SettingsBackupRulesTest {
     }
     public static void main(String[] args)throws Exception{
         SettingsBackupRules.validate(valid());
+        for(String acrylic:new String[]{"true","false"})for(String iconsOnly:new String[]{"true","false"}){
+            JSONObject backup=valid();JSONObject settings=backup.getJSONObject("settings");
+            settings.put("acrylicUi",acrylic).put("quickMenuIconsOnly",iconsOnly);
+            if(!SettingsBackupRules.removeInvalid(backup).isEmpty())throw new AssertionError("Export dropped Acrylic or quick menu setting");
+            SettingsBackupRules.validate(new JSONObject(backup.toString()));
+            if(!acrylic.equals(settings.getString("acrylicUi"))||!iconsOnly.equals(settings.getString("quickMenuIconsOnly")))
+                throw new AssertionError("Acrylic or quick menu setting changed during backup");
+        }
         for(int mask=0;mask<=15;mask++){
             JSONObject backup=valid();
             backup.getJSONObject("settings").put("vgpOptions",String.valueOf(mask));
@@ -102,9 +110,6 @@ public class SettingsBackupRulesTest {
         JSONObject buddyOrder=valid();buddyOrder.getJSONObject("settings").put("buddyEmotionBerries","708,703,701");SettingsBackupRules.validate(buddyOrder);
         for(String bad:new String[]{"703,703","707","703,","1201"}){buddyOrder.getJSONObject("settings").put("buddyEmotionBerries",bad);rejects(buddyOrder);}
         buddyOrder.getJSONObject("settings").put("buddyEmotionBerries","");SettingsBackupRules.validate(buddyOrder);
-        MapTapSequence taps=new MapTapSequence();
-        if(taps.doubleTap(40,-70,1000,1,300)||!taps.doubleTap(40.00001,-70,1200,1,300)||taps.doubleTap(40,-70,1300,1,300))throw new AssertionError("Tap pair/triple handling");
-        if(taps.doubleTap(41,-70,1400,1,300)||taps.doubleTap(41,-70,1500,2,300)||taps.doubleTap(41,-70,1900,2,300))throw new AssertionError("Distant, expired, or old-generation tap paired");
         JSONObject tapSetting=valid();tapSetting.getJSONObject("settings").put("mapTap","3");SettingsBackupRules.validate(tapSetting);
 
         tapSetting.getJSONObject("settings").put("mapTap","5");SettingsBackupRules.validate(tapSetting);
@@ -212,6 +217,9 @@ public class SettingsBackupRulesTest {
         v=valid();v.getJSONObject("settings").put("gymRepeatEnabled","true");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("gymRepeatEnabled","false");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("gymRepeatEnabled","maybe");rejects(v);
+        v=valid();v.getJSONObject("settings").put("raidPremiumCatch","true");SettingsBackupRules.validate(v);
+        v=valid();v.getJSONObject("settings").put("raidPremiumCatch","false");SettingsBackupRules.validate(v);
+        v=valid();v.getJSONObject("settings").put("raidPremiumCatch","maybe");rejects(v);
         v=valid();v.getJSONObject("settings").put("smartCatchSpinGyms","true");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("smartCatchSpinGyms","false");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("smartCatchSpinGyms","1");rejects(v);

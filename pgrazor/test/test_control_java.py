@@ -67,9 +67,14 @@ public class Application {
 public class Handler {
  // Posted work runs only when a test drains it explicitly.
  public static final java.util.List<Runnable> queue=new java.util.ArrayList<>();
+ public static final java.util.List<Runnable> delayed=new java.util.ArrayList<>();
  public static boolean accept=true;
  public Handler(Looper l){}
  public boolean post(Runnable r){if(accept)queue.add(r);return accept;}
+ public boolean postDelayed(Runnable r,long ms){
+  if(ms!=android.view.ViewConfiguration.getDoubleTapTimeout())throw new AssertionError("Wrong tap timeout");
+  if(accept)delayed.add(r);return accept;
+ }
  public static void drain(){while(!queue.isEmpty())queue.remove(0).run();}
 }''',
     'android/widget/Toast.java': '''package android.widget;
@@ -114,7 +119,11 @@ public class Build {public static class VERSION {public static final int SDK_INT
     'android/content/pm/PackageManager.java': '''package android.content.pm;
 public class PackageManager {public static final int PERMISSION_GRANTED=0;}''',
     'android/view/ViewConfiguration.java': '''package android.view;
-public class ViewConfiguration {public static int getDoubleTapTimeout(){return 300;}}''',
+public class ViewConfiguration {
+ public static ViewConfiguration get(android.content.Context context){return new ViewConfiguration();}
+ public static int getDoubleTapTimeout(){return 300;}
+ public int getScaledDoubleTapSlop(){return 80;}
+}''',
     'android/R.java': '''package android;
 public final class R {public static final class drawable {public static final int stat_notify_sync=0x1080000;}}''',
     'android/app/NotificationChannel.java': '''package android.app;
@@ -152,7 +161,7 @@ public class AccountProfiles {
  public static void logoutFailed(){} static void signInResetComplete(){} static void sessionSaved(){}
 }""",
     'dev/pgrazor/Pad.java': '''package dev.pgrazor;
-public class Pad {public final android.app.Activity activity; public int releases,roadCalls,teleCalls,refreshes,lastRoadMode,lastRoadEpoch; public static int toastCancels; public double lastRoadLat,lastRoadLon; public Pad(android.app.Activity a){activity=a;} public void close(){} public void openSettings(){} public void refresh(){refreshes++;} public void holdReady(){} public void confirmStopRoute(){} public void confirmMapTeleport(double lat,double lon,int mode,int epoch){teleCalls++;} public void releaseJoystick(){releases++;} public void walkViaRoads(double lat,double lon,int mode,int epoch){roadCalls++;lastRoadLat=lat;lastRoadLon=lon;lastRoadMode=mode;lastRoadEpoch=epoch;} public static void cancelRoadToast(){toastCancels++;}}''',
+public class Pad {public final android.app.Activity activity; public int releases,roadCalls,teleCalls,teleports,refreshes,lastRoadMode,lastRoadEpoch; public static int toastCancels; public double lastRoadLat,lastRoadLon,destination; public static class Screen {} public static Pad latest; public Screen screen; public Pad(android.app.Activity a){activity=a;latest=this;} public void close(){} public void openSettings(){} public void refresh(){refreshes++;} public void holdReady(){} public void confirmStopRoute(){} public void confirmMapTeleport(double lat,double lon,int mode,int epoch){teleCalls++;teleports++;destination=lat;} public void releaseJoystick(){releases++;} public void walkViaRoads(double lat,double lon,int mode,int epoch){roadCalls++;lastRoadLat=lat;lastRoadLon=lon;lastRoadMode=mode;lastRoadEpoch=epoch;} public static void cancelRoadToast(){toastCancels++;} public Screen saveScreen(){return screen;} public void restoreScreen(Screen saved){screen=saved;}}''',
     'dev/pgrazor/RewardToast.java': 'package dev.pgrazor; public final class RewardToast { public static void show(String detail){} }',
     'dev/pgrazor/AreaRing.java': 'package dev.pgrazor; public final class AreaRing { public static void show(String detail){} public static void scooped(String detail){} }',
     'dev/pgrazor/LogActivity.java': 'package dev.pgrazor; public class LogActivity extends android.app.Activity {}',
@@ -273,8 +282,8 @@ public final class Cooldown {
  public static void record(String action){recorded.add(action);}
  static void noteCatch(String json){}
 }''',
-    'dev/pgrazor/ControlMapTapTest.java': """package dev.pgrazor;
-public final class ControlMapTapTest {
+    'dev/pgrazor/ControlRoadMapTapTest.java': """package dev.pgrazor;
+public final class ControlRoadMapTapTest {
  private static void check(boolean v,String m){if(!v)throw new AssertionError(m);}
  public static void main(String[] args) throws Exception {
   java.lang.reflect.Field fg=Control.class.getDeclaredField("foreground");fg.setAccessible(true);fg.setBoolean(null,true);
@@ -362,12 +371,14 @@ class ControlJavaTests(unittest.TestCase):
                 'Control.java', 'MapCatchStatus.java', 'MotionEngine.java', 'RoadRouter.java', 'LocationState.java', 'GameRoutesController.java',
                 'CameraHeadingState.java', 'CameraSteering.java', 'JoystickVisibilityState.java',
                 'BerryPriority.java', 'MapTapSequence.java', 'CooldownState.java', 'PogoFeedFilters.java',
-                'VgpController.java', 'CatchOutcomeController.java', 'SettingsWriter.java', 'SmartCatchPreferences.java', 'VgpTriggerPreferences.java', 'SessionStatsHistory.java', 'GymAutomationPreferences.java', 'BuddyEmotionPreferences.java', 'ResearchPreferences.java',
+                'VgpController.java', 'CatchOutcomeController.java', 'OverlayLayerState.java', 'SettingsWriter.java', 'SmartCatchPreferences.java', 'VgpTriggerPreferences.java', 'SessionStatsHistory.java', 'GymAutomationPreferences.java', 'BuddyEmotionPreferences.java', 'ResearchPreferences.java',
                 'NearbyController.java', 'NearbyData.java', 'NearbyMerger.java', 'NearbyItem.java', 'NearbyCombiner.java', 'PokemonTypes.java'))
             sources.extend([ROOT / 'test/ControlWildEventTest.java', ROOT / 'test/ControlEggInventoryTest.java', ROOT / 'test/ControlAdventureSyncTest.java', ROOT / 'test/ControlLogRetentionTest.java', ROOT / 'test/ControlQuickSummaryTest.java',ROOT / 'test/ControlQuickBallTest.java',
                             ROOT / 'test/ControlQuickBallOutcomeTest.java',ROOT / 'test/ControlSettingsTest.java',
                             ROOT / 'test/VgpControllerTest.java',ROOT / 'test/CooldownTest.java',ROOT / 'test/ControlCooldownTest.java',
-                            ROOT / 'test/ControlSettingsReloadTest.java',ROOT / 'test/ControlItemCatalogTest.java',ROOT / 'test/ControlIdleWalkingTest.java',ROOT / 'test/ControlJoystickVisibilityTest.java'])
+                            ROOT / 'test/ControlSettingsReloadTest.java',ROOT / 'test/ControlItemCatalogTest.java',ROOT / 'test/ControlIdleWalkingTest.java',ROOT / 'test/ControlJoystickVisibilityTest.java',ROOT / 'test/ControlHiddenOverlayTest.java'])
+            sources.append(ROOT / 'test/ControlMapTapTest.java')
+            sources.append(ROOT / 'test/ControlScreenResumeTest.java')
             classes = work / 'classes'
             sdk = Path(os.environ.get('ANDROID_HOME', str(Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Android/Sdk')))
             json_sources = sorted((sdk / 'sources').glob('android-*/org/json'), reverse=True)
@@ -383,6 +394,8 @@ class ControlJavaTests(unittest.TestCase):
             compiled = subprocess.run([str(compiler), '-encoding', 'UTF-8', '-d', str(classes),
                                        *map(str, sources)], capture_output=True, text=True, timeout=30)
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+            taps = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlMapTapTest'], capture_output=True, text=True, timeout=15)
+            self.assertEqual(taps.returncode, 0, taps.stdout + taps.stderr)
             wild = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlWildEventTest'], capture_output=True, text=True, timeout=15)
             self.assertEqual(wild.returncode, 0, wild.stdout + wild.stderr)
             mateo = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlMateoConfigTest'], capture_output=True, text=True, timeout=15)
@@ -424,13 +437,19 @@ class ControlJavaTests(unittest.TestCase):
             self.assertEqual(tested.returncode, 0, tested.stdout + tested.stderr)
             tested = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlJoystickVisibilityTest'], capture_output=True, text=True, timeout=15)
             self.assertEqual(tested.returncode, 0, tested.stdout + tested.stderr)
+            tested = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlHiddenOverlayTest'], capture_output=True, text=True, timeout=15)
+            self.assertEqual(tested.returncode, 0, tested.stdout + tested.stderr)
+            self.assertIn('PASS hidden overlay', tested.stdout)
+            tested = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlScreenResumeTest', str(work)], capture_output=True, text=True, timeout=15)
+            self.assertEqual(tested.returncode, 0, tested.stdout + tested.stderr)
+            self.assertIn('PASS screen resume',tested.stdout)
             for phase in ('save','load'):
                 tested=subprocess.run([str(runtime),'-cp',str(classes),'dev.pgrazor.ControlSettingsTest',phase,str(work)],capture_output=True,text=True,timeout=15)
                 self.assertEqual(tested.returncode,0,tested.stdout+tested.stderr)
             tested = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlSettingsReloadTest',str(work)],
                                     capture_output=True, text=True, timeout=15)
             self.assertEqual(tested.returncode, 0, tested.stdout + tested.stderr)
-            tap = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlMapTapTest'],
+            tap = subprocess.run([str(runtime), '-cp', str(classes), 'dev.pgrazor.ControlRoadMapTapTest'],
                                  capture_output=True, text=True, timeout=15)
             self.assertEqual(tap.returncode, 0, tap.stdout + tap.stderr)
             self.assertIn('PASS: map-tap mode 4', tap.stdout)
