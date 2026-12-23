@@ -77,6 +77,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `pr/shundo-exact-iv` | [`d570afab`](https://github.com/7sarus/PGRazor/actions/runs/51303219569) | fix(sniper): keep local LivePokeMap query for wildcard exact IVs | ✅ Success | 2026-12-23 09:55 UTC (15:25 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51303219569/artifacts/17649393838) |
 | `pr/walk-via-roads` | [`b931525d`](https://github.com/7sarus/PGRazor/actions/runs/51298331262) | fix(walk): reset provider coordinates after failed snap retry | ❌ Failure | 2026-12-23 09:30 UTC (15:00 IST) | — |
 | `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560145) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-22 19:53 UTC (01:23 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51154560145/artifacts/17589480688) |
 | `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560057) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-22 19:53 UTC (01:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51154560057/artifacts/17586863874) |
@@ -84,7 +85,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `pr/exempt-appraisal-from-cutscene` | [`75b7035b`](https://github.com/7sarus/PGRazor/actions/runs/50840241917) | Skip cutscenes: document Appraisal fix in Unreleased changelog | ✅ Success | 2026-12-21 15:58 UTC (21:28 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50840241917/artifacts/17454737084) |
 | `pr/vgp-overlay-long-press` | [`2097b1b1`](https://github.com/7sarus/PGRazor/actions/runs/50786374018) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 11:03 UTC (16:33 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50786374018/artifacts/17431803782) |
 | `pr/vgp-overlay-long-press` | [`e45dc5a9`](https://github.com/7sarus/PGRazor/actions/runs/50784637505) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 10:53 UTC (16:23 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50784637505/artifacts/17430642513) |
-| `pr/vgp-overlay-long-press` | [`ab7fb690`](https://github.com/7sarus/PGRazor/actions/runs/50778365493) | feat(autopilot): cycle modes on overlay button long press | ✅ Success | 2026-12-21 10:15 UTC (15:45 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/50778365493/artifacts/17428023684) |
 
 ## Repository layout
 
