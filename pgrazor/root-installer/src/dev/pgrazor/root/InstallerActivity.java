@@ -53,6 +53,7 @@ public final class InstallerActivity extends Activity {
     private TextView launchNote;
     private boolean pendingLogged;
     private boolean resumed;
+    private boolean pausedOnce;
 
     private volatile boolean busy;
     private RootStatus status;
@@ -157,13 +158,17 @@ public final class InstallerActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (pausedOnce) {
+            pausedOnce = false;
+            refresh();
+        }
     }
 
     @Override protected void onPause() {
         resumed = false;
+        pausedOnce = true;
         super.onPause();
     }
-
     private Button addButton(LinearLayout row, String label, View.OnClickListener onClick) {
         Button button = new Button(this);
         button.setText(label);
