@@ -282,7 +282,18 @@ public final class PogoFeedFiltersTest {
 
         int[] hundoPattern = PogoFeedFilters.parseExactIv("15/15/15");
         check(hundoPattern != null && PogoFeedFilters.exactIvFloor(hundoPattern) == 100 && PogoFeedFilters.exactIvCeiling(hundoPattern) == 100, "15/15/15 is 100..100");
+        check(PogoFeedFilters.effectiveMinIv(100, hundoPattern) == 100
+                && PogoFeedFilters.effectiveMinIv(0, hundoPattern) == 100, "15/15/15 keeps 100% floor");
         check(PogoFeedFilters.exactIvMatches(hundoPattern, true, 100.0, -1, -1, -1), "15/15/15 matches 100% feed row without components");
+        int[] fifteenFifteenX = PogoFeedFilters.parseExactIv("15/15/x");
+        check(fifteenFifteenX != null && PogoFeedFilters.effectiveMinIv(100, fifteenFifteenX) == 66,
+                "15/15/x lowers effective min IV below 100 even when Min IV is 100");
+        check(PogoFeedFilters.exactIvMatches(fifteenFifteenX, true, 100.0, 15, 15, 15), "15/15/x matches 15/15/15");
+        check(PogoFeedFilters.exactIvMatches(fifteenFifteenX, true, 88.9, 15, 15, 10), "15/15/x matches 15/15/10");
+        check(!PogoFeedFilters.exactIvMatches(fifteenFifteenX, true, 97.8, 15, 14, 15), "15/15/x rejects 15/14/15");
+        check(!PogoFeedFilters.exactIvMatches(fifteenFifteenX, true, 88.9, -1, -1, -1), "15/15/x rejects missing non-hundo components");
+        check(PogoFeedFilters.effectiveMinIv(100, null) == 100 && PogoFeedFilters.effectiveMinIv(80, null) == 80,
+                "null pattern falls back to Min IV");
         int[] nundoPattern = PogoFeedFilters.parseExactIv("0/0/0");
         check(nundoPattern != null && PogoFeedFilters.exactIvFloor(nundoPattern) == 0 && PogoFeedFilters.exactIvCeiling(nundoPattern) == 0, "0/0/0 is 0..0");
         check(PogoFeedFilters.exactIvMatches(nundoPattern, true, 0.0, -1, -1, -1), "0/0/0 matches 0% feed row without components");

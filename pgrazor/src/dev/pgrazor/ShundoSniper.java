@@ -277,6 +277,7 @@ public final class ShundoSniper {
             exactIv = normalized;
             exactIvPattern = PogoFeedFilters.parseExactIv(normalized);
             candidates.clear();
+            pogoNote = "";
             nextPogo = 0; pogoTurn = 0;
             if (enabled && target == null && destination == null) status = looking();
         }
@@ -340,7 +341,7 @@ public final class ShundoSniper {
     /** Transport slot 19: request, held target, keep-IV floor, and optional background filter. */
     public static String config() {
         synchronized (LOCK) {
-            int keep = catchNonShiny ? (exactIvPattern != null ? PogoFeedFilters.exactIvFloor(exactIvPattern) : minIv) : -1;
+            int keep = catchNonShiny ? PogoFeedFilters.effectiveMinIv(minIv, exactIvPattern) : -1;
             int bg = backgroundsOnly ? 1 : 0;
             if (!enabled || target == null) return "S1|0|0|0|" + (enabled ? 1 : 0) + "|" + keep + "|" + bg;
             if (target.spot) return String.format(Locale.US, "S2|%d|%d|%.7f|%.7f|%d|1|%d|%d", request, target.dex, target.lat, target.lon, go ? 1 : 0, keep, bg);
