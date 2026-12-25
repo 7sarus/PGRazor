@@ -1197,12 +1197,13 @@ final class SettingsPanel {
     }
 
     private void arrangeQuickMenuList(){
-        int[] order=Control.quickMenuOrder();
+        // The saved order still counts the hidden Mini window entry, which has no row here.
+        int[] order=java.util.Arrays.stream(Control.quickMenuOrder()).filter(id->id<quickMenuRows.length).toArray();
         boolean same=quickMenuList.getChildCount()==order.length;
         for(int i=0;same&&i<order.length;i++)same=quickMenuList.getChildAt(i)==quickMenuRows[order[i]];
         if(same)return;
         quickMenuList.removeAllViews();
-        for(int id:order)if(id>=0&&id<quickMenuRows.length)quickMenuList.addView(quickMenuRows[id]);
+        for(int id:order)quickMenuList.addView(quickMenuRows[id]);
     }
     private void saveQuickMenuOrder(){
         int[] order=new int[quickMenuList.getChildCount()];
@@ -1756,7 +1757,6 @@ final class SettingsPanel {
             set(joystickRadiusValue,joystickRadiusLabel());
             if(joystickScaleCheck!=null)joystickScaleCheck.setChecked(Control.joystickScalesWithUi());
         }
-        if(!quickMenuDrag.dragging())arrangeQuickMenuList();
         idleWalkSwitch.setChecked(Control.idleWalking());idleWalkSwitch.setEnabled(Control.desiredEnabled());idleWalkSwitch.setAlpha(Control.desiredEnabled()?1f:.45f);
         set(mapTap,"Game map tap: "+new String[]{"Do nothing","Walk","Teleport","Walk / double tap teleport","Walk via roads","Walk via roads / double tap teleport"}[Control.mapTapMode()]);
         mapTap.setEnabled(Control.quickBallConfigured());
