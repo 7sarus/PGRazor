@@ -18,6 +18,10 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 
 ## Changes from upstream
 
+In unreleased builds, turn on **Keep Max Battle Pokémon** under **Auto Transfer → Always keep** to protect catches from Max Battles independently of raid catches. It also keeps new Pokémon when the game doesn’t say where they came from.
+
+The feature list and how-to guides live on the website, so there is one place to keep them current:
+
 - Release workflows build only the Zygisk module and root installer; non-root APK packaging is disabled.
 - Root and native builds ship only the `arm64-v8a` binary; the `x86_64` binary is omitted, so MuMu and other `x86_64` emulators are not supported.
 - CI and release jobs run on `ubuntu-latest` instead of `windows-latest`, and the Python build scripts locate Android SDK tools on both Linux and Windows without hardcoded `.bat` or `.exe` names.
@@ -30,7 +34,13 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 - Shiny Sniper searches `PoGoCoordinates` only (no PGRazor Discord `SniperAccess` gate or shared 100% feed), adds exact `a/d/s` IV filtering, keeps catch-non-shiny/Zorua and backgrounds-only support, and prioritizes Pinap -> Silver Pinap -> Razz berries.
 - Mini window / picture-in-picture is not available from the quick menu.
 
+**Unreleased:** In **Automation → Auto Gym → Gym list**, paste one `lat,lon[,name]` per line. Choose a gym to see the distance and estimated cooldown before walking or teleporting. Settings backups include gym coordinates.
+
+**Unreleased:** Settings backups include your saved GPX routes. Importing one adds them and replaces routes with the same name. Your other saved routes stay.
+
 **Raid premium catch** is off by default under **Settings → Battles → Raids**. In manually opened raids, throws against legendary, mythical and Ultra Beast bosses get an Excellent rating. With Catch berries & overlay on, it uses Golden Razz first, then regular Razz, regardless of your berry priority. If both run out, it throws without a berry. Auto-Raid keeps its own settings.
+
+**Unreleased:** **Rocket catches** — On the map or in Nearby, open a Team GO Rocket stop to see which shadow Pokémon you can catch from that grunt or leader, with possible shinies marked. The list comes from [LeekDuck](https://leekduck.com) through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck).
 
 **Overlay positions** — Use Overlay positions in Settings to move a panel back on screen or reset its placement.
 

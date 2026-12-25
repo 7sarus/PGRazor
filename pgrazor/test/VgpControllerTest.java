@@ -143,7 +143,6 @@ public final class VgpControllerTest {
         Control.setVgpOptions(-1);
         check(Control.vgpOptions()==15,"Negative options mask clamped to 0..15");
         check(Control.toggleVgpPokestopsOnly() && Control.vgpOptions()==14,"Toggle from clamped 15 switches to 14 (Power Spots bit kept)");
-
         Control.setVgpOptions(3);
         check(Control.vgpOptions()==3,"Option mask stored");
         // Mode cycle: Pokémon & PokéStops (3) -> Pokémon only (1) -> PokéStops only (2) -> 3,
