@@ -91,14 +91,14 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`20e486bc`](https://github.com/7sarus/PGRazor/actions/runs/51434832222) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-23 20:49 UTC (02:19 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51434832222/artifacts/17704853120) |
+| `main` | [`20e486bc`](https://github.com/7sarus/PGRazor/actions/runs/51434832337) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-23 20:49 UTC (02:19 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51434832337/artifacts/17705823187) |
 | `main` | [`dc45b4b0`](https://github.com/7sarus/PGRazor/actions/runs/51366487590) | fix(sniper): clear PoGoCoordinates note on exact IV change and add wildcard tests | ✅ Success | 2026-12-23 15:16 UTC (20:46 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51366487590/artifacts/17676964302) |
 | `main` | [`dc45b4b0`](https://github.com/7sarus/PGRazor/actions/runs/51366487455) | fix(sniper): clear PoGoCoordinates note on exact IV change and add wildcard tests | ✅ Success | 2026-12-23 15:16 UTC (20:46 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51366487455/artifacts/17676344632) |
 | `pr/root-qs-tile` | [`ef128d49`](https://github.com/7sarus/PGRazor/actions/runs/51317627171) | fix(root-installer): survive tile unbind on confirm and sync shade changes | ✅ Success | 2026-12-23 11:10 UTC (16:40 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51317627171/artifacts/17656217818) |
 | `pr/root-launch-pogo` | [`df60f59e`](https://github.com/7sarus/PGRazor/actions/runs/51312294585) | fix(root-installer): gate Launch PGRazor on status checks and surface notes | ✅ Success | 2026-12-23 10:42 UTC (16:12 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51312294585/artifacts/17653323325) |
 | `pr/vgp-overlay-long-press` | [`2c2d096b`](https://github.com/7sarus/PGRazor/actions/runs/51306763533) | test(overlay): verify stale repeat after lift and cancel mid-hold | ✅ Success | 2026-12-23 10:14 UTC (15:44 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51306763533/artifacts/17651976028) |
 | `pr/shundo-exact-iv` | [`d570afab`](https://github.com/7sarus/PGRazor/actions/runs/51303219569) | fix(sniper): keep local LivePokeMap query for wildcard exact IVs | ✅ Success | 2026-12-23 09:55 UTC (15:25 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51303219569/artifacts/17649393838) |
-| `pr/walk-via-roads` | [`b931525d`](https://github.com/7sarus/PGRazor/actions/runs/51298331262) | fix(walk): reset provider coordinates after failed snap retry | ❌ Failure | 2026-12-23 09:30 UTC (15:00 IST) | — |
-| `main` | [`7a780675`](https://github.com/7sarus/PGRazor/actions/runs/51154560145) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-22 19:53 UTC (01:23 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51154560145/artifacts/17589480688) |
 
 ## Repository layout
 
