@@ -322,7 +322,7 @@ public final class Pad {
             public double onCycleWalkSpeed(){double s=Control.cycleWalkSpeed();refresh();return s;}
             public void onAutoWalk(){stick.release(true);AutoWalkDialog.show(activity);}
             public void onGameRoutes(){stick.release(true);GameRoutesDialog.show(activity);}
-            public void onFeeds(){stick.release(true);FeedChooser.show(activity,Pad.this::showFeedResultsPopout);}
+            public void onFeeds(){stick.release(true);openFeeds();}
             public void onFavorites(){stick.release(true);openFavorites(null);}
             public void onTeleport(){stick.release(true);openCoordinates(false);}
             public void onHotspots(){stick.release(true);openHotspots();}
@@ -800,6 +800,7 @@ public final class Pad {
 
     void openSniper(){if(!closed)sniper.show(activity,null);}
     void openCoordinates(boolean restoring){QuickLocationDialogs.showTeleport(activity,this::quickTeleport,this::quickWalk,restoring);}
+    void openFeeds(){FeedChooser.show(activity,this::showFeedResultsPopout);}
     void openHotspots(){HotspotsDialog.showQuick(activity,this::quickTeleport,this::quickWalk);}
     private void openFavorites(FavoritesDialog.State previous){
         if(favorites==null)favorites=new FavoritesDialog(activity,null,this::quickTeleport,this::quickWalk,null,0,0);
@@ -807,7 +808,7 @@ public final class Pad {
     }
     void reopenFavorites(boolean fromMap){
         if(closed || layer.hidden())return;
-        openFavorites(null);
+        if(!fromMap || !worldMap.openFavorites())openFavorites(null);
     }
 
     /** A paused screen must never hold an Activity, dialog, listener or View. */

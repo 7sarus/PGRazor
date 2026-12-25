@@ -8,10 +8,6 @@ import java.util.function.Consumer;
 final class FeedChooser {
     private FeedChooser() {}
 
-    static void show(Activity activity) {
-        show(activity, null);
-    }
-
     static void show(Activity activity, Consumer<java.util.List<PogoFeedData.Entry>> popout) {
         String[] labels = {"Nearby\nPokémon, raids and places from the game, iFlowGo, and City Maps; optional overlay",
                            "PoGoCoordinates\nPokémon search by IV, PvP rank and more; sign in with Discord",

@@ -69,6 +69,7 @@ class DialogInputTests(unittest.TestCase):
                     Pad(Activity owner){activity=owner;}
                     void openCoordinates(boolean restoring){throw new AssertionError();}
                     void openHotspots(){throw new AssertionError();}
+                    void openFeeds(){FeedChooser.show(activity);}
                 }
                 class AccountProfiles {
                     static String profile="first";

@@ -88,7 +88,7 @@ final class DialogNavigation {
         Activity owner = pad.activity;
         switch (state.page) {
             case AUTOMATION: AutomationPanel.show(owner); break;
-            case FEEDS: FeedChooser.show(owner); break;
+            case FEEDS: pad.openFeeds(); break;
             case RESEARCH: ResearchSettings.show(owner); break;
             case SCANNER: ShinyScanner.show(owner); break;
             case BUDDY: BuddyEmotionSettings.show(owner); break;
