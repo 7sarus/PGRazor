@@ -807,7 +807,7 @@ public final class Pad {
     }
     void reopenFavorites(boolean fromMap){
         if(closed || layer.hidden())return;
-        if(!fromMap || !worldMap.openFavorites())openFavorites(null);
+        openFavorites(null);
     }
 
     /** A paused screen must never hold an Activity, dialog, listener or View. */

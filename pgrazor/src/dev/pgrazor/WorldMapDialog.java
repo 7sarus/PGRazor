@@ -510,20 +510,20 @@ public final class WorldMapDialog {
                 }
             });
         }
+        boolean openFavorites() { if (closed) return false; openLibrary(); return true; }
         private void showLibrary(SavedPlaces.Snapshot snapshot) {
             AlertDialog.Builder builder = Theme.builder(ui).setTitle("Favorites (" + snapshot.entries.size() + "/50)")
                 .setNegativeButton("Close", null).setPositiveButton("Add selected", null)
                 // The file picker usually closes the map (the game pauses); then the Favorites list opens on its own.
                 .setNeutralButton("Import", (d, w) -> QuickLocationDialogs.importFavorites(activity, () -> {
                     if (!closed) openLibrary();
-                    else if (teleport != null && !activity.isFinishing() && !activity.isDestroyed()) QuickLocationDialogs.listFavorites(activity, teleport, walk);
                 }));
             final AlertDialog[] holder = new AlertDialog[1];
             if (snapshot.entries.isEmpty()) builder.setMessage(snapshot.damaged ? "Favorites could not be read. You can add new places here." : "No favorites yet. Add the selected map destination to find it again later.");
             else {
                 ChoiceList.attach(holder[0] = builder.create(), QuickLocationDialogs.favoriteLabels(activity, snapshot), which ->
                     QuickLocationDialogs.favoriteActions(activity, snapshot.entries.get(which), teleport, walk,
-                        entry -> map.select(entry.latitude, entry.longitude), () -> { if (!closed) openLibrary(); }));
+                        entry -> map.select(entry.latitude, entry.longitude), () -> { if (!closed) openLibrary(); }, null));
             }
             if (holder[0] == null) holder[0] = builder.create();
             holder[0].setOnShowListener(d -> holder[0].getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> showSave(holder[0])));

@@ -940,6 +940,13 @@ public final class ShundoSniper {
         }
     }
 
+    static void plateauDisconnected() {}
+    static final class DialogState {}
+    static final class DialogSession {
+        void show(Activity activity, DialogState state) { ShundoSniper.show(activity); }
+        DialogState save() { return null; }
+        void close() {}
+    }
     public static void show(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Context ui = Theme.wrap(activity);
@@ -966,8 +973,8 @@ public final class ShundoSniper {
 
         android.widget.Button speciesButton = new android.widget.Button(ui); speciesButton.setAllCaps(false);
         speciesButton.setText(speciesLabel()); body.addView(speciesButton);
-        speciesButton.setOnClickListener(v -> SmartCatchSpeciesDialog.show(activity, "Shiny Sniper species", "species", MAX_SPECIES,
-            ShundoSniper::speciesList, ShundoSniper::setSpecies, () -> speciesButton.setText(speciesLabel())));
+        speciesButton.setOnClickListener(v -> PokemonSpeciesDialog.show(activity, "Shiny Sniper species", "species", MAX_SPECIES,
+            ShundoSniper::speciesList, ShundoSniper::setSpecies, () -> speciesButton.setText(speciesLabel()), null, null));
         android.widget.Button minIvButton = new android.widget.Button(ui); minIvButton.setAllCaps(false);
         minIvButton.setText(minIvLabel()); body.addView(minIvButton);
         android.widget.Button exactIvButton = new android.widget.Button(ui); exactIvButton.setAllCaps(false);

@@ -67,11 +67,10 @@ public final class QuickMenu {
         new Entry("Game map tap", MenuIcon.MAP_TAP),
         new Entry("Send & Open Gifts", MenuIcon.BOX),
         new Entry("Autopilot: shinies only", MenuIcon.SHINY),
-        new Entry("Transfer catches", MenuIcon.BAG),
-        new Entry("Mini window", MenuIcon.PIP)
+        new Entry("Transfer catches", MenuIcon.BAG)
     };
     private static final Entry SETTINGS = new Entry("Settings", MenuIcon.SETTINGS);
-    private static final int AUTO_THROW_BIT = 8192, MAP_TAP_BIT = 16384, GIFTS_BIT = 32768, SHINY_ONLY_BIT = 65536, AUTO_TRANSFER_BIT = 131072, PIP_BIT = 262144;
+    private static final int AUTO_THROW_BIT = 8192, MAP_TAP_BIT = 16384, GIFTS_BIT = 32768, SHINY_ONLY_BIT = 65536, AUTO_TRANSFER_BIT = 131072;
     private static final String[] MAP_TAP_LABELS = {"Off", "Walk", "Teleport", "Walk / double tap teleport", "Walk via roads", "Walk via roads / double tap teleport"};
     private final List<View> rows = new ArrayList<>();
     private final List<Integer> visibilityBits = new ArrayList<>();
@@ -156,8 +155,6 @@ public final class QuickMenu {
             Control.setAutoTransferEnabled(!Control.autoTransferEnabled()); updateControls();
         });
         autoTransferLabel = (TextView) transferRow.getChildAt(1);
-        // The game in Android's picture-in-picture window; its expand button brings it back.
-        row(PIP_BIT, () -> { hide(); PipMode.enter(activity); });
         row(0, listener::onSettings);
         arrange();
         viewport=new ScrollView(activity);viewport.setFillViewport(false);
