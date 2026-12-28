@@ -20,13 +20,17 @@ This fork builds and ships the Zygisk root module (`PGRazor-Root-module.zip`) an
 
 In unreleased builds, turn on **Keep Max Battle Pokémon** under **Auto Transfer → Always keep** to protect catches from Max Battles independently of raid catches. It also keeps new Pokémon when the game doesn’t say where they came from.
 
-The feature list and how-to guides live on the website, so there is one place to keep them current:
+Find feature guides, support answers and release notes here.
 
 - Release workflows build only the Zygisk module and root installer; non-root APK packaging is disabled.
 - Root and native builds ship only the `arm64-v8a` binary; the `x86_64` binary is omitted, so MuMu and other `x86_64` emulators are not supported.
 - CI and release jobs run on `ubuntu-latest` instead of `windows-latest`, and the Python build scripts locate Android SDK tools on both Linux and Windows without hardcoded `.bat` or `.exe` names.
 - Pushes to `feature/**` and `pr/**` trigger the release workflow and stamp the branch name and short commit SHA into the version string.
 - Community links in Settings and the release footer point to [Telegram](https://t.me/devvdump) instead of Discord.
+- **[PGRazor website](https://jpitty03.github.io/PGRazor/)**: overview, screenshots, and the cooldown chart.
+- **[Feature guides](https://jpitty03.github.io/PGRazor/?guide=all)**: where each feature is in the app and how to use it.
+- **[Support guides and FAQ](docs/knowledge/README.md)** cover setup, automation and troubleshooting for this checkout.
+- **[Changelog](CHANGELOG.md)** and [release notes](https://github.com/jpitty03/PGRazor/releases): what each version added.
 
 ### Not included or changed
 

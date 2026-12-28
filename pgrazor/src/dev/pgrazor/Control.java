@@ -159,6 +159,8 @@ public final class Control {
     private static volatile boolean quickSummaryConfigured, quickSummaryReady, quickSummaryEnabled;
     private static volatile boolean quickSummaryAutoDismiss;
     private static volatile boolean autoTransferEnabled, autoTransferReady;
+    static final int TRANSFER_PROTECTION_COUNT=15;
+    private static final int TRANSFER_PROTECTION_MASK=(1<<TRANSFER_PROTECTION_COUNT)-1;
     private static volatile int transferProtect=2047;
     /** Auto transfer keeps every catch at or above this IV percent (0..100). */
     public static final int TRANSFER_KEEP_IV_DEFAULT=90;
@@ -175,7 +177,7 @@ public final class Control {
     private static volatile boolean transferKeepAll, transferOverlayEnabled;
     // Evolve before transferring (new catches only). Off by default; requires the auto-transfer
     // master. Mode 0 uses the current transfer rules, 1 restricts the behavior to a separate
-    // selected-species list. Stages 1 evolves once, 2 evolves through all available candy-only
+    // selected-species list, 2 evolves only into a species the Pokedex does not have yet. Stages 1 evolves once, 2 evolves through all available candy-only
     // stages. evolveTransferSpecies is a canonical keep-species string (same validation/format as
     // the custom keep list, but an independent list). Existing favorites/keep/IV/PvP protections
     // always apply; this never auto-enables the master and never changes the keep list.
@@ -313,6 +315,11 @@ public final class Control {
     private static void guardVgpCooldown(){vgp.guardCooldown();}
     public static void setVgpTarget(boolean visible,double x,double y,boolean spin){vgp.setTarget(visible,x,y,spin);}
     public static boolean vgpMapVisible(){long age=SystemClock.elapsedRealtime()-buddyMapSample;return buddyMapSample>0&&age>=0&&age<1500;}
+    // Keep vgpMapVisible camera-based for projection and Autopilot's hidden-map scan mode.
+    static boolean automationMapReady(){
+        if(!batteryNoWorld)return vgpMapVisible();
+        return hostLive()&&!catchScreenVisible()&&joystickMapState.controlsSettled(SystemClock.elapsedRealtime());
+    }
     // The same icon marks a Pokemon being caught by a map tap, which works with VGP+ off as well.
     public static boolean vgpTargetVisible(){return vgp.targetVisible(vgpAllowed()||mapCatching(),vgpMapVisible());}
     private static boolean mapCatching(){return autoThrow&&autoThrowOnMap&&hostLive()&&mapCatchStatus.catching(SystemClock.elapsedRealtime());}
@@ -335,7 +342,7 @@ public final class Control {
     public static void setIncubatorStatus(String status){incubatorStatus=status;}
     public static String incubatorStatus(){return incubatorStatus;}
     public static boolean incubatorAvailable(){return incubatorReady&&itemAccessAllowed();}
-    public static boolean incubatorAllowed(){long age=SystemClock.elapsedRealtime()-buddyMapSample;return autoIncubate&&incubatorAvailable()&&buddyMapSample>0&&age>=0&&age<1500;}
+    public static boolean incubatorAllowed(){return autoIncubate&&incubatorAvailable()&&automationMapReady();}
     private static volatile int buddyBerry;
     private static volatile boolean buddyReady;
     private static volatile long buddyMapSample;
@@ -639,7 +646,7 @@ public final class Control {
         if(!custom.isEmpty())return "K3|"+transferKeepIv+"|"+level+"|"+custom;
         return level>0?"K2|"+transferKeepIv+"|"+level:"K1|"+transferKeepIv;
     }
-    public static void setTransferProtect(int mask){transferProtect=mask>=0&&mask<=16383?mask:2047;saveSettings();event("auto-transfer-protection",String.valueOf(transferProtect));}
+    public static void setTransferProtect(int mask){transferProtect=mask>=0&&mask<=TRANSFER_PROTECTION_MASK?mask:2047;saveSettings();event("auto-transfer-protection",String.valueOf(transferProtect));}
     public static void setAutoTransferReady(boolean ready,String status){autoTransferReady=ready&&quickSummaryReady();transferStatus=status==null?"":status;}
     public static void transferResult(String status){transferStatus=status==null?"":status;}
     /** Main transfer permission; manual Keep All is applied only by the encounter consumer. */
@@ -675,9 +682,9 @@ public final class Control {
         event("evolve-transfer",enabled?"ON; new catches only; requires auto transfer master":"OFF");
     }
     public static void setEvolveTransferMode(int mode){
-        if(mode!=0&&mode!=1||mode==evolveTransferMode)return;
+        if(mode<0||mode>2||mode==evolveTransferMode)return;
         evolveTransferMode=mode;saveSettings();
-        event("evolve-transfer-mode",mode==1?"Selected species only":"Current transfer rules");
+        event("evolve-transfer-mode",mode==1?"Selected species only":mode==2?"New Pokédex entries only":"Current transfer rules");
     }
     public static void setEvolveTransferStages(int stages){
         if(stages!=1&&stages!=2||stages==evolveTransferStages)return;
@@ -1628,6 +1635,14 @@ public final class Control {
         return s.toString();
     }
     private static volatile int uiScalePercent=100;
+    private static volatile int settingsScalePercent=100;
+    public static int settingsScalePercent(){return settingsScalePercent;}
+    private static boolean validSettingsScale(int value){return value>=70&&value<=120&&value%10==0;}
+    public static void setSettingsScalePercent(int value){
+        if(!validSettingsScale(value)||value==settingsScalePercent)return;
+        settingsScalePercent=value;
+        saveSettings();
+    }
     public static int uiScalePercent(){return uiScalePercent;}
     public static void setUiScalePercent(int value){if(value!=25&&value!=50&&value!=75&&value!=100)return;uiScalePercent=value;saveSettings();}
     static final int JOYSTICK_RADIUS_AUTO=0, JOYSTICK_RADIUS_MIN=32, JOYSTICK_RADIUS_MAX=96, JOYSTICK_RADIUS_DEFAULT=56;
@@ -1670,7 +1685,7 @@ public final class Control {
     // The camera can still see the world behind a full-screen recap. Require fresh menu evidence
     // as well, independently of whether the player chose to display the joystick.
     static boolean incenseMapReady(){
-        return mapShownUnknown?vgpMapVisible():joystickMapState.visible(SystemClock.elapsedRealtime());
+        return batteryNoWorld||mapShownUnknown?automationMapReady():joystickMapState.visible(SystemClock.elapsedRealtime());
     }
     static boolean joystickOnMap(){
         return joystickVisible&&desiredEnabled&&(preview||(hostLive()&&joystickMapState.visible(SystemClock.elapsedRealtime())));
@@ -1747,6 +1762,9 @@ public final class Control {
                 quickMenuOrder=parseQuickMenuOrder(p.getProperty("quickMenuOrder",""));
                 try{uiScalePercent=Integer.parseInt(p.getProperty("uiScalePercent","100"));}catch(NumberFormatException invalid){uiScalePercent=100;}
                 if(uiScalePercent!=25&&uiScalePercent!=50&&uiScalePercent!=75&&uiScalePercent!=100)uiScalePercent=100;
+                int scale;
+                try{scale=Integer.parseInt(p.getProperty("settingsScalePercent","100"));}catch(NumberFormatException invalid){scale=100;}
+                settingsScalePercent=validSettingsScale(scale)?scale:100;
                 try{joystickRadius=Integer.parseInt(p.getProperty("joystickRadius",String.valueOf(JOYSTICK_RADIUS_AUTO)));}catch(NumberFormatException invalid){joystickRadius=JOYSTICK_RADIUS_AUTO;}
                 if(!validJoystickRadius(joystickRadius))joystickRadius=JOYSTICK_RADIUS_AUTO;
                 joystickVisible=Boolean.parseBoolean(p.getProperty("joystickVisible","true"));
@@ -1791,7 +1809,7 @@ public final class Control {
                 if(!validItemRules(itemRules)||!validItemRules(itemLimits)){itemTransferEnabled=false;itemRules="";itemLimits="";}
                 quickSpinEnabled=Boolean.parseBoolean(p.getProperty("quickSpin","false"));
                 autoTransferEnabled=Boolean.parseBoolean(p.getProperty("autoTransfer","false"));
-                try { transferProtect=Integer.parseInt(p.getProperty("transferProtect","2047")); if(transferProtect<0||transferProtect>16383)transferProtect=2047; } catch(NumberFormatException e){transferProtect=2047;}
+                try { transferProtect=Integer.parseInt(p.getProperty("transferProtect","2047")); if(transferProtect<0||transferProtect>TRANSFER_PROTECTION_MASK)transferProtect=2047; } catch(NumberFormatException e){transferProtect=2047;}
                 // Keep shadow Pokemon (bit 256) arrived later: settings saved before it keep shadows too.
                 if(p.getProperty("transferProtectShadow")==null)transferProtect|=256;
                 // Keep Dynamax (512) and Keep Gigantamax (1024) arrived later still: older settings keep both.
@@ -1817,7 +1835,7 @@ public final class Control {
                 String evolveEnabledText=p.getProperty("evolveTransferEnabled","false");
                 boolean evolveCorrupt=!(evolveEnabledText.equals("true")||evolveEnabledText.equals("false"));
                 try{evolveTransferMode=Integer.parseInt(p.getProperty("evolveTransferMode","0"));}catch(NumberFormatException invalid){evolveTransferMode=0;evolveCorrupt=true;}
-                if(evolveTransferMode!=0&&evolveTransferMode!=1){evolveTransferMode=0;evolveCorrupt=true;}
+                if(evolveTransferMode<0||evolveTransferMode>2){evolveTransferMode=0;evolveCorrupt=true;}
                 try{evolveTransferStages=Integer.parseInt(p.getProperty("evolveTransferStages","1"));}catch(NumberFormatException invalid){evolveTransferStages=1;evolveCorrupt=true;}
                 if(evolveTransferStages!=1&&evolveTransferStages!=2){evolveTransferStages=1;evolveCorrupt=true;}
                 try{evolveTransferMaxCandy=Integer.parseInt(p.getProperty("evolveTransferMaxCandy","0"));}catch(NumberFormatException invalid){evolveTransferMaxCandy=0;evolveCorrupt=true;}
@@ -1943,6 +1961,7 @@ public final class Control {
         p.setProperty("locationSpoofing",String.valueOf(desiredEnabled));
         p.setProperty("darkTheme",String.valueOf(darkTheme));p.setProperty("acrylicUi",String.valueOf(acrylicUi));p.setProperty("quickMenuIconsOnly",String.valueOf(quickMenuIconsOnly));p.setProperty("uiScalePercent",String.valueOf(uiScalePercent));
         p.setProperty("hideOverlaysWarning",String.valueOf(hideOverlaysWarning));
+        p.setProperty("settingsScalePercent",String.valueOf(settingsScalePercent));
         p.setProperty("joystickRadius",String.valueOf(joystickRadius));
         p.setProperty("joystickVisible",String.valueOf(joystickVisible));
         p.setProperty("gamepadEnabled",String.valueOf(gamepadEnabled));

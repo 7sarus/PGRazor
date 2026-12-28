@@ -58,6 +58,8 @@ final class NearbyFeeds {
         Thread t = new Thread(task, "pgrazor-nearby"); t.setDaemon(true); return t;
     });
     private final Feed[] feeds;
+    /** The one pogomap.fr client, shared with its sign-in dialog so signing out there stops the feed here. */
+    final PogoMapClient pogoMap;
     private final LiveFeedIcons pokemonIcons;
     private final LruCache<String, Bitmap> placeIcons = new LruCache<>(24);
     /** Pokémon sprites cropped to what is drawn (the bundled art has wide transparent margins), by species. */
@@ -85,8 +87,9 @@ final class NearbyFeeds {
 
     private NearbyFeeds(Context app) {
         this.app = app;
-        // Every enabled feed is always used (no per-feed switches). NYCPokeMap stays idle outside NYC.
-        feeds = new Feed[] { new Feed(new IflowNearbyClient()), new Feed(new NycPokeMapClient.NearbyAdapter()) };
+        // Every feed is always used (no per-feed switches). City Maps stays idle outside its 5 cities.
+        pogoMap = new PogoMapClient(LiveFeedSession.pogoMap(app));
+        feeds = new Feed[] { new Feed(new IflowNearbyClient()), new Feed(new LivePokeMapFeed(app)), new Feed(pogoMap), new Feed(new NycPokeMapClient.NearbyAdapter()) };
         pokemonIcons = new LiveFeedIcons(app);
         worker.execute(() -> {
             try (InputStream in = PgAssets.open(app, "pgrazor/map-icons/pokemon-names.json")) {

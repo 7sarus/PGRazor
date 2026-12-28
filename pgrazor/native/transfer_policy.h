@@ -2,6 +2,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+
+// Same order as the Always keep checkboxes in SettingsPanel.
+constexpr int32_t PGR_TRANSFER_KEEP_HATCHED = 1 << 14;
+constexpr int32_t PGR_TRANSFER_PROTECT_MASK = (PGR_TRANSFER_KEEP_HATCHED << 1) - 1;
+
 struct PgrTransferInput {
     uint32_t version, size;
     int32_t attack, defense, stamina, species;
