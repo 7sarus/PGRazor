@@ -54,7 +54,7 @@ final class SettingsPanel {
     private View closeIcon, themeIcon, backIcon;
     private TextView title, versionLabel, telegram;
     private SettingsUi.Dot homeDot;
-    private Switch darkSwitch, acrylicSwitch, iconsOnlySwitch;
+    private Switch darkSwitch, materialSwitch, acrylicSwitch, iconsOnlySwitch;
     private SeekBar menuRowLimit;
     private boolean menuRowLimitDragging;
     // Settings search: the index is built once on first use, after every page has painted its labels.
@@ -1115,6 +1115,9 @@ final class SettingsPanel {
         LinearLayout look = group(page, "Interface");
         darkSwitch = switchRow(look, "Dark theme"); darkSwitch.setChecked(Control.darkTheme());
         darkSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.darkTheme())return; Control.setDarkTheme(checked); host.applyTheme(); });
+        materialSwitch = switchRow(look, "Material colors"); materialSwitch.setChecked(Control.materialColors());
+        materialSwitch.setEnabled(android.os.Build.VERSION.SDK_INT >= 31);
+        materialSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.materialColors())return; Control.setMaterialColors(checked); host.applyTheme(); });
         acrylicSwitch = switchRow(look, "Acrylic UI"); acrylicSwitch.setChecked(Control.acrylicUi());
         acrylicSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.acrylicUi())return; Control.setAcrylicUi(checked); host.applyTheme(); });
         uiScale=button("Overlay scale: "+Control.uiScalePercent()+"%");look.addView(uiScale);
@@ -1593,6 +1596,7 @@ final class SettingsPanel {
     void refresh() {
         refreshHome();
         darkSwitch.setChecked(Control.darkTheme());
+        if(materialSwitch!=null)materialSwitch.setChecked(Control.materialColors());
         acrylicSwitch.setChecked(Control.acrylicUi());
         iconsOnlySwitch.setChecked(Control.quickMenuIconsOnly());
         if(!menuRowLimitDragging)menuRowLimit.setProgress(Control.quickMenuRows());

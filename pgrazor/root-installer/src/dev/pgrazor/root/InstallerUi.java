@@ -1,6 +1,7 @@
 package dev.pgrazor.root;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -14,6 +15,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -23,30 +25,91 @@ import android.widget.TextView;
 /**
  * Pure-View visual primitives matching the obsidian + mint-teal design system from pokked
  * (canmockclean): zero Compose/AndroidX dependencies so rooted_installer.py stays offline javac/d8.
+ * Supports optional Android 12+ Material You dynamic colors via {@link #applyTheme}.
  */
 final class InstallerUi {
-    // Core obsidian + mint-teal palette.
-    static final int BG = Color.rgb(10, 14, 18);              // #0A0E12
-    static final int SURFACE = Color.rgb(18, 24, 31);         // #12181F
-    static final int CARD = Color.rgb(24, 32, 41);            // #182029
-    static final int CARD_ALT = Color.rgb(30, 39, 50);        // #1E2732
-    static final int TERMINAL = Color.rgb(12, 16, 21);        // #0C1015
-    static final int BORDER = Color.rgb(42, 54, 68);          // #2A3644
+    private static final String PREFS = "pgrazor-installer-ui";
+    private static final String KEY_MATERIAL = "materialColors";
 
-    static final int ACCENT = Color.rgb(112, 239, 222);       // #70EFDE
-    static final int ACCENT_SOFT = Color.rgb(26, 61, 58);     // #1A3D3A
-    static final int ON_ACCENT = Color.rgb(7, 43, 39);        // #072B27
-    static final int OK = Color.rgb(112, 239, 222);           // #70EFDE
-    static final int WARN = Color.rgb(246, 193, 119);         // #F6C177
-    static final int WARN_SOFT = Color.rgb(58, 44, 24);       // #3A2C18
-    static final int ERR = Color.rgb(255, 122, 115);          // #FF7A73
-    static final int ERR_SOFT = Color.rgb(59, 26, 29);        // #3B1A1D
+    // Active palette (defaults to obsidian + mint-teal).
+    static int BG = Color.rgb(10, 14, 18);              // #0A0E12
+    static int SURFACE = Color.rgb(18, 24, 31);         // #12181F
+    static int CARD = Color.rgb(24, 32, 41);            // #182029
+    static int CARD_ALT = Color.rgb(30, 39, 50);        // #1E2732
+    static int TERMINAL = Color.rgb(12, 16, 21);        // #0C1015
+    static int BORDER = Color.rgb(42, 54, 68);          // #2A3644
 
-    static final int TEXT = Color.rgb(234, 240, 244);         // #EAF0F4
-    static final int MUTED = Color.rgb(155, 167, 180);        // #9BA7B4
-    static final int FAINT = Color.rgb(107, 120, 134);        // #6B7886
+    static int ACCENT = Color.rgb(112, 239, 222);       // #70EFDE
+    static int ACCENT_SOFT = Color.rgb(26, 61, 58);     // #1A3D3A
+    static int ON_ACCENT = Color.rgb(7, 43, 39);        // #072B27
+    static int OK = Color.rgb(112, 239, 222);           // #70EFDE
+    static int WARN = Color.rgb(246, 193, 119);         // #F6C177
+    static int WARN_SOFT = Color.rgb(58, 44, 24);       // #3A2C18
+    static int ERR = Color.rgb(255, 122, 115);          // #FF7A73
+    static int ERR_SOFT = Color.rgb(59, 26, 29);        // #3B1A1D
+
+    static int TEXT = Color.rgb(234, 240, 244);         // #EAF0F4
+    static int MUTED = Color.rgb(155, 167, 180);        // #9BA7B4
+    static int FAINT = Color.rgb(107, 120, 134);        // #6B7886
 
     private InstallerUi() {}
+
+    static boolean materialSupported() {
+        return Build.VERSION.SDK_INT >= 31;
+    }
+
+    static boolean isMaterialEnabled(Context c) {
+        return materialSupported() && c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_MATERIAL, false);
+    }
+
+    static void setMaterialEnabled(Context c, boolean enabled) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_MATERIAL, enabled).apply();
+        applyTheme(c);
+    }
+
+    /** Loads either the base obsidian/mint-teal palette or Android 12+ Material You dark tokens. */
+    static void applyTheme(Context c) {
+        if (isMaterialEnabled(c)) {
+            BG = c.getColor(android.R.color.system_neutral1_900);
+            SURFACE = c.getColor(android.R.color.system_neutral1_900);
+            CARD = c.getColor(android.R.color.system_neutral1_800);
+            CARD_ALT = c.getColor(android.R.color.system_neutral2_800);
+            TERMINAL = blend(BG, Color.BLACK, 0.35f);
+            BORDER = c.getColor(android.R.color.system_neutral2_700);
+            ACCENT = c.getColor(android.R.color.system_accent1_200);
+            ACCENT_SOFT = c.getColor(android.R.color.system_accent1_800);
+            ON_ACCENT = c.getColor(android.R.color.system_accent1_900);
+            OK = ACCENT;
+            TEXT = c.getColor(android.R.color.system_neutral1_50);
+            MUTED = c.getColor(android.R.color.system_neutral2_200);
+            FAINT = c.getColor(android.R.color.system_neutral2_400);
+        } else {
+            BG = Color.rgb(10, 14, 18);
+            SURFACE = Color.rgb(18, 24, 31);
+            CARD = Color.rgb(24, 32, 41);
+            CARD_ALT = Color.rgb(30, 39, 50);
+            TERMINAL = Color.rgb(12, 16, 21);
+            BORDER = Color.rgb(42, 54, 68);
+            ACCENT = Color.rgb(112, 239, 222);
+            ACCENT_SOFT = Color.rgb(26, 61, 58);
+            ON_ACCENT = Color.rgb(7, 43, 39);
+            OK = Color.rgb(112, 239, 222);
+            TEXT = Color.rgb(234, 240, 244);
+            MUTED = Color.rgb(155, 167, 180);
+            FAINT = Color.rgb(107, 120, 134);
+        }
+        WARN = Color.rgb(246, 193, 119);
+        WARN_SOFT = Color.rgb(58, 44, 24);
+        ERR = Color.rgb(255, 122, 115);
+        ERR_SOFT = Color.rgb(59, 26, 29);
+    }
+
+    private static int blend(int a, int b, float t) {
+        int r = Math.round(Color.red(a) * (1 - t) + Color.red(b) * t);
+        int g = Math.round(Color.green(a) * (1 - t) + Color.green(b) * t);
+        int bl = Math.round(Color.blue(a) * (1 - t) + Color.blue(b) * t);
+        return Color.rgb(r, g, bl);
+    }
 
     static int dp(Context c, float value) {
         return Math.round(TypedValue.applyDimension(

@@ -1652,7 +1652,7 @@ public final class Control {
         }
         saveState();
     }
-    private static boolean darkTheme=true, acrylicUi=false, quickMenuIconsOnly=false, joystickVisible=true;
+    private static boolean darkTheme=true, materialColors=false, acrylicUi=false, quickMenuIconsOnly=false, joystickVisible=true;
     private static volatile boolean gamepadEnabled=false;
     // Set false when the user ticks "Don't show this again" in the hide warning.
     private static volatile boolean hideOverlaysWarning=true;
@@ -1723,6 +1723,7 @@ public final class Control {
     public static int effectiveJoystickRadius(){return joystickRadius==JOYSTICK_RADIUS_AUTO?JOYSTICK_RADIUS_DEFAULT:joystickRadius;}
     public static void setJoystickRadius(int dp){if(!validJoystickRadius(dp)||dp==joystickRadius)return;joystickRadius=dp;saveSettings();event("joystick-radius",dp==JOYSTICK_RADIUS_AUTO?"auto":dp+"dp");}
     public static boolean darkTheme(){return darkTheme;}
+    public static boolean materialColors(){return materialColors;}
     private static volatile boolean idleWalking;
     public static boolean idleWalking(){return idleWalking;}
     public static void setIdleWalking(boolean value){
@@ -1761,6 +1762,7 @@ public final class Control {
         return joystickVisible&&desiredEnabled&&(preview||(hostLive()&&joystickMapState.visible(SystemClock.elapsedRealtime())));
     }
     public static void setDarkTheme(boolean value){darkTheme=value;saveSettings();}
+    public static void setMaterialColors(boolean value){materialColors=value;saveSettings();}
     public static void setJoystickVisible(boolean value){joystickVisible=value;saveSettings();}
     public static boolean gamepadEnabled(){return gamepadEnabled;}
     public static void setGamepadEnabled(boolean value){gamepadEnabled=value;saveSettings();}
@@ -1823,6 +1825,7 @@ public final class Control {
                 ShinyScanner.read(p);
                 desiredEnabled=Boolean.parseBoolean(p.getProperty("locationSpoofing","true"));
                 darkTheme=Boolean.parseBoolean(p.getProperty("darkTheme","true"));
+                materialColors=Boolean.parseBoolean(p.getProperty("materialColors","false"));
                 acrylicUi=Boolean.parseBoolean(p.getProperty("acrylicUi","false"));
                 quickMenuIconsOnly=Boolean.parseBoolean(p.getProperty("quickMenuIconsOnly","false"));
                 hideOverlaysWarning=Boolean.parseBoolean(p.getProperty("hideOverlaysWarning","true"));
@@ -2029,7 +2032,7 @@ public final class Control {
         ShundoSniper.write(p);
         ShinyScanner.write(p);
         p.setProperty("locationSpoofing",String.valueOf(desiredEnabled));
-        p.setProperty("darkTheme",String.valueOf(darkTheme));p.setProperty("acrylicUi",String.valueOf(acrylicUi));p.setProperty("quickMenuIconsOnly",String.valueOf(quickMenuIconsOnly));p.setProperty("uiScalePercent",String.valueOf(uiScalePercent));
+        p.setProperty("darkTheme",String.valueOf(darkTheme));p.setProperty("materialColors",String.valueOf(materialColors));p.setProperty("acrylicUi",String.valueOf(acrylicUi));p.setProperty("quickMenuIconsOnly",String.valueOf(quickMenuIconsOnly));p.setProperty("uiScalePercent",String.valueOf(uiScalePercent));
         p.setProperty("hideOverlaysWarning",String.valueOf(hideOverlaysWarning));
         p.setProperty("settingsScalePercent",String.valueOf(settingsScalePercent));
         p.setProperty("joystickRadius",String.valueOf(joystickRadius));

@@ -56,7 +56,8 @@ public final class InstallerActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss", Locale.US);
-    private final List<String> logLines = new ArrayList<>();
+    private static final List<String> SESSION_LOGS = new ArrayList<>();
+    private final List<String> logLines = SESSION_LOGS;
     private final View[] pages = new View[4];
     private final LinearLayout[] navItems = new LinearLayout[4];
     private final ImageView[] navIconViews = new ImageView[4];
@@ -119,6 +120,8 @@ public final class InstallerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        InstallerUi.applyTheme(this);
+        if (state != null) activeTab = state.getInt("activeTab", TAB_HOME);
         if (getWindow() != null) {
             getWindow().setStatusBarColor(InstallerUi.BG);
             getWindow().setNavigationBarColor(InstallerUi.SURFACE);
@@ -168,12 +171,18 @@ public final class InstallerActivity extends Activity {
         });
 
         setContentView(outer);
-        selectTab(TAB_HOME);
+        selectTab(activeTab);
+        renderLogs();
         refreshUiState();
         if (InstallerConfig.INJECT_DIR != null && AutoInjectService.isEnabled(this)) {
             AutoInjectService.start(this);
         }
         refresh();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("activeTab", activeTab);
     }
 
     @Override protected void onResume() {
@@ -610,6 +619,39 @@ public final class InstallerActivity extends Activity {
         mgrRow.addView(mgrText);
         mgr.addView(mgrRow);
         col.addView(mgr);
+
+        // Appearance card (Material You toggle; obsidian/teal stays default)
+        LinearLayout appCard = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-1, -2);
+        aLp.topMargin = InstallerUi.dp(this, 14);
+        appCard.addView(InstallerUi.text(this, "Appearance", 14, InstallerUi.ACCENT, true));
+        LinearLayout matRow = new LinearLayout(this);
+        matRow.setOrientation(LinearLayout.HORIZONTAL);
+        matRow.setGravity(Gravity.CENTER_VERTICAL);
+        matRow.setPadding(0, InstallerUi.dp(this, 8), 0, 0);
+        LinearLayout matLabels = new LinearLayout(this);
+        matLabels.setOrientation(LinearLayout.VERTICAL);
+        matLabels.addView(InstallerUi.text(this, "Material colors", 14.5f, InstallerUi.TEXT, true));
+        matLabels.addView(InstallerUi.text(this,
+            InstallerUi.materialSupported()
+                ? "Follow Android wallpaper palette (off = obsidian & teal)"
+                : "Requires Android 12 or newer",
+            12, InstallerUi.MUTED, false));
+        matRow.addView(matLabels, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch matSwitch = new Switch(this);
+        boolean matOn = InstallerUi.isMaterialEnabled(this);
+        matSwitch.setEnabled(InstallerUi.materialSupported());
+        matSwitch.setChecked(matOn);
+        matSwitch.setThumbTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT : InstallerUi.MUTED));
+        matSwitch.setTrackTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT_SOFT : InstallerUi.CARD_ALT));
+        matSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            if (checked == InstallerUi.isMaterialEnabled(this)) return;
+            InstallerUi.setMaterialEnabled(this, checked);
+            recreate();
+        });
+        matRow.addView(matSwitch);
+        appCard.addView(matRow);
+        col.addView(appCard, aLp);
 
         // System environment card
         LinearLayout sys = InstallerUi.card(this, InstallerUi.CARD, 20, 18);

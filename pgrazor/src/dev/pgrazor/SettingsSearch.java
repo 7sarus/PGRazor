@@ -248,7 +248,8 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Research", "Auto-claim, delete and catch field research.");
         put(DESCRIPTIONS, "Halloween 2026", "Event preferences for Halloween 2026.");
         put(DESCRIPTIONS, "Go Wild November 2026", "Event preferences for GO Wild Area 2026.");
-        put(DESCRIPTIONS, "Dark theme", "Switch the whole interface between the dark and light palette.");
+        put(DESCRIPTIONS, "Dark theme", "Switch the whole interface between the dark obsidian/teal and light palette.");
+        put(DESCRIPTIONS, "Material colors", "Follow Android 12+ wallpaper colors instead of the default obsidian and teal palette.");
         put(DESCRIPTIONS, "Overlay scale", "Resize the joystick, quick menu and map overlays.");
         put(DESCRIPTIONS, "Settings scale", "Resize text and controls in settings, dialogs and pickers.");
         put(DESCRIPTIONS, "Lucky Egg on Ultra and Best Friends", "Use a Lucky Egg to double the friendship XP when you reach Ultra or Best Friends.");

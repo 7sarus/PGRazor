@@ -43,6 +43,39 @@ public final class Theme {
     static boolean dark() { return Control.darkTheme(); }
     static boolean acrylic() { return Control.acrylicUi(); }
     static boolean lightAcrylic() { return acrylic() && !dark(); }
+    // Optional Android 12+ Material You dynamic dark/light palette tokens.
+    private static volatile boolean materialReady;
+    private static int mBgD, mSurfaceD, mRaisedD, mBorderD, mInkD, mMutedD, mFaintD, mAccentD, mAccentFillD, mAccentInkD;
+    private static int mBgL, mSurfaceL, mRaisedL, mBorderL, mInkL, mMutedL, mFaintL, mAccentL, mAccentFillL;
+    private static int blend(int a, int b, float t) {
+        return Color.rgb(Math.round(Color.red(a) * (1 - t) + Color.red(b) * t),
+            Math.round(Color.green(a) * (1 - t) + Color.green(b) * t),
+            Math.round(Color.blue(a) * (1 - t) + Color.blue(b) * t));
+    }
+    static void loadMaterial(Context c) {
+        if (c == null || Build.VERSION.SDK_INT < 31) return;
+        mBgD = c.getColor(android.R.color.system_neutral1_900);
+        mSurfaceD = c.getColor(android.R.color.system_neutral1_800);
+        mRaisedD = c.getColor(android.R.color.system_neutral2_800);
+        mBorderD = c.getColor(android.R.color.system_neutral2_700);
+        mInkD = c.getColor(android.R.color.system_neutral1_50);
+        mMutedD = c.getColor(android.R.color.system_neutral2_200);
+        mFaintD = c.getColor(android.R.color.system_neutral2_400);
+        mAccentD = c.getColor(android.R.color.system_accent1_200);
+        mAccentFillD = c.getColor(android.R.color.system_accent1_600);
+        mAccentInkD = c.getColor(android.R.color.system_accent1_900);
+        mBgL = c.getColor(android.R.color.system_neutral1_50);
+        mSurfaceL = c.getColor(android.R.color.system_neutral1_0);
+        mRaisedL = blend(mBgL, mSurfaceL, 0.4f);
+        mBorderL = c.getColor(android.R.color.system_neutral2_200);
+        mInkL = c.getColor(android.R.color.system_neutral1_900);
+        mMutedL = c.getColor(android.R.color.system_neutral2_600);
+        mFaintL = c.getColor(android.R.color.system_neutral2_500);
+        mAccentL = c.getColor(android.R.color.system_accent1_600);
+        mAccentFillL = c.getColor(android.R.color.system_accent1_600);
+        materialReady = true;
+    }
+    static boolean materialActive() { return materialReady && Control.materialColors(); }
     // Android can disable cross-window blur at runtime, for example in battery saver.
     // Keep the user's theme selection, but use solid light surfaces until blur returns.
     private static boolean blurEnabled;
@@ -53,30 +86,30 @@ public final class Theme {
     }
     static boolean translucent() { return acrylic() && (dark() || blurEnabled); }
     /** Page backdrop behind cards (settings page, full-screen dialogs, feeds). */
-    static int bg()      { return translucent() ? (dark() ? 0x66191919 : 0xb3ffffff) : dark() ? 0xff0d131a : 0xfff3f6f9; }
+    static int bg()      { return translucent() ? (dark() ? 0x66191919 : 0xb3ffffff) : materialActive() ? (dark() ? mBgD : mBgL) : dark() ? 0xff0a0e12 : 0xfff3f6f9; }
     /** Cards, floating dialogs, menus, floating pills. */
-    static int surface() { return translucent() ? (dark() ? 0xb5222222 : 0xccffffff) : dark() ? 0xff121a23 : 0xffffffff; }
+    static int surface() { return translucent() ? (dark() ? 0xb5222222 : 0xccffffff) : materialActive() ? (dark() ? mSurfaceD : mSurfaceL) : dark() ? 0xff141b23 : 0xffffffff; }
     /** Fields, buttons and the second surface step. */
-    static int raised()  { return translucent() ? (dark() ? 0x88383838 : 0xd9ffffff) : dark() ? 0xff19222d : 0xfff7fafc; }
+    static int raised()  { return translucent() ? (dark() ? 0x88383838 : 0xd9ffffff) : materialActive() ? (dark() ? mRaisedD : mRaisedL) : dark() ? 0xff1e2732 : 0xfff7fafc; }
     /** Hairline borders on cards, fields and pills, dividers and the title rule. */
-    static int border()  { return lightAcrylic() ? 0x52334155 : acrylic() && dark() ? 0x55ffffff : dark() ? 0xff25303c : 0xffdce4ec; }
+    static int border()  { return lightAcrylic() ? 0x52334155 : acrylic() && dark() ? 0x55ffffff : materialActive() ? (dark() ? mBorderD : mBorderL) : dark() ? 0xff2a3644 : 0xffdce4ec; }
     /** Primary text. */
-    static int ink()     { return dark() ? (acrylic() ? 0xfff7f7f7 : 0xffe9eff5) : 0xff16212c; }
+    static int ink()     { return dark() ? (acrylic() ? 0xfff7f7f7 : materialActive() ? mInkD : 0xffeaf0f4) : materialActive() ? mInkL : 0xff16212c; }
     /** Secondary text and captions. */
-    static int muted()   { return acrylic() ? (dark() ? 0xffd2d2d2 : 0xff334155) : dark() ? 0xff9aabbc : 0xff5c6d7c; }
+    static int muted()   { return acrylic() ? (dark() ? 0xffd2d2d2 : 0xff334155) : materialActive() ? (dark() ? mMutedD : mMutedL) : dark() ? 0xff9ba7b4 : 0xff5c6d7c; }
     /** Disabled text, hints and chevrons. */
-    static int faint()   { return acrylic() ? (dark() ? 0xffb8b8b8 : 0xff415164) : dark() ? 0xff8b9cab : 0xff5f7080; }
+    static int faint()   { return acrylic() ? (dark() ? 0xffb8b8b8 : 0xff415164) : materialActive() ? (dark() ? mFaintD : mFaintL) : dark() ? 0xff6b7886 : 0xff5f7080; }
     /** Toggles, checked choices, links, values and secondary button text. */
-    static int accent()  { return dark() ? 0xff45e1ba : acrylic() ? 0xff005543 : 0xff00745c; }
+    static int accent()  { return materialActive() ? (dark() ? mAccentD : mAccentL) : dark() ? 0xff70efde : acrylic() ? 0xff005543 : 0xff00745c; }
     /** A solid accent fill dark enough for white text in both themes (primary buttons, close discs). */
-    static int accentFill() { return dark() ? 0xff0b6e58 : accent(); }
+    static int accentFill() { return materialActive() ? (dark() ? mAccentFillD : mAccentFillL) : dark() ? 0xff0e6d61 : accent(); }
     /** Text drawn on an accent fill. */
-    static int accentInk() { return dark() ? 0xff06231d : 0xffffffff; }
+    static int accentInk() { return materialActive() && dark() ? mAccentInkD : dark() ? 0xff072b27 : 0xffffffff; }
     /** Accent at low alpha: selected tints. */
     static int accentSoft() { return (accent() & 0x00ffffff) | 0x1f000000; }
-    static int success() { return dark() ? 0xff4ed8a0 : 0xff0f7b53; }
-    static int warn()    { return dark() ? 0xfff2b75e : 0xff9a5b00; }
-    static int danger()  { return dark() ? 0xfff07a72 : 0xffb3261e; }
+    static int success() { return materialActive() ? accent() : dark() ? 0xff70efde : 0xff0f7b53; }
+    static int warn()    { return dark() ? 0xfff6c177 : 0xff9a5b00; }
+    static int danger()  { return dark() ? 0xffff7a73 : 0xffb3261e; }
     /** Touch ripple. */
     static int rippleColor() { return (accent() & 0x00ffffff) | 0x33000000; }
 
@@ -368,6 +401,7 @@ public final class Theme {
     }
 
     public static Context wrap(Context context) {
+        if (!materialReady) loadMaterial(context);
         return new DialogWindow(settingsContext(context), dark() ? android.R.style.Theme_Material_Panel : android.R.style.Theme_Material_Light_Panel);
     }
 

@@ -100,6 +100,7 @@ public final class Pad {
 
     /** Re-theme the overlays Pad owns, then the settings body. Invoked on dark/light toggle. */
     private void applyTheme(){
+        Theme.loadMaterial(activity);
         settings.applyTheme();
         if(settingsWindow!=null&&settingsWindow.isShowing())Theme.configureAcrylicWindow(settingsWindow.getWindow(),activity,true);
         if(launcher!=null)launcher.invalidate();
