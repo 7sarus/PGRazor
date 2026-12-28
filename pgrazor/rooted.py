@@ -259,8 +259,14 @@ def package(source, download=False, installer=True):
               'dex_sha256': runtime_assets.sha256(dex), 'payload_sha256': runtime_assets.sha256(payload),
               'location_callers': len(callers), 'abis': ABIS, 'installed': False}
     if installer:
+        import inject_build
         from rooted_installer import build_installer
-        apk = build_installer(module_zip, target, version, folder)
+        binaries = inject_build.build(abis=('arm64-v8a',))['arm64-v8a']
+        apk = build_installer(module_zip, target, version, folder,
+                              inject_dir='pgrazor-inject',
+                              inject_binaries={'classes.dex': Path(dex), 'payload.zip': payload,
+                                               'pgrazor-inject': binaries['inject'],
+                                               'libpgrazor-bootstrap.so': binaries['bootstrap']})
         report.update(installer=str(apk), installer_sha256=runtime_assets.sha256(apk))
     (folder / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print('Packaged:', module_zip, flush=True)

@@ -34,6 +34,8 @@ final class RootStatus {
         "[ -x /data/adb/apd ] && echo APDPATH=/data/adb/apd",
         "echo \"ZYGISK=$(magisk --sqlite \"select value from settings where key='zygisk'\" 2>/dev/null)\"",
         "for z in zygisksu rezygisk; do if [ -d \"$S/$z\" ]; then if [ -f \"$S/$z/disable\" ] || [ -f \"$S/$z/remove\" ]; then echo ZYGDISABLED=$z; else echo ZYGMOD=$z; fi; fi; done",
+        "if [ -d /data/adb/krizygisk ] && grep -rqs 'active=1' /data/adb/krizygisk 2>/dev/null && [ ! -f \"$S/krizygisk/disable\" ] && [ ! -f \"$S/krizygisk/remove\" ]; then echo ZYGP=krizygisk; fi",
+        "for m in $S/*/; do n=$(basename \"$m\"); if [ -d \"$m/zygisk\" ] && [ ! -f \"$m/disable\" ] && [ ! -f \"$m/remove\" ]; then echo ZYGENV=$n; fi; done",
         "[ -n \"$(pidof com.nianticlabs.pokemongo 2>/dev/null)\" ] && echo GAMERUNNING=1 || echo GAMERUNNING=0",
         RootModuleState.PROBE);
 
@@ -59,6 +61,8 @@ final class RootStatus {
     String gameVersionName = "";
     boolean gameVersionMatch;
     boolean gameCertTrusted;
+    boolean gameViaRoot;
+    String gameDetectNote = "";
 
     String rawProbe = "";                 // surfaced in the on-screen log for transparency
 
@@ -117,9 +121,17 @@ final class RootStatus {
     private void resolveZygisk(Map<String, String> values) {
         String module = values.get("ZYGMOD");
         String magiskSetting = values.get("ZYGISK");
+        String provider = values.get("ZYGP");
+        String zygEnv = values.get("ZYGENV");
         if (module != null) {
             zygiskActive = true;
             zygiskLabel = "Configured (" + module + ")";
+        } else if (provider != null) {
+            zygiskActive = true;
+            zygiskLabel = "Active (" + provider + ")";
+        } else if (zygEnv != null) {
+            zygiskActive = true;
+            zygiskLabel = "Provider loaded (" + zygEnv + ")";
         } else if (magiskSetting != null && magiskSetting.contains("value=1")) {
             zygiskActive = true;
             zygiskLabel = "Enabled";
@@ -144,7 +156,20 @@ final class RootStatus {
             gameVersionMatch = gameVersionCode == InstallerConfig.GAME_VERSION_CODE;
             gameCertTrusted = certificateTrusted(info);
         } catch (PackageManager.NameNotFoundException absent) {
-            gameInstalled = false;
+            // Some OEM builds hide installed packages from third-party apps even with <queries>.
+            RootShell.Result dirs = RootShell.run(
+                "if [ -d /data/data/" + InstallerConfig.GAME_PACKAGE + " ] || [ -d /data/user/0/"
+                    + InstallerConfig.GAME_PACKAGE + " ]; then echo GAME_DIR_PRESENT; fi", 10000);
+            RootShell.Result paths = RootShell.run("pm path " + InstallerConfig.GAME_PACKAGE, 10000);
+            String pmPath = paths.output == null ? "" : paths.output.trim();
+            gameDetectNote = "PackageManager hid the package. Root fallback -> dirs: started=" + dirs.started
+                + " timedOut=" + dirs.timedOut + " code=" + dirs.code + " marker="
+                + dirs.output.contains("GAME_DIR_PRESENT") + "; pm path: "
+                + (pmPath.isEmpty() ? "(empty, started=" + paths.started + " code=" + paths.code + ")"
+                    : pmPath.substring(0, Math.min(pmPath.length(), 120)));
+            gameViaRoot = (dirs.started && !dirs.timedOut && dirs.output.contains("GAME_DIR_PRESENT"))
+                || !pmPath.isEmpty();
+            gameInstalled = gameViaRoot;
         }
     }
 
@@ -166,6 +191,12 @@ final class RootStatus {
 
     /** A PGRazor module is already installed, so Install module is an update. */
     boolean moduleInstalled() { return module != null && module.installed; }
+
+    /** The live module's version string (from module.prop), or null when not installed. */
+    String moduleVersion() { return module != null ? module.version : null; }
+
+    /** True while the root manager has the module switched off (disable flag present). */
+    boolean moduleDisabled() { return module != null && module.disabled; }
 
     boolean moduleActive() { return module != null && module.isActive(); }
 
@@ -292,6 +323,7 @@ final class RootStatus {
 
     private String describeGame() {
         if (!gameInstalled) return "not installed";
+        if (gameViaRoot) return "installed (confirmed via root)";
         String base = (gameVersionName.isEmpty() ? "?" : gameVersionName) + " (" + gameVersionCode + ")";
         if (!gameCertTrusted) return base + " — not the official Niantic signature";
         if (gameVersionMatch) return base + " — supported";

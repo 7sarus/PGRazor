@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parent
 INSTALLER_DIR = ROOT / 'root-installer'
 PACKAGE = 'dev.pgrazor.root'
 # Classes that must exist after compilation; a missing one means javac silently skipped sources.
-EXPECTED_CLASSES = ('InstallerActivity', 'RestartActivity', 'PGRazorTileService', 'RootShell', 'RootStatus', 'InstallerConfig')
+EXPECTED_CLASSES = ('InstallerActivity', 'RestartActivity', 'PGRazorTileService', 'RootShell', 'RootStatus',
+                    'InstallerConfig', 'Injector', 'AutoInjectService', 'BootReceiver')
+# Asset names bundled under assets/pgrazor-inject/ when ptrace injection is included.
+NOZYGISK_ASSETS = ('classes.dex', 'payload.zip', 'pgrazor-inject', 'libpgrazor-bootstrap.so')
 
 
 def installer_version_code(version):
@@ -53,7 +56,7 @@ def installer_version_code(version):
     return code
 
 
-def _config_source(target, version, module_asset):
+def _config_source(target, version, module_asset, inject_dir=None, preview=False):
     """Generates InstallerConfig.java: the game target, PGRazor version and the trusted certificate.
 
     The official game certificate digest is reused from nonroot.NIANTIC_CERT_SHA256 so the installer
@@ -68,7 +71,9 @@ def _config_source(target, version, module_asset):
         'final class InstallerConfig {\n',
         '    private InstallerConfig() {}\n',
         '    static final String PGRAZOR_VERSION = ' + literal(version) + ';\n',
-        '    static final String MODULE_ASSET = ' + literal(module_asset) + ';\n',
+        '    static final String MODULE_ASSET = ' + (literal(module_asset) if module_asset else 'null') + ';\n',
+        '    static final String INJECT_DIR = ' + (literal(inject_dir) if inject_dir else 'null') + ';\n',
+        '    static final boolean PREVIEW = ' + ('true' if preview else 'false') + ';\n',
         '    static final String GAME_PACKAGE = ' + literal(target['package']) + ';\n',
         '    static final long GAME_VERSION_CODE = ' + str(int(target['versionCode'])) + 'L;\n',
         '    static final String GAME_VERSION_NAME = ' + literal(target.get('versionName', '')) + ';\n',
@@ -87,7 +92,7 @@ def _manifest(version):
     return text
 
 
-def compile_sources(target, version, folder, module_name):
+def compile_sources(target, version, folder, module_name, inject_dir=None, preview=False):
     """Compile all installer entry points; source CI needs no module or signing key."""
     sources = sorted((INSTALLER_DIR / 'src').rglob('*.java'))
     if not sources:
@@ -95,7 +100,8 @@ def compile_sources(target, version, folder, module_name):
     classes = Path(folder) / ('installer-compile-' + uuid.uuid4().hex[:12])
     classes.mkdir(parents=True)
     config = classes / 'InstallerConfig.java'
-    config.write_text(_config_source(target, version, module_name), encoding='utf-8')
+    config.write_text(_config_source(target, version, module_name, inject_dir=inject_dir, preview=preview),
+                      encoding='utf-8')
     build.run('javac', '-encoding', 'UTF-8', '-source', '8', '-target', '8',
               '-classpath', build.ANDROID, '-d', classes, config, *sources)
     for name in EXPECTED_CLASSES:
@@ -104,31 +110,23 @@ def compile_sources(target, version, folder, module_name):
     return classes
 
 
-def build_installer(module_zip, target, version, folder):
+def build_installer(module_zip, target, version, folder, inject_dir=None, inject_binaries=None):
     """Compiles, packages and signs the PGRazor Root installer APK; returns the signed APK Path.
 
-    Parameters mirror what rooted.package() already has in scope:
-      module_zip  the module zip Path (rooted.write_zip output) embedded under assets/<name>
-      target      {'package','versionCode','versionName'} of the supported game (rooted's target)
-      version     PGRazor version string (build.release_version output, e.g. 'v0.2.2')
-      folder      the rooted build run folder; all intermediates and the APK are written here
-
-    Integration call to add to rooted.package(), right after module_zip is written:
-
-        import rooted_installer
-        installer = rooted_installer.build_installer(module_zip, target, version, folder)
-        report['installer'] = str(installer)
-        report['installer_sha256'] = runtime_assets.sha256(installer)
-
-    Uses build.TOOLS / build.ANDROID (the installed SDK) and build.signing_args() (the same key as
-    the patched APK), so it inherits the project's offline javac/d8/aapt/apksigner tooling.
+    When inject_dir and inject_binaries are provided, bundles the ptrace injector payload
+    (classes.dex, payload.zip, pgrazor-inject, libpgrazor-bootstrap.so) under assets/<inject_dir>/.
     """
-    module_zip = Path(module_zip).resolve()
+    module_zip = Path(module_zip).resolve() if module_zip is not None else None
     folder = Path(folder).resolve()
-    if not module_zip.is_file():
+    if module_zip is not None and not module_zip.is_file():
         raise FileNotFoundError('Module zip not found: ' + str(module_zip))
+    if inject_dir:
+        missing = [name for name in NOZYGISK_ASSETS if not inject_binaries or name not in inject_binaries]
+        if missing:
+            raise ValueError('Missing ptrace injector assets: ' + ', '.join(missing))
     version = 'v' + str(version).removeprefix('v')
-    classes = compile_sources(target, version, folder, module_zip.name)
+    module_name = module_zip.name if module_zip is not None else None
+    classes = compile_sources(target, version, folder, module_name, inject_dir=inject_dir)
 
     jar = folder / 'installer-classes.jar'
     with zipfile.ZipFile(jar, 'w', zipfile.ZIP_DEFLATED) as out:
@@ -146,8 +144,16 @@ def build_installer(module_zip, target, version, folder):
               '-S', INSTALLER_DIR / 'res', '-I', build.ANDROID, '-F', unsigned)
     with zipfile.ZipFile(unsigned, 'a', zipfile.ZIP_DEFLATED) as out:
         out.write(dex_dir / 'classes.dex', 'classes.dex')
-        # Already a compressed zip; store it so the APK is not needlessly recompressed.
-        out.write(module_zip, 'assets/' + module_zip.name, compress_type=zipfile.ZIP_STORED)
+        if module_zip is not None:
+            # Already a compressed zip; store it so the APK is not needlessly recompressed.
+            out.write(module_zip, 'assets/' + module_zip.name, compress_type=zipfile.ZIP_STORED)
+        if inject_dir:
+            for name in NOZYGISK_ASSETS:
+                path = Path(inject_binaries[name])
+                if not path.is_file():
+                    raise FileNotFoundError('Injector asset not found: ' + str(path))
+                mode = zipfile.ZIP_STORED if name.endswith('.zip') else zipfile.ZIP_DEFLATED
+                out.write(path, 'assets/' + inject_dir + '/' + name, compress_type=mode)
 
     aligned = folder / 'installer-aligned.apk'
     build.run(build.tool('zipalign'), '-f', '4', unsigned, aligned)
@@ -174,6 +180,8 @@ def main(argv=None):
                   'versionName': profile['game_version']}
         with tempfile.TemporaryDirectory(prefix='pgrazor-installer-check-') as folder:
             compile_sources(target, build.release_version(ROOT), folder, 'PGRazor-Root-module.zip')
+            compile_sources(target, build.release_version(ROOT), folder, 'PGRazor-Root-module.zip',
+                            inject_dir='pgrazor-inject')
         return
     if not args.report:
         parser.error('report is required unless --check is supplied')

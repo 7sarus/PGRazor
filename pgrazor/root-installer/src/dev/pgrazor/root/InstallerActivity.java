@@ -50,6 +50,8 @@ public final class InstallerActivity extends Activity {
     private Button toggleButton;
     private Button launchButton;
     private Button launchPGRazorButton;
+    private Button injectButton;
+    private Button autoInjectButton;
     private TextView launchNote;
     private boolean pendingLogged;
     private boolean resumed;
@@ -70,7 +72,7 @@ public final class InstallerActivity extends Activity {
         int boxPad = Math.round(12 * density);
 
         TextView heading = new TextView(this);
-        heading.setText("PGRazor Root installer");
+        heading.setText("PGRazor Root installer " + InstallerConfig.PGRAZOR_VERSION);
         heading.setTextSize(24);
         heading.setTextColor(Color.WHITE);
         screen.addView(heading);
@@ -110,6 +112,15 @@ public final class InstallerActivity extends Activity {
         launchButton.setEnabled(false);
         launchPGRazorButton.setEnabled(false);
         screen.addView(launches);
+        if (InstallerConfig.INJECT_DIR != null) {
+            LinearLayout injectRow = new LinearLayout(this);
+            injectRow.setOrientation(LinearLayout.HORIZONTAL);
+            injectButton = addButton(injectRow, "Start (ptrace)", v -> runInject());
+            autoInjectButton = addButton(injectRow, autoInjectLabel(), v -> toggleAutoInject());
+            injectButton.setEnabled(false);
+            screen.addView(injectRow);
+            AutoInjectService.start(this);
+        }
         launchNote = new TextView(this);
         launchNote.setTextSize(12);
         launchNote.setTextColor(Color.LTGRAY);
@@ -207,8 +218,11 @@ public final class InstallerActivity extends Activity {
                 } else if (!detected.managerSupported) {
                     log("No supported root manager (needs Magisk 27+, KernelSU or APatch).");
                 } else {
-                    if (!detected.zygiskActive) {
+                    if (!detected.gameDetectNote.isEmpty()) log(detected.gameDetectNote);
+                    if (!detected.zygiskActive && InstallerConfig.INJECT_DIR == null) {
                         log("Zygisk is required. PGRazor will not load until Zygisk is active: " + detected.zygiskLabel);
+                    } else if (!detected.zygiskActive) {
+                        log("Zygisk is not active (" + detected.zygiskLabel + "); ptrace injection can still load PGRazor without Zygisk.");
                     }
                     if (detected.gameInstalled && !detected.gameCertTrusted) {
                         log("The installed Pokémon GO is not Niantic-signed. Use the official app; PGRazor stays off otherwise.");
@@ -431,6 +445,44 @@ public final class InstallerActivity extends Activity {
         launchNote.setVisibility(note == null ? View.GONE : View.VISIBLE);
     }
 
+    private String autoInjectLabel() {
+        return AutoInjectService.isEnabled(this) ? "Auto Injection: ON" : "Auto Injection: OFF";
+    }
+
+    private void runInject() {
+        if (busy || InstallerConfig.INJECT_DIR == null || status == null || !status.rooted) return;
+        setBusy(true);
+        log("Starting ptrace injection…");
+        new Thread(() -> Injector.inject(InstallerActivity.this, new Injector.Callback() {
+            @Override public void line(String message) {
+                handler.post(() -> log(message));
+            }
+            @Override public void done(boolean success, String summary) {
+                handler.post(() -> {
+                    log((success ? "OK: " : "FAILED: ") + summary);
+                    setBusy(false);
+                });
+            }
+        }), "pgrazor-inject").start();
+    }
+
+    private void toggleAutoInject() {
+        if (busy || InstallerConfig.INJECT_DIR == null) return;
+        boolean next = !AutoInjectService.isEnabled(this);
+        AutoInjectService.setEnabled(this, next);
+        if (next) {
+            AutoInjectService.start(this);
+            log("Auto Injection enabled — will inject when Pokémon GO starts.");
+        } else {
+            stopService(new Intent(this, AutoInjectService.class));
+            log("Auto Injection disabled.");
+        }
+        if (autoInjectButton != null) {
+            autoInjectButton.setText(autoInjectLabel());
+            autoInjectButton.setTextColor(next ? STATUS_OK : STATUS_BAD);
+        }
+    }
+
     private void setBusy(boolean value) {
         busy = value;
         checkButton.setEnabled(!value);
@@ -439,6 +491,12 @@ public final class InstallerActivity extends Activity {
         rebootButton.setEnabled(!value && status != null && status.rooted);
         launchButton.setEnabled(!value && status != null && status.gameInstalled);
         launchPGRazorButton.setEnabled(canLaunchPGRazor());
+        if (injectButton != null) injectButton.setEnabled(!value && status != null && status.rooted && status.gameInstalled);
+        if (autoInjectButton != null) {
+            autoInjectButton.setEnabled(!value);
+            autoInjectButton.setText(autoInjectLabel());
+            autoInjectButton.setTextColor(AutoInjectService.isEnabled(this) ? STATUS_OK : STATUS_BAD);
+        }
         updateLaunchNote();
     }
 

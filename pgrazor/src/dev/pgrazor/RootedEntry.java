@@ -1,5 +1,7 @@
 package dev.pgrazor;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
 import java.util.function.Consumer;
 
@@ -16,11 +18,44 @@ public final class RootedEntry {
     private RootedEntry() {}
 
     public static void start(byte[] dex, byte[] payload, String dataDir) throws Exception {
+        startInternal(dex, payload, dataDir, null);
+    }
+
+    /**
+     * External-injection entry: called by the native bootstrap library after the game is already
+     * running (standalone injector path, no Zygisk). The game's class loader already exists, so it
+     * is published to the delegate immediately instead of waiting for a later hook.
+     */
+    public static void startExternal(byte[] dex, byte[] payload, String dataDir, ClassLoader gameLoader)
+            throws Exception {
+        startInternal(dex, payload, dataDir, gameLoader);
+    }
+
+    private static void startInternal(byte[] dex, byte[] payload, String dataDir, ClassLoader gameLoader)
+            throws Exception {
+        File traceFile = new File(new File(new File(dataDir, "code_cache"), "pgrazor-root"), "entry.log");
+        traceFile.getParentFile().mkdirs();
+        trace(traceFile, "startInternal enter; gameLoader=" + gameLoader);
         GameDelegate parent = new GameDelegate();
+        if (gameLoader != null) parent.accept(gameLoader);
         ClassLoader runtime = new dalvik.system.InMemoryDexClassLoader(ByteBuffer.wrap(dex), parent);
-        Class.forName("dev.pgrazor.RootedRuntime", true, runtime)
-            .getMethod("start", byte[].class, String.class, Consumer.class)
-            .invoke(null, payload, dataDir, parent);
+        trace(traceFile, "runtime loader created: " + runtime);
+        Class<?> root = Class.forName("dev.pgrazor.RootedRuntime", true, runtime);
+        trace(traceFile, "RootedRuntime resolved: " + root);
+        try {
+            root.getMethod("start", byte[].class, String.class, Consumer.class)
+                .invoke(null, payload, dataDir, parent);
+            trace(traceFile, "RootedRuntime.start returned");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            trace(traceFile, "RootedRuntime.start threw: " + e.getCause());
+            throw e;
+        }
+    }
+
+    private static void trace(File file, String message) {
+        try (FileOutputStream out = new FileOutputStream(file, true)) {
+            out.write((System.currentTimeMillis() + " " + message + "\n").getBytes("UTF-8"));
+        } catch (Throwable ignored) {}
     }
 
     /** Parent of the PGRazor loader: framework classes first, then the game's loader once published. */
