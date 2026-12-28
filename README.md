@@ -95,14 +95,14 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`5172ddfa`](https://github.com/7sarus/PGRazor/actions/runs/52403216326) | feat(root): add ptrace injection and Android 17 ART trampoline fix | ❌ Failure | 2026-12-28 22:54 UTC (04:24 IST) | — |
+| `main` | [`5172ddfa`](https://github.com/7sarus/PGRazor/actions/runs/52403216242) | feat(root): add ptrace injection and Android 17 ART trampoline fix | ✅ Success | 2026-12-28 22:54 UTC (04:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52403216242/artifacts/18096075356) |
 | `main` | [`e7ef944a`](https://github.com/7sarus/PGRazor/actions/runs/51813871683) | fix(map): restore upstream favorites and window state lost in the merge | ✅ Success | 2026-12-25 16:22 UTC (21:52 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51813871683/artifacts/17859337080) |
 | `main` | [`e7ef944a`](https://github.com/7sarus/PGRazor/actions/runs/51813871640) | fix(map): restore upstream favorites and window state lost in the merge | ✅ Success | 2026-12-25 16:22 UTC (21:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51813871640/artifacts/17859008547) |
 | `main` | [`8783b46c`](https://github.com/7sarus/PGRazor/actions/runs/51782654770) | Merge branch 'main' of https://github.com/7sarus/PGRazor | ✅ Success | 2026-12-25 12:08 UTC (17:38 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51782654770/artifacts/17847259909) |
 | `main` | [`8783b46c`](https://github.com/7sarus/PGRazor/actions/runs/51782654763) | Merge branch 'main' of https://github.com/7sarus/PGRazor | ✅ Success | 2026-12-25 12:08 UTC (17:38 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51782654763/artifacts/17847602639) |
 | `main` | [`20e486bc`](https://github.com/7sarus/PGRazor/actions/runs/51434832222) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-23 20:49 UTC (02:19 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51434832222/artifacts/17704853120) |
 | `main` | [`20e486bc`](https://github.com/7sarus/PGRazor/actions/runs/51434832337) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-23 20:49 UTC (02:19 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51434832337/artifacts/17705823187) |
-| `main` | [`dc45b4b0`](https://github.com/7sarus/PGRazor/actions/runs/51366487590) | fix(sniper): clear PoGoCoordinates note on exact IV change and add wildcard tests | ✅ Success | 2026-12-23 15:16 UTC (20:46 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51366487590/artifacts/17676964302) |
-| `main` | [`dc45b4b0`](https://github.com/7sarus/PGRazor/actions/runs/51366487455) | fix(sniper): clear PoGoCoordinates note on exact IV change and add wildcard tests | ✅ Success | 2026-12-23 15:16 UTC (20:46 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51366487455/artifacts/17676344632) |
 
 ## Repository layout
 
