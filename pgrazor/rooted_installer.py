@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 INSTALLER_DIR = ROOT / 'root-installer'
 PACKAGE = 'dev.pgrazor.root'
 # Classes that must exist after compilation; a missing one means javac silently skipped sources.
-EXPECTED_CLASSES = ('InstallerActivity', 'RestartActivity', 'PGRazorTileService', 'RootShell', 'RootStatus',
+EXPECTED_CLASSES = ('InstallerActivity', 'InstallerUi', 'RestartActivity', 'PGRazorTileService', 'RootShell', 'RootStatus',
                     'InstallerConfig', 'Injector', 'AutoInjectService', 'BootReceiver')
 # Asset names bundled under assets/pgrazor-inject/ when ptrace injection is included.
 NOZYGISK_ASSETS = ('classes.dex', 'payload.zip', 'pgrazor-inject', 'libpgrazor-bootstrap.so')

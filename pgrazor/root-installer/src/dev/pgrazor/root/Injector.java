@@ -255,8 +255,9 @@ final class Injector {
             + " && chown " + gameUid + ":" + gameUid + " " + cache + "/*"
             + " && chmod 400 " + cache + "/*"
             + " && chcon -R \"$(ls -dZ $C/cache | awk '{print $1}')\" " + cache + " 2>/dev/null; true"
-            + " && cp " + src + "/pgrazor-inject /data/local/tmp/pgrazor-inject"
-            + " && chmod 700 /data/local/tmp/pgrazor-inject"
+            + " && cp " + src + "/pgrazor-inject /data/local/tmp/pgrazor-inject.tmp"
+            + " && chmod 700 /data/local/tmp/pgrazor-inject.tmp"
+            + " && mv -f /data/local/tmp/pgrazor-inject.tmp /data/local/tmp/pgrazor-inject"
             + " && ls -la " + cache;
         return RootShell.run(script, 60_000L);
     }
