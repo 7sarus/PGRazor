@@ -3,6 +3,7 @@
 #include "game_bindings.h"
 #include "hook_engine.h"
 #include "rocket_combat.h"
+#include "pvp_combat.h"
 #include "runtime_bootstrap.h"
 #include "runtime_metadata.h"
 #include "runtime_transport.h"
@@ -51,16 +52,26 @@ const PgrRuntimeTransportApi *transport(){return static_cast<const PgrRuntimeTra
 void event(const std::string &json){auto tr=transport();if(!tr)return;PgrRuntimeTransportString s[]={{"rocket-swap",11},{json.c_str(),uint32_t(json.size())}};tr->emit(19,nullptr,0,s,2);}
 void status(const char *phase,const std::string &message){event(std::string("{\"phase\":\"")+phase+"\",\"message\":\""+message+"\"}");}
 
-// Team GO Rocket automation on: active, rocketAllowed and any rocketOptions bit, from one fresh snapshot.
-bool configured(){
+struct SwapPolicy { bool rocket = false; bool pvp = false; };
+SwapPolicy read_policy(){
+ SwapPolicy p{};
  auto tr=transport();PgrRuntimeTransportSample a{},z{};
- if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault)return false;
- int active=0,allowed=0;int32_t options=0;
- if(tr->get_bool(3,&active)||tr->get_bool(26,&allowed)||tr->get_int(6,&options))return false;
- if(tr->sample(&z)||!z.snapshot_fresh||z.snapshot_seq!=a.snapshot_seq)return false;
- return active==1&&allowed==1&&(options>0||pgr_smart_battle_enabled());
+ if(!tr||tr->sample(&a)||!a.snapshot_fresh||a.fault)return p;
+ int active=0,allowed=0,pvp_allowed=0;int32_t options=0;
+ char pvp_buf[32]{};uint32_t pvp_len=0;
+ if(tr->get_bool(3,&active)||tr->get_bool(26,&allowed)||tr->get_int(6,&options)||
+    tr->get_bool(42,&pvp_allowed)||tr->get_string(33,pvp_buf,sizeof(pvp_buf)-1,&pvp_len))return p;
+ if(tr->sample(&z)||!z.snapshot_fresh||z.snapshot_seq!=a.snapshot_seq)return p;
+ if(active!=1)return p;
+ p.rocket=(allowed==1)&&(options>0||pgr_smart_battle_enabled());
+ p.pvp=(pvp_allowed==1)&&(pgr_pvp_parse_config(pvp_buf,pvp_len)>0);
+ return p;
 }
+bool configured(){const SwapPolicy p=read_policy();return p.rocket||p.pvp;}
 bool rocket_battle(){
+ const SwapPolicy p=read_policy();
+ if(p.pvp&&!pgr_dailies_training_battle()&&pgr_pvp_combat_active&&pgr_pvp_combat_active())return true;
+ if(!p.rocket)return false;
  if(pgr_dailies_training_battle())return true;  // EZ Dailies' Team Leader training: same vNext swap prompt
  auto api=static_cast<const pgr_rocket_combat_api_v1*>(pgrazor_rocket_combat_api(1));
  if(!api||!api->sample)return false;

@@ -25,6 +25,9 @@ public final class ControlSettingsTest {
             Control.setRaidPremiumCatch(true);
             Control.setLocalTimeOverlay(true);
             Control.setRocketOptions(5);
+            Control.setPvpOptions(6);
+            Control.setPvpOptions(99); Control.setPvpOptions(-1);
+            if(Control.pvpOptions()!=6||!Control.pvpConfig().equals("P1|6"))throw new AssertionError("Invalid pvpOptions must not overwrite valid value");
             Control.setItemCatalog("1|Poke Ball|150\n101|Potion|4");
             Control.saveItemRules(true,"1:100;101:0;","1:100;101:0;2:250;");
             try{Control.saveItemRules(true,"1:-1;","");throw new AssertionError("Negative cap accepted");}catch(IllegalArgumentException expected){}
@@ -60,6 +63,7 @@ public final class ControlSettingsTest {
         if(!Control.raidPremiumCatch())throw new AssertionError("Raid premium catch not persisted across process restart");
         if(!Control.localTimeOverlay())throw new AssertionError("Local clock not persisted across process restart");
         if(Control.rocketOptions()!=5||Control.rocketAllowed())throw new AssertionError("Rocket persistence/readiness");
+        if(Control.pvpOptions()!=6||Control.pvpAllowed()||!Control.pvpConfig().equals("P1|6"))throw new AssertionError("PvP persistence/readiness");
         if(Control.itemAccessAllowed())throw new AssertionError("Item settings bypassed readiness");
         if(!Control.quickSpinEnabled()||!Control.autoTransferEnabled()||Control.transferProtect()!=13||!Control.quickBallEnabled()||!Control.quickSummaryEnabled()||Control.throwGrade()!=3||
            !Control.throwCurve()||Control.mapTapMode()!=2||!Control.cameraRelative())
@@ -99,7 +103,7 @@ public final class ControlSettingsTest {
             // Read the file directly: this proves the daemon writer drained the newest coalesced snapshot.
             java.util.Properties saved=new java.util.Properties();
             try(java.io.FileInputStream in=new java.io.FileInputStream(new java.io.File(args[1],"pgrazor-settings-v1.properties"))){saved.load(in);}
-            if(!"981".equals(saved.getProperty("battleOptions"))||!"705".equals(saved.getProperty("berryPriority"))||!"5".equals(saved.getProperty("rocketOptions"))||!"true".equals(saved.getProperty("gymRepeatEnabled"))||!"true".equals(saved.getProperty("instantLoading"))||!"true".equals(saved.getProperty("raidPremiumCatch")))
+            if(!"981".equals(saved.getProperty("battleOptions"))||!"705".equals(saved.getProperty("berryPriority"))||!"5".equals(saved.getProperty("rocketOptions"))||!"6".equals(saved.getProperty("pvpOptions"))||!"true".equals(saved.getProperty("gymRepeatEnabled"))||!"true".equals(saved.getProperty("instantLoading"))||!"true".equals(saved.getProperty("raidPremiumCatch")))
                 throw new AssertionError("Queued settings were not flushed to disk before exit");
         }
         System.out.println("PASS: settings "+args[0]);

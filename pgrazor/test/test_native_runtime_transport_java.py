@@ -50,6 +50,10 @@ def control_shell():
     specs.append(('concealUsernameConfig', '', 'String'))
     specs.append(('bulkTransferConfig', '', 'String'))
     specs.append(('instantLoadingConfig', '', 'String'))
+    specs.append(('pvpAllowed', '', 'boolean'))
+    specs.append(('pvpConfig', '', 'String'))
+    specs.append(('setPvpReady', 'boolean,String', 'void'))
+    specs.append(('setPvpStatus', 'String', 'void'))
     methods = []
     for name, params, expected_result in specs:
         actual = re.search(r'public static\s+(?:synchronized\s+)?([\w\[\]]+)\s+' + name + r'\(([^)]*)\)', source)
@@ -95,6 +99,8 @@ def control_shell():
             body = 'reads++;return "U2|1|Player42";'
         elif name == 'instantLoadingConfig':
             body = 'reads++;return "I1|1";'
+        elif name == 'pvpConfig':
+            body = 'reads++;return "P1|5";'
         elif name == 'bulkTransferConfig':
             body = 'reads++;return "B1|1";'
         elif name == 'routeGiftConfig':
