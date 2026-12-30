@@ -85,6 +85,7 @@ public final class InstallerActivity extends Activity {
     private TextView autoInjectSub;
     private LinearLayout startBtn;
     private LinearLayout homeLaunchBtn;
+    private LinearLayout killGameBtn;
 
     // Settings tab (UI toggles + module controls)
     private TextView moduleStatusRows;
@@ -112,8 +113,10 @@ public final class InstallerActivity extends Activity {
     private boolean pausedOnce;
     private long syncedCacheAt;
     private volatile boolean busy;
+    private volatile boolean injecting;
     private volatile boolean injectActive;
     private volatile String injectStateLabel = "Idle";
+    private int injectSeq;
     private RootStatus status;
 
     @Override protected void onCreate(Bundle state) {
@@ -368,13 +371,20 @@ public final class InstallerActivity extends Activity {
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(-1, -2);
         arLp.topMargin = InstallerUi.dp(this, 10);
-        startBtn = InstallerUi.actionButton(this, "\u25B6  Start", InstallerUi.ACCENT, InstallerUi.ON_ACCENT, v -> runInject());
+        startBtn = InstallerUi.actionButton(this, "\u25B6  Start", InstallerUi.ACCENT, InstallerUi.ON_ACCENT,
+            v -> { if (injecting || injectActive) stopGame(true); else runInject(); });
         homeLaunchBtn = InstallerUi.actionButton(this, "Launch Game", InstallerUi.CARD_ALT, InstallerUi.TEXT, v -> launchGame(false));
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1f);
         b1.rightMargin = InstallerUi.dp(this, 8);
         actionRow.addView(startBtn, b1);
         actionRow.addView(homeLaunchBtn, new LinearLayout.LayoutParams(0, -2, 1f));
         controlsCol.addView(actionRow, arLp);
+
+        killGameBtn = InstallerUi.actionButton(this, "Kill Game", InstallerUi.ERR_SOFT, InstallerUi.ERR,
+            v -> stopGame(injecting || injectActive));
+        LinearLayout.LayoutParams killLp = new LinearLayout.LayoutParams(-1, -2);
+        killLp.topMargin = InstallerUi.dp(this, 8);
+        controlsCol.addView(killGameBtn, killLp);
 
         if (isTablet) {
             LinearLayout split = new LinearLayout(this);
@@ -396,8 +406,7 @@ public final class InstallerActivity extends Activity {
         }
 
         // Footer version pinned below controls with logs living only in the Logs tab.
-        View spacer = new View(this);
-        col.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1f));
+        col.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1f));
         TextView footer = InstallerUi.text(this,
             "Version " + InstallerConfig.PGRAZOR_VERSION, 11.5f, InstallerUi.FAINT, false);
         footer.setGravity(Gravity.CENTER);
@@ -740,16 +749,23 @@ public final class InstallerActivity extends Activity {
 
     private void runInject() {
         if (busy || InstallerConfig.INJECT_DIR == null || status == null || !status.rooted) return;
+        final int seq = ++injectSeq;
         injectActive = false;
+        injecting = true;
         injectStateLabel = "Injecting";
         setBusy(true);
         log("Starting ptrace injection…");
         new Thread(() -> Injector.inject(InstallerActivity.this, new Injector.Callback() {
             @Override public void line(String message) {
-                handler.post(() -> log(message));
+                handler.post(() -> {
+                    if (seq != injectSeq) return;
+                    log(message);
+                });
             }
             @Override public void done(boolean success, String summary) {
                 handler.post(() -> {
+                    if (seq != injectSeq) return;
+                    injecting = false;
                     injectActive = success;
                     injectStateLabel = success ? "Injected" : "Failed";
                     log((success ? "OK: " : "FAILED: ") + summary);
@@ -757,6 +773,32 @@ public final class InstallerActivity extends Activity {
                 });
             }
         }), "pgrazor-inject").start();
+    }
+
+    private void stopGame(boolean cancelInject) {
+        if (status == null || !status.rooted || (busy && !injecting)) return;
+        if (!cancelInject && !status.gameInstalled) return;
+        if (cancelInject) {
+            ++injectSeq;
+            injecting = false;
+            injectActive = false;
+            injectStateLabel = "Idle";
+        }
+        setBusy(true);
+        log(cancelInject ? "Stopping injection and closing Pokémon GO…" : "Killing Pokémon GO…");
+        // Bracket first char so pkill never matches its own su shell command line.
+        final String cmd = (cancelInject ? "pkill -f '[p]grazor-inject' 2>/dev/null || true; " : "")
+            + "am force-stop " + InstallerConfig.GAME_PACKAGE;
+        new Thread(() -> {
+            RootShell.Result r = RootShell.run(cmd, cancelInject ? 15_000L : 10_000L);
+            handler.post(() -> {
+                if (!r.output.isEmpty()) log(r.output);
+                log(r.ok()
+                    ? (cancelInject ? "OK: Stopped injection and closed Pokémon GO." : "OK: Killed Pokémon GO.")
+                    : (cancelInject ? "FAILED: Could not stop Pokémon GO." : "FAILED: Could not kill Pokémon GO."));
+                setBusy(false);
+            });
+        }, "pgrazor-stop").start();
     }
 
     private void setAutoInject(boolean enabled) {
@@ -971,7 +1013,7 @@ public final class InstallerActivity extends Activity {
                 heroBg = InstallerUi.ACCENT_SOFT; statusFg = InstallerUi.ACCENT; embColor = InstallerUi.ACCENT;
                 headline = "Status: RUNNING";
                 sub = "ptrace injection active";
-            } else if (busy && "Injecting".equals(injectStateLabel)) {
+            } else if (injecting) {
                 heroBg = InstallerUi.WARN_SOFT; statusFg = InstallerUi.WARN; embColor = InstallerUi.WARN;
                 headline = "Status: INJECTING";
                 sub = "Attaching to Pokémon GO…";
@@ -1009,9 +1051,17 @@ public final class InstallerActivity extends Activity {
             ? InstallerUi.ACCENT : InstallerUi.MUTED);
 
         // Home buttons
-        InstallerUi.styleButton(this, startBtn, "\u25B6  Start", InstallerUi.ACCENT, InstallerUi.ON_ACCENT, canInject);
+        boolean showStop = injecting || injectActive;
+        boolean canStop = (!busy || injecting) && status != null && status.rooted;
+        InstallerUi.styleButton(this, startBtn,
+            showStop ? "\u25A0  Stop" : "\u25B6  Start",
+            showStop ? InstallerUi.ERR_SOFT : InstallerUi.ACCENT,
+            showStop ? InstallerUi.ERR : InstallerUi.ON_ACCENT,
+            showStop ? canStop : canInject);
         InstallerUi.styleButton(this, homeLaunchBtn, "Launch Game", InstallerUi.CARD_ALT, InstallerUi.TEXT,
             !busy && status != null && status.gameInstalled);
+        InstallerUi.styleButton(this, killGameBtn, "Kill Game", InstallerUi.ERR_SOFT, InstallerUi.ERR,
+            canStop && status.gameInstalled);
         autoInjectSwitch.setEnabled(!busy && InstallerConfig.INJECT_DIR != null);
         boolean autoOn = autoInjectSwitch.isChecked();
         autoInjectSwitch.setThumbTintList(ColorStateList.valueOf(autoOn ? InstallerUi.ACCENT : InstallerUi.MUTED));

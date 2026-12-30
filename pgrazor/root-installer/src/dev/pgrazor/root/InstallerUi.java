@@ -246,7 +246,7 @@ final class InstallerUi {
 
     /** Lightweight 24dp vector-style navigation icons drawn on Canvas (zero R.java coupling). */
     static final class TabIcon extends Drawable {
-        static final int HOME = 0, MODULE = 1, DIAG = 2, ABOUT = 3, SETTINGS = 4;
+        static final int HOME = 0, DIAG = 2, ABOUT = 3, SETTINGS = 4;
         private final int kind;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int color;
@@ -283,10 +283,6 @@ final class InstallerUi {
                 path.lineTo(ox + 18 * s, oy + 19 * s);
                 path.lineTo(ox + 18 * s, oy + 10 * s);
                 canvas.drawPath(path, p);
-            } else if (kind == MODULE) {
-                canvas.drawRoundRect(new RectF(ox + 4 * s, oy + 5 * s, ox + 20 * s, oy + 19 * s), 3 * s, 3 * s, p);
-                canvas.drawLine(ox + 4 * s, oy + 10 * s, ox + 20 * s, oy + 10 * s, p);
-                canvas.drawLine(ox + 12 * s, oy + 10 * s, ox + 12 * s, oy + 19 * s, p);
             } else if (kind == DIAG) {
                 canvas.drawRoundRect(new RectF(ox + 3.5f * s, oy + 5 * s, ox + 20.5f * s, oy + 19 * s), 2.5f * s, 2.5f * s, p);
                 Path chev = new Path();
