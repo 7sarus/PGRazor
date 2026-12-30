@@ -246,7 +246,7 @@ final class InstallerUi {
 
     /** Lightweight 24dp vector-style navigation icons drawn on Canvas (zero R.java coupling). */
     static final class TabIcon extends Drawable {
-        static final int HOME = 0, MODULE = 1, DIAG = 2, ABOUT = 3;
+        static final int HOME = 0, MODULE = 1, DIAG = 2, ABOUT = 3, SETTINGS = 4;
         private final int kind;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int color;
@@ -295,6 +295,16 @@ final class InstallerUi {
                 chev.lineTo(ox + 7.5f * s, oy + 15 * s);
                 canvas.drawPath(chev, p);
                 canvas.drawLine(ox + 12.5f * s, oy + 15 * s, ox + 16.5f * s, oy + 15 * s, p);
+            } else if (kind == SETTINGS) {
+                // Clean gear ring with 8 short spokes.
+                canvas.drawCircle(ox + 12 * s, oy + 12 * s, 5.2f * s, p);
+                canvas.drawCircle(ox + 12 * s, oy + 12 * s, 2.2f * s, p);
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4.0;
+                    float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+                    canvas.drawLine(ox + (12 + 5.6f * cos) * s, oy + (12 + 5.6f * sin) * s,
+                        ox + (12 + 8.3f * cos) * s, oy + (12 + 8.3f * sin) * s, p);
+                }
             } else {
                 canvas.drawCircle(ox + 12 * s, oy + 12 * s, 8.5f * s, p);
                 canvas.drawLine(ox + 12 * s, oy + 11 * s, ox + 12 * s, oy + 16.5f * s, p);

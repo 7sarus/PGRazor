@@ -44,11 +44,11 @@ import java.util.Locale;
  * Adaptive navigation: bottom bar on phones, left rail on tablets (>=600 dp wide).
  */
 public final class InstallerActivity extends Activity {
-    private static final int TAB_HOME = 0, TAB_MODULE = 1, TAB_DIAG = 2, TAB_ABOUT = 3;
-    private static final String[] TAB_NAMES = {"Home", "Module", "Logs", "About"};
+    private static final int TAB_HOME = 0, TAB_LOGS = 1, TAB_SETTINGS = 2, TAB_ABOUT = 3;
+    private static final String[] TAB_NAMES = {"Home", "Logs", "Settings", "About"};
     private static final int[] TAB_ICONS = {
-        InstallerUi.TabIcon.HOME, InstallerUi.TabIcon.MODULE,
-        InstallerUi.TabIcon.DIAG, InstallerUi.TabIcon.ABOUT
+        InstallerUi.TabIcon.HOME, InstallerUi.TabIcon.DIAG,
+        InstallerUi.TabIcon.SETTINGS, InstallerUi.TabIcon.ABOUT
     };
 
     private static final int FILTER_ALL = 0, FILTER_INJECT = 1, FILTER_PROBE = 2, FILTER_ERROR = 3;
@@ -85,10 +85,8 @@ public final class InstallerActivity extends Activity {
     private TextView autoInjectSub;
     private LinearLayout startBtn;
     private LinearLayout homeLaunchBtn;
-    private TextView homeLogView;
-    private ScrollView homeLogScroll;
 
-    // Module tab
+    // Settings tab (UI toggles + module controls)
     private TextView moduleStatusRows;
     private LinearLayout checkBtn;
     private LinearLayout installBtn;
@@ -121,7 +119,7 @@ public final class InstallerActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         InstallerUi.applyTheme(this);
-        if (state != null) activeTab = state.getInt("activeTab", TAB_HOME);
+        if (state != null) activeTab = Math.max(0, Math.min(pages.length - 1, state.getInt("activeTab", TAB_HOME)));
         if (getWindow() != null) {
             getWindow().setStatusBarColor(InstallerUi.BG);
             getWindow().setNavigationBarColor(InstallerUi.SURFACE);
@@ -137,8 +135,8 @@ public final class InstallerActivity extends Activity {
         contentHost.setBackgroundColor(InstallerUi.BG);
 
         pages[TAB_HOME] = buildHomePage();
-        pages[TAB_MODULE] = buildModulePage();
-        pages[TAB_DIAG] = buildDiagnosticsPage();
+        pages[TAB_LOGS] = buildDiagnosticsPage();
+        pages[TAB_SETTINGS] = buildSettingsPage();
         pages[TAB_ABOUT] = buildAboutPage();
         for (int i = 0; i < pages.length; i++) {
             pages[i].setVisibility(i == activeTab ? View.VISIBLE : View.GONE);
@@ -397,22 +395,9 @@ public final class InstallerActivity extends Activity {
             col.addView(controlsCol, cLp);
         }
 
-        // Diagnostics & Live Logs Card
-        LinearLayout logCard = InstallerUi.card(this, InstallerUi.CARD, 20, 16);
-        LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        lcLp.topMargin = InstallerUi.dp(this, 14);
-        TextView logTitle = InstallerUi.text(this, "Diagnostics & Live Logs", 14.5f, InstallerUi.ACCENT, true);
-        logTitle.setPadding(0, 0, 0, InstallerUi.dp(this, 10));
-        logCard.addView(logTitle);
-
-        homeLogScroll = makeTerminalScroll();
-        homeLogView = InstallerUi.mono(this, "", 11.5f, InstallerUi.TEXT);
-        homeLogView.setTextIsSelectable(true);
-        homeLogScroll.addView(homeLogView);
-        logCard.addView(homeLogScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        col.addView(logCard, lcLp);
-
-        // Footer version
+        // Footer version pinned below controls with logs living only in the Logs tab.
+        View spacer = new View(this);
+        col.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1f));
         TextView footer = InstallerUi.text(this,
             "Version " + InstallerConfig.PGRAZOR_VERSION, 11.5f, InstallerUi.FAINT, false);
         footer.setGravity(Gravity.CENTER);
@@ -421,7 +406,7 @@ public final class InstallerActivity extends Activity {
         return col;
     }
 
-    private View buildModulePage() {
+    private View buildSettingsPage() {
         ScrollView sc = new ScrollView(this);
         sc.setFillViewport(true);
         LinearLayout col = new LinearLayout(this);
@@ -429,19 +414,52 @@ public final class InstallerActivity extends Activity {
         int hPad = InstallerUi.dp(this, isTablet ? 28 : 16);
         col.setPadding(hPad, InstallerUi.dp(this, 18), hPad, InstallerUi.dp(this, 18));
 
-        TextView heading = InstallerUi.text(this, "Module & Controls", 22, InstallerUi.TEXT, true);
+        TextView heading = InstallerUi.text(this, "Settings", 22, InstallerUi.TEXT, true);
         heading.setPadding(0, 0, 0, InstallerUi.dp(this, 14));
         col.addView(heading);
 
+        // Appearance card (UI toggles)
+        LinearLayout appCard = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
+        appCard.addView(InstallerUi.text(this, "Appearance", 14, InstallerUi.ACCENT, true));
+        LinearLayout matRow = new LinearLayout(this);
+        matRow.setOrientation(LinearLayout.HORIZONTAL);
+        matRow.setGravity(Gravity.CENTER_VERTICAL);
+        matRow.setPadding(0, InstallerUi.dp(this, 8), 0, 0);
+        LinearLayout matLabels = new LinearLayout(this);
+        matLabels.setOrientation(LinearLayout.VERTICAL);
+        matLabels.addView(InstallerUi.text(this, "Material colors", 14.5f, InstallerUi.TEXT, true));
+        matLabels.addView(InstallerUi.text(this,
+            InstallerUi.materialSupported()
+                ? "Follow Android wallpaper palette (off = obsidian & teal)"
+                : "Requires Android 12 or newer",
+            12, InstallerUi.MUTED, false));
+        matRow.addView(matLabels, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch matSwitch = new Switch(this);
+        boolean matOn = InstallerUi.isMaterialEnabled(this);
+        matSwitch.setEnabled(InstallerUi.materialSupported());
+        matSwitch.setChecked(matOn);
+        matSwitch.setThumbTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT : InstallerUi.MUTED));
+        matSwitch.setTrackTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT_SOFT : InstallerUi.CARD_ALT));
+        matSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            if (checked == InstallerUi.isMaterialEnabled(this)) return;
+            InstallerUi.setMaterialEnabled(this, checked);
+            recreate();
+        });
+        matRow.addView(matSwitch);
+        appCard.addView(matRow);
+        col.addView(appCard);
+
         // Status snapshot card
         LinearLayout statusCard = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(-1, -2);
+        scLp.topMargin = InstallerUi.dp(this, 14);
         TextView sTitle = InstallerUi.text(this, "Environment Status", 14, InstallerUi.ACCENT, true);
         sTitle.setPadding(0, 0, 0, InstallerUi.dp(this, 10));
         statusCard.addView(sTitle);
         moduleStatusRows = InstallerUi.mono(this, "Checking device…", 12, InstallerUi.TEXT);
         moduleStatusRows.setLineSpacing(InstallerUi.dp(this, 5), 1f);
         statusCard.addView(moduleStatusRows);
-        col.addView(statusCard);
+        col.addView(statusCard, scLp);
 
         // Zygisk fallback card
         LinearLayout modCard = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
@@ -619,39 +637,6 @@ public final class InstallerActivity extends Activity {
         mgrRow.addView(mgrText);
         mgr.addView(mgrRow);
         col.addView(mgr);
-
-        // Appearance card (Material You toggle; obsidian/teal stays default)
-        LinearLayout appCard = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
-        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-1, -2);
-        aLp.topMargin = InstallerUi.dp(this, 14);
-        appCard.addView(InstallerUi.text(this, "Appearance", 14, InstallerUi.ACCENT, true));
-        LinearLayout matRow = new LinearLayout(this);
-        matRow.setOrientation(LinearLayout.HORIZONTAL);
-        matRow.setGravity(Gravity.CENTER_VERTICAL);
-        matRow.setPadding(0, InstallerUi.dp(this, 8), 0, 0);
-        LinearLayout matLabels = new LinearLayout(this);
-        matLabels.setOrientation(LinearLayout.VERTICAL);
-        matLabels.addView(InstallerUi.text(this, "Material colors", 14.5f, InstallerUi.TEXT, true));
-        matLabels.addView(InstallerUi.text(this,
-            InstallerUi.materialSupported()
-                ? "Follow Android wallpaper palette (off = obsidian & teal)"
-                : "Requires Android 12 or newer",
-            12, InstallerUi.MUTED, false));
-        matRow.addView(matLabels, new LinearLayout.LayoutParams(0, -2, 1f));
-        Switch matSwitch = new Switch(this);
-        boolean matOn = InstallerUi.isMaterialEnabled(this);
-        matSwitch.setEnabled(InstallerUi.materialSupported());
-        matSwitch.setChecked(matOn);
-        matSwitch.setThumbTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT : InstallerUi.MUTED));
-        matSwitch.setTrackTintList(ColorStateList.valueOf(matOn ? InstallerUi.ACCENT_SOFT : InstallerUi.CARD_ALT));
-        matSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            if (checked == InstallerUi.isMaterialEnabled(this)) return;
-            InstallerUi.setMaterialEnabled(this, checked);
-            recreate();
-        });
-        matRow.addView(matSwitch);
-        appCard.addView(matRow);
-        col.addView(appCard, aLp);
 
         // System environment card
         LinearLayout sys = InstallerUi.card(this, InstallerUi.CARD, 20, 18);
@@ -993,7 +978,7 @@ public final class InstallerActivity extends Activity {
             } else if ("Failed".equals(injectStateLabel)) {
                 heroBg = InstallerUi.ERR_SOFT; statusFg = InstallerUi.ERR; embColor = InstallerUi.ERR;
                 headline = "Status: ERROR";
-                sub = "Check Diagnostics & Live Logs for details";
+                sub = "Check Logs tab for details";
             } else if (status.moduleActive() && !status.injectionOff) {
                 heroBg = InstallerUi.ACCENT_SOFT; statusFg = InstallerUi.ACCENT; embColor = InstallerUi.ACCENT;
                 headline = "Status: ACTIVE";
@@ -1102,8 +1087,6 @@ public final class InstallerActivity extends Activity {
     }
 
     private void renderLogs() {
-        homeLogView.setText(formatLogs(FILTER_ALL));
-        homeLogScroll.post(() -> homeLogScroll.fullScroll(View.FOCUS_DOWN));
         diagLogView.setText(formatLogs(activeFilter));
         diagLogScroll.post(() -> diagLogScroll.fullScroll(View.FOCUS_DOWN));
     }
