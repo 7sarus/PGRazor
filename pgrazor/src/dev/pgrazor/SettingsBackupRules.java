@@ -138,11 +138,7 @@ public final class SettingsBackupRules {
         if(key.equals("autoRocketMaxBattles")){require(n>=AutoRocketPreferences.MAX_BATTLES_MIN&&n<=AutoRocketPreferences.MAX_BATTLES_MAX,"Invalid Auto Rocket battle count");return;}
         if(key.equals("autoRocketMaxDistanceKm")){require(n==0||n==1||n==2||n==5||n==10,"Invalid Auto Rocket distance limit");return;}
         if(key.equals("ezDailiesSteps")){require(n>=0&&n<=511,"Invalid EZ Button Dailies choice");return;}
-<<<<<<< HEAD
-=======
-        if(key.equals("ezPassMeters")){require(n>=0&&n<=5000,"Invalid free pass distance");return;}
         if(key.equals("incenseHeading")){require(n>=-1&&n<360,"Invalid Daily Incense heading");return;}
->>>>>>> 398a7eca (Pick a shared walking heading for Daily Incense Session and EZ Button Dailies)
         if(key.equals("autoMaxTierMask")){require(n>=1&&n<=AutoMaxPreferences.TIER_MASK_ALL,"Invalid Auto Max battles");return;}
         if(key.equals("autoMaxMaxBattles")){require(n>=AutoMaxPreferences.MAX_BATTLES_MIN&&n<=AutoMaxPreferences.MAX_BATTLES_MAX,"Invalid Auto Max battle count");return;}
         if(key.equals("autoMaxMinPlayers")){require(n>=AutoMaxPreferences.MIN_PLAYERS_MIN&&n<=AutoMaxPreferences.MIN_PLAYERS_MAX,"Invalid Auto Max trainers");return;}
