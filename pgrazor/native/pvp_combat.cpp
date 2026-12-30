@@ -46,6 +46,7 @@ bool g_shield_used = false;
 bool g_failed = false;
 uint64_t g_next_action_ms = 0;
 uint64_t g_last_fast_ms = 0;
+uint64_t g_next_hint_ms = 0;
 
 uint64_t boottime_ms() {
     struct timespec ts {};
@@ -242,6 +243,7 @@ void pvp_clear() {
     g_failed = false;
     g_next_action_ms = 0;
     g_last_fast_ms = 0;
+    g_next_hint_ms = 0;
     ++g_epoch;
     refresh();
     for (uint32_t i = 0; i < n; ++i) gc_free(old[i]);
@@ -514,7 +516,7 @@ void vnext_tick(uint64_t epoch, uint32_t mask, uint64_t now) {
 
 void tick_body(uint64_t now) {
     const uint32_t mask = read_transport_mask();
-    if (g_failed || !g_state_handle || mask == 0 || now == 0 || now < g_next_action_ms) return;
+    if (g_failed || !g_state_handle || mask == 0 || now == 0) return;
     if (pgr_dailies_training_battle()) return;
 
     const uint64_t epoch = g_epoch;
@@ -524,6 +526,18 @@ void tick_body(uint64_t now) {
         pvp_clear();
         return;
     }
+    if ((mask & 16u) && g_vui_handle && now >= g_next_hint_ms && pgr_smart_battle_pvp_hint) {
+        g_next_hint_ms = now + 250;
+        void *vui = gc_target(g_vui_handle);
+        void *objs[8] = {nullptr};
+        int n = 0;
+        for (uint32_t i = 0; i < g_charge_count && n < 8; ++i) {
+            if (void *o = gc_target(g_charges[i])) objs[n++] = o;
+        }
+        pgr_smart_battle_pvp_hint(vui, objs, n);
+        if (stale(epoch)) return;
+    }
+    if (now < g_next_action_ms) return;
     if ((mask & 4u) && g_shield_handle) {
         try_shield(epoch, now);
         if (stale(epoch) || now < g_next_action_ms) return;

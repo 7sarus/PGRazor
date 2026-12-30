@@ -25,3 +25,5 @@ int pgr_smart_battle_pick_charge(void *const *displays,const bool *ready,int cou
 int pgr_smart_battle_shield(void *const *displays,int count,int shields_left,int battle);
 // A dodge cue: 1 dodge, 0 keep attacking, -1 cannot be worked out (dodge, as before).
 int pgr_smart_battle_dodge(void *const *displays,int count,int battle);
+// Live PvP counter / safe-swap suggestion pill (weak so isolated tests omit smart_battle.cpp).
+void pgr_smart_battle_pvp_hint(void *vui,void *const *displays,int count) __attribute__((weak));

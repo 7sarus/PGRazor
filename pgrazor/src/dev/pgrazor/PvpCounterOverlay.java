@@ -5,9 +5,10 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.widget.TextView;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Small draggable pill showing the suggested PvP party counter or safest switch. */
+/** Small draggable pill showing the ranked PvP party counters or safest switches. */
 final class PvpCounterOverlay extends TextView {
     private String lastRaw = "";
     private String lastKind = "";
@@ -17,10 +18,9 @@ final class PvpCounterOverlay extends TextView {
         super(activity);
         setTextSize(12);
         setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        setGravity(Gravity.CENTER);
-        setSingleLine(true);
+        setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         int hPad = SettingsUi.dp(activity, 12);
-        int vPad = SettingsUi.dp(activity, 5);
+        int vPad = SettingsUi.dp(activity, 6);
         setPadding(hPad, vPad, hPad, vPad);
         setVisibility(GONE);
         applyTheme();
@@ -79,22 +79,43 @@ final class PvpCounterOverlay extends TextView {
             if (!o.optBoolean("show", false)) return null;
             String kind = o.optString("kind", "");
             int dex = o.optInt("dex", 0);
-            int hp = o.optInt("hp", -1);
-            double ratio = o.optDouble("ratio", 1.0);
             if (dex <= 0 || kind.isEmpty()) return null;
             lastKind = kind;
-            String name = ShundoSniper.speciesName(dex, "#" + dex);
-            String prefix = "counter".equals(kind) ? "Counter: "
-                : "safe".equals(kind) ? "Safe: " : "Stay: ";
-            StringBuilder sb = new StringBuilder(prefix).append(name);
-            if (hp >= 0 && hp <= 100) sb.append(" (").append(hp).append("%)");
-            if (!"stay".equals(kind) && Double.isFinite(ratio) && ratio >= 1.05) {
-                sb.append(" · ").append(String.format(java.util.Locale.US, "%.1fx", ratio));
+            JSONArray opts = o.optJSONArray("options");
+            StringBuilder sb = new StringBuilder();
+            if ("stay".equals(kind) || opts == null || opts.length() == 0) {
+                appendEntry(sb, prefixOf(kind), o, false);
             }
-            return sb.toString();
+            if (opts != null) {
+                int rank = 0;
+                for (int i = 0; i < opts.length() && rank < 2; i++) {
+                    JSONObject opt = opts.optJSONObject(i);
+                    if (opt == null || opt.optInt("dex", 0) <= 0) continue;
+                    if (sb.length() > 0) sb.append('\n');
+                    rank++;
+                    String pfx = rank + ". " + ("stay".equals(kind) ? "" : prefixOf(opt.optString("kind", "safe")));
+                    appendEntry(sb, pfx, opt, true);
+                }
+            }
+            return sb.length() == 0 ? null : sb.toString();
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static String prefixOf(String kind) {
+        return "counter".equals(kind) ? "Counter: " : "safe".equals(kind) ? "Safe: " : "Stay: ";
+    }
+
+    private static void appendEntry(StringBuilder sb, String prefix, JSONObject o, boolean showAnyRatio) {
+        int dex = o.optInt("dex", 0);
+        int hp = o.optInt("hp", -1);
+        double ratio = o.optDouble("ratio", 0.0);
+        String name = ShundoSniper.speciesName(dex, "#" + dex);
+        sb.append(prefix).append(name);
+        if (hp >= 0 && hp <= 100) sb.append(" (").append(hp).append("%)");
+        boolean showRatio = Double.isFinite(ratio) && (showAnyRatio ? ratio > 0.0 : ratio >= 1.05);
+        if (showRatio) sb.append(" · ").append(String.format(java.util.Locale.US, "%.1fx", ratio));
     }
 
     void close() {

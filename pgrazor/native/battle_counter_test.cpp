@@ -128,6 +128,23 @@ int main() {
         check(empty.kind == PVP_HINT_NONE && empty.index == -1, "pvp hint handles empty team");
         auto mismatched = pick_pvp_hint({10}, {}, 0);
         check(mismatched.kind == PVP_HINT_NONE, "pvp hint handles mismatched vectors");
+        auto ranked = rank_pvp_options({10, 12, 14}, {1.6, 1.0, 0.625}, 0);
+        check(ranked.size() == 2 && ranked[0].index == 2 && ranked[0].kind == PVP_HINT_COUNTER &&
+              ranked[1].index == 1 && ranked[1].kind == PVP_HINT_COUNTER,
+              "ranked pvp options sort non-weak counters by score");
+        auto ranked_safe = rank_pvp_options({10, 11, 10.5}, {1.6, 1.6, 1.0}, 0);
+        check(ranked_safe.size() == 2 && ranked_safe[0].index == 2 && !ranked_safe[0].weak &&
+              ranked_safe[1].index == 1 && ranked_safe[1].weak,
+              "ranked pvp options place non-weak before weak");
+        auto ranked_weak = rank_pvp_options({0, 8, 9}, {2.56, 1.6, 1.6}, 0);
+        check(ranked_weak.size() == 2 && ranked_weak[0].index == 2 && ranked_weak[1].index == 1,
+              "ranked pvp options sort weak bench by threat then score");
+        auto ranked_stay = rank_pvp_options({10, 9, 11}, {1.0, 1.0, 1.0}, 0);
+        check(ranked_stay.size() == 2 && ranked_stay[0].index == 2 && ranked_stay[0].kind == PVP_HINT_SAFE &&
+              ranked_stay[1].index == 1 && ranked_stay[1].kind == PVP_HINT_SAFE,
+              "ranked pvp options list both bench picks under stay");
+        check(rank_pvp_options({}, {}, -1).empty(), "ranked pvp options handle empty team");
+        check(rank_pvp_options({10}, {}, 0).empty(), "ranked pvp options handle mismatched vectors");
     }
 
     if (failures) return EXIT_FAILURE;

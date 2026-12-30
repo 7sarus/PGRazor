@@ -496,14 +496,16 @@ public final class Control {
     public static boolean rocketAllowed(){return rocketReady&&quickSummaryReady()&&hostLive();}
     private static volatile int pvpOptions;
     private static volatile boolean pvpReady;
+    private static volatile boolean pvpBattleActive;
     private static volatile String pvpStatus="Waiting for battle support";
     private static volatile String pvpHint="";
     public static int pvpOptions(){return pvpOptions;}
     public static int pvpOptionsSetting(){return pvpOptions;}
     public static String pvpStatus(){return pvpStatus;}
     public static String pvpHint(){return pvpHint;}
+    public static boolean pvpBattleActive(){return pvpBattleActive;}
     public static void setPvpOptions(int value){if(value<0||value>31)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
-    public static void setPvpReady(boolean ready,String status){pvpReady=ready;pvpStatus=status==null?"":status;}
+    public static void setPvpReady(boolean ready,String status){pvpReady=ready;if(!ready){pvpBattleActive=false;pvpHint="";}pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}
     public static boolean pvpAllowed(){return pvpReady&&quickSummaryReady()&&hostLive();}
     public static String pvpConfig(){return "P1|"+pvpOptions;}
@@ -2261,6 +2263,10 @@ public final class Control {
         if("shundo-sniper".equals(kind)&&detail.startsWith("{"))ShundoSniper.publish(detail);
         if("shiny-scan".equals(kind)&&detail.startsWith("{"))ShinyScanner.publish(detail);
         if("catch-chance".equals(kind))CatchChance.publish(detail);
+        if("pvp-combat".equals(kind)&&detail.startsWith("{")){
+            if(detail.contains("\"active\":true"))pvpBattleActive=true;
+            else if(detail.contains("\"active\":false")){pvpBattleActive=false;pvpHint="";}
+        }
         if("pvp-hint".equals(kind)&&detail.startsWith("{"))pvpHint=detail.contains("\"show\":true")?detail:"";
         if("smart-battle".equals(kind)&&detail.startsWith("{")){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);String phase=o.optString("phase");

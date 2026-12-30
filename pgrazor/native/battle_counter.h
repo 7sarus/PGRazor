@@ -177,37 +177,48 @@ struct PvpHint {
     bool weak = false;
 };
 
-// Suggest a party counter or safest switch for PvP / GBL.
-// Prefers a bench option that does not take super-effective STAB damage; otherwise falls back to the safest bench swap.
+// Rank alive bench options from best to worst: non-weak options beat weak ones; ties break by higher
+// score (or lower threat first when both options take super-effective STAB damage).
+inline std::vector<PvpHint> rank_pvp_options(const std::vector<double> &scores, const std::vector<double> &threats,
+                                             int active, int limit = 2) {
+    std::vector<PvpHint> out;
+    if (scores.empty() || scores.size() != threats.size() || limit <= 0) return out;
+    const double act_score = (active >= 0 && active < int(scores.size())) ? scores[active] : 0.0;
+    std::vector<int> idx;
+    for (int i = 0; i < int(scores.size()); ++i)
+        if (i != active && scores[i] > 0) idx.push_back(i);
+    std::sort(idx.begin(), idx.end(), [&](int a, int b) {
+        const bool wa = threats[a] > 1.0, wb = threats[b] > 1.0;
+        if (wa != wb) return !wa;
+        if (wa && threats[a] != threats[b]) return threats[a] < threats[b];
+        if (scores[a] != scores[b]) return scores[a] > scores[b];
+        return threats[a] < threats[b];
+    });
+    const double min_gain = 1.15;
+    for (int i = 0; i < int(idx.size()) && i < limit; ++i) {
+        const int id = idx[i];
+        PvpHint h{};
+        h.index = id;
+        h.weak = threats[id] > 1.0;
+        h.ratio = act_score > 0 ? scores[id] / act_score : 0.0;
+        h.kind = (!h.weak && (act_score <= 0 || scores[id] >= act_score * min_gain)) ? PVP_HINT_COUNTER : PVP_HINT_SAFE;
+        out.push_back(h);
+    }
+    return out;
+}
+
+// Suggest a party counter or safest switch for PvP / GBL, falling back to staying in.
 inline PvpHint pick_pvp_hint(const std::vector<double> &scores, const std::vector<double> &threats, int active) {
     PvpHint out{};
     if (scores.empty() || scores.size() != threats.size()) return out;
     const double act_score = (active >= 0 && active < int(scores.size())) ? scores[active] : 0.0;
     const double act_threat = (active >= 0 && active < int(threats.size())) ? threats[active] : 9.0;
-    const double min_gain = 1.15;
-
-    int best_counter = -1, best_safe = -1;
-    for (int i = 0; i < int(scores.size()); ++i) {
-        if (i == active || scores[i] <= 0) continue;
-        if (threats[i] <= 1.0 && (best_counter < 0 || scores[i] > scores[best_counter])) best_counter = i;
-        if (best_safe < 0 || threats[i] < threats[best_safe] ||
-            (threats[i] == threats[best_safe] && scores[i] > scores[best_safe])) best_safe = i;
-    }
-
-    if (best_counter >= 0 && (act_score <= 0 || scores[best_counter] >= act_score * min_gain)) {
-        out.kind = PVP_HINT_COUNTER;
-        out.index = best_counter;
-        out.ratio = act_score > 0 ? scores[best_counter] / act_score : 0.0;
-        out.weak = threats[best_counter] > 1.0;
-        return out;
-    }
-    if (best_safe >= 0 && (act_score <= 0 || (act_threat > 1.0 && threats[best_safe] < act_threat) ||
-                           scores[best_safe] >= act_score * min_gain)) {
-        out.kind = PVP_HINT_SAFE;
-        out.index = best_safe;
-        out.ratio = act_score > 0 ? scores[best_safe] / act_score : 0.0;
-        out.weak = threats[best_safe] > 1.0;
-        return out;
+    const auto ranked = rank_pvp_options(scores, threats, active, 1);
+    if (!ranked.empty()) {
+        const PvpHint &best = ranked[0];
+        if (best.kind == PVP_HINT_COUNTER || act_score <= 0 ||
+            (act_threat > 1.0 && threats[best.index] < act_threat) || scores[best.index] >= act_score * 1.15)
+            return best;
     }
     if (act_score > 0) {
         out.kind = PVP_HINT_STAY;
