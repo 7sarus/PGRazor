@@ -1,6 +1,7 @@
 package dev.pgrazor.root;
 
 import android.content.Context;
+import android.content.Intent;
 
 import org.json.JSONObject;
 
@@ -64,8 +65,7 @@ final class Injector {
             String pid = findGame(game);
             if (pid == null) {
                 callback.line("Game is not running; launching it…");
-                RootShell.Result launch = RootShell.run("monkey -p " + game
-                    + " -c android.intent.category.LAUNCHER 1", 20_000L);
+                RootShell.Result launch = launchGame(context, game);
                 if (!launch.ok()) {
                     callback.done(false, "Could not launch the game: " + launch.output);
                     return;
@@ -134,6 +134,18 @@ final class Injector {
             callback.line("Direct check was blocked; resolved the game via the package manager.");
         }
         return uidText;
+    }
+
+    private static RootShell.Result launchGame(Context context, String game) {
+        Intent intent = context.getPackageManager().getLaunchIntentForPackage(game);
+        if (intent != null && intent.getComponent() != null) {
+            // Prefer am start over monkey: Droidloom has no /dev/uinput, so monkey exits -5.
+            return RootShell.run(
+                "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "
+                + intent.getComponent().flattenToShortString(),
+                20_000L);
+        }
+        return RootShell.run("monkey -p " + game + " -c android.intent.category.LAUNCHER 1", 20_000L);
     }
 
     /** Everything after the pid is known: start ticks, staging, ptrace load, summary. */
