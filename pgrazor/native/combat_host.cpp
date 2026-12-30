@@ -534,7 +534,7 @@ bool pvp_mini_allowed(bool active_flag) {
     if (!g_pvp_combat || !active_flag || pgr_dailies_training_battle()) return false;
     PgrPvpCombatSample ps{};
     return g_pvp_combat->sample(&ps) == PGR_PVP_OK && ps.ready &&
-           !ps.failed && ps.scope_active && ((ps.active_mask & 2u) != 0);
+           !ps.failed && ps.scope_active && ((ps.active_mask & (2u | 8u)) != 0);
 }
 
 void update_minigame_locked(uint64_t now, uint32_t flags, uint32_t rocket_mask, uint64_t rocket_deadline,

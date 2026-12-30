@@ -129,7 +129,8 @@ final class SettingsPanel {
     private LinearLayout quickMenuList;
     private DragReorder quickMenuDrag;
     private final CheckBox[] rocketChoices=new CheckBox[3];
-    private final CheckBox[] pvpChoices=new CheckBox[3];
+    private static final int[] PVP_BITS={1,2,8,4};
+    private final CheckBox[] pvpChoices=new CheckBox[4];
     private final CheckBox[] battleChoices=new CheckBox[10];
     private Runnable buddyRefresh=()->{},smartRefresh=()->{};
     // Groups gated by backend readiness (catch-summary support, ball-animation support), refreshed without
@@ -950,8 +951,8 @@ final class SettingsPanel {
 
         // ----- PvP / GBL -----
         LinearLayout pvpAutoC = group(battleC, "PvP / GBL");
-        String[] pvpLabels={"Auto quick attack","Auto charged attack","Auto shield"};
-        for(int i=0;i<3;i++){final int bit=1<<i;CheckBox box=new CheckBox(ui);box.setText(pvpLabels[i]);box.setChecked((Control.pvpOptionsSetting()&bit)!=0);pvpChoices[i]=box;pvpAutoC.addView(box);
+        String[] pvpLabels={"Auto quick attack","Auto charged attack","Auto charged minigame","Auto shield"};
+        for(int i=0;i<PVP_BITS.length;i++){final int bit=PVP_BITS[i];CheckBox box=new CheckBox(ui);box.setText(pvpLabels[i]);box.setChecked((Control.pvpOptionsSetting()&bit)!=0);pvpChoices[i]=box;pvpAutoC.addView(box);
             box.setOnClickListener(v->Control.setPvpOptions(box.isChecked()?Control.pvpOptionsSetting()|bit:Control.pvpOptionsSetting()&~bit));}
         caption(pvpAutoC, "Works in GO Battle League and manual Team Leader training. While any of these is on, fainted Pokémon swap automatically.");
         pvpStatus = caption(pvpAutoC, "");
@@ -1760,7 +1761,7 @@ final class SettingsPanel {
     }
 
     private void refreshPvp() {
-        for(int i=0;i<3;i++)pvpChoices[i].setChecked((Control.pvpOptionsSetting()&(1<<i))!=0);status(pvpStatus,Control.pvpStatus());
+        for(int i=0;i<PVP_BITS.length;i++)pvpChoices[i].setChecked((Control.pvpOptionsSetting()&PVP_BITS[i])!=0);status(pvpStatus,Control.pvpStatus());
     }
 
     private void refreshItems() {

@@ -496,7 +496,7 @@ public final class Control {
     public static int pvpOptions(){return pvpOptions;}
     public static int pvpOptionsSetting(){return pvpOptions;}
     public static String pvpStatus(){return pvpStatus;}
-    public static void setPvpOptions(int value){if(value<0||value>7)return;pvpOptions=value;saveSettings();event("pvp-options",String.valueOf(value));}
+    public static void setPvpOptions(int value){if(value<0||value>15)return;pvpOptions=value;saveSettings();event("pvp-options",String.valueOf(value));}
     public static void setPvpReady(boolean ready,String status){pvpReady=ready;pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}
     public static boolean pvpAllowed(){return pvpReady&&quickSummaryReady()&&hostLive();}
@@ -1889,7 +1889,7 @@ public final class Control {
                 try{rocketOptions=Integer.parseInt(p.getProperty("rocketOptions","0"));}catch(NumberFormatException ignored){rocketOptions=0;}
                 if(rocketOptions<0||rocketOptions>7)rocketOptions=0;
                 try{pvpOptions=Integer.parseInt(p.getProperty("pvpOptions","0"));}catch(NumberFormatException ignored){pvpOptions=0;}
-                if(pvpOptions<0||pvpOptions>7)pvpOptions=0;
+                if(pvpOptions<0||pvpOptions>15)pvpOptions=0;
                 itemTransferEnabled=Boolean.parseBoolean(p.getProperty("itemTransfer","false"));
                 itemRules=p.getProperty("itemRules","");itemLimits=p.getProperty("itemLimits","");itemCatalog=p.getProperty("itemCatalog","");
                 if(!validItemRules(itemRules)||!validItemRules(itemLimits)){itemTransferEnabled=false;itemRules="";itemLimits="";}

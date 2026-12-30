@@ -384,8 +384,8 @@ public class SettingsBackupRulesTest {
         v=valid();v.getJSONObject("settings").put("raidPremiumCatch","false");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("raidPremiumCatch","maybe");rejects(v);
         v=valid();v.getJSONObject("settings").put("pvpOptions","0");SettingsBackupRules.validate(v);
-        v=valid();v.getJSONObject("settings").put("pvpOptions","7");SettingsBackupRules.validate(v);
-        v=valid();v.getJSONObject("settings").put("pvpOptions","8");rejects(v);
+        v=valid();v.getJSONObject("settings").put("pvpOptions","15");SettingsBackupRules.validate(v);
+        v=valid();v.getJSONObject("settings").put("pvpOptions","16");rejects(v);
         v=valid();v.getJSONObject("settings").put("pvpOptions","-1");rejects(v);
         v=valid();v.getJSONObject("settings").put("smartCatchSpinGyms","true");SettingsBackupRules.validate(v);
         v=valid();v.getJSONObject("settings").put("smartCatchSpinGyms","false");SettingsBackupRules.validate(v);
