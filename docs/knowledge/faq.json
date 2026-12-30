@@ -670,5 +670,19 @@
       "auto catch birds"
     ],
     "answer": "Yes. In **EZ Dailies**, leave **Auto-catch Galarian birds with Auto Throw** off. In the Daily Incense walk settings, the same switch is called **Auto-catch Galarian birds**. The walk pauses for a manual catch attempt. Turn the option on if you want Auto Throw to try instead. Either way, the bird can flee."
+  },
+  {
+    "id": "incense-direction",
+    "question": "Can I choose the direction of the Daily Incense walk?",
+    "keywords": [
+      "incense direction",
+      "incense walk direction",
+      "incense heading",
+      "incense compass",
+      "direction of the incense walk",
+      "galarian walk direction",
+      "incense settings direction"
+    ],
+    "answer": "Yes. Open **Automation → Daily Incense Session** and tap **Heading**. In **EZ Button Dailies**, check **Daily Incense walk** to enable the same picker. Drag the arrow, tap a compass direction, or enter 0–359°. Use **+** and **−** to zoom around your in-game position without changing the heading. **Auto** uses your direction when the walk starts. Tap **Save** to keep the choice for both modes."
   }
 ]
