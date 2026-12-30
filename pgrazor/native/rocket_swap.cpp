@@ -64,7 +64,7 @@ SwapPolicy read_policy(){
  if(tr->sample(&z)||!z.snapshot_fresh||z.snapshot_seq!=a.snapshot_seq)return p;
  if(active!=1)return p;
  p.rocket=(allowed==1)&&(options>0||pgr_smart_battle_enabled());
- p.pvp=(pvp_allowed==1)&&(pgr_pvp_parse_config(pvp_buf,pvp_len)>0);
+ p.pvp=(pvp_allowed==1)&&((pgr_pvp_parse_config(pvp_buf,pvp_len)&15u)>0);
  return p;
 }
 bool configured(){const SwapPolicy p=read_policy();return p.rocket||p.pvp;}

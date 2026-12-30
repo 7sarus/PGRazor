@@ -100,15 +100,16 @@ struct PgrPvpCombatApi {
     int (*sample)(PgrPvpCombatSample *out);
 };
 
-// Parse transport slot 33 ("P1|<0..15>") into a 4-bit PvP action mask. Returns 0 on invalid input.
+// Parse transport slot 33 ("P1|<0..31>") into a 5-bit PvP mask (bit 16 = counter overlay). Returns 0 on invalid input.
 static inline uint32_t pgr_pvp_parse_config(const char *s, size_t len) {
     if (!s || (len != 4 && len != 5) || s[0] != 'P' || s[1] != '1' || s[2] != '|') return 0u;
     if (len == 4) {
         if (s[3] < '0' || s[3] > '9') return 0u;
         return static_cast<uint32_t>(s[3] - '0');
     }
-    if (s[3] != '1' || s[4] < '0' || s[4] > '5') return 0u;
-    return static_cast<uint32_t>(10 + (s[4] - '0'));
+    if (s[3] < '1' || s[3] > '3' || s[4] < '0' || s[4] > '9') return 0u;
+    const uint32_t val = static_cast<uint32_t>((s[3] - '0') * 10 + (s[4] - '0'));
+    return val <= 31u ? val : 0u;
 }
 
 const void *pgrazor_pvp_combat_api(uint32_t version);

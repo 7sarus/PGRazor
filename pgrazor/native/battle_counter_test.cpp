@@ -114,6 +114,22 @@ int main() {
     check(choose_swap({0, 0}, 0) == -1, "nobody left");
     check(choose_swap({}, 0) == -1, "empty team");
 
+    // PvP counter / safe-swap hints.
+    {
+        auto h = pick_pvp_hint({10, 14, 12}, {1.6, 0.625, 1.0}, 0);
+        check(h.kind == PVP_HINT_COUNTER && h.index == 1 && !h.weak, "pvp hint picks best non-weak counter");
+        auto stay = pick_pvp_hint({10, 11, 9}, {1.0, 1.0, 1.0}, 0);
+        check(stay.kind == PVP_HINT_STAY && stay.index == 0, "pvp hint stays when bench gain is below 1.15x");
+        auto safe = pick_pvp_hint({10, 11, 10.5}, {1.6, 1.6, 1.0}, 0);
+        check(safe.kind == PVP_HINT_SAFE && safe.index == 2 && !safe.weak, "pvp hint falls back to safer neutral option");
+        auto all_weak = pick_pvp_hint({0, 8, 9}, {2.56, 1.6, 1.6}, 0);
+        check(all_weak.kind == PVP_HINT_SAFE && all_weak.index == 2 && all_weak.weak, "pvp hint picks highest-scoring bench when all weak");
+        auto empty = pick_pvp_hint({}, {}, -1);
+        check(empty.kind == PVP_HINT_NONE && empty.index == -1, "pvp hint handles empty team");
+        auto mismatched = pick_pvp_hint({10}, {}, 0);
+        check(mismatched.kind == PVP_HINT_NONE, "pvp hint handles mismatched vectors");
+    }
+
     if (failures) return EXIT_FAILURE;
     std::printf("battle_counter_test ok\n");
     return 0;

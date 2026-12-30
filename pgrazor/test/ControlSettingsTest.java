@@ -25,9 +25,9 @@ public final class ControlSettingsTest {
             Control.setRaidPremiumCatch(true);
             Control.setLocalTimeOverlay(true);
             Control.setRocketOptions(5);
-            Control.setPvpOptions(15);
-            Control.setPvpOptions(16); Control.setPvpOptions(-1);
-            if(Control.pvpOptions()!=15||!Control.pvpConfig().equals("P1|15"))throw new AssertionError("Invalid pvpOptions must not overwrite valid value");
+            Control.setPvpOptions(31);
+            Control.setPvpOptions(32); Control.setPvpOptions(-1);
+            if(Control.pvpOptions()!=31||!Control.pvpConfig().equals("P1|31"))throw new AssertionError("Invalid pvpOptions must not overwrite valid value");
             Control.setPvpOptions(6);
             Control.setItemCatalog("1|Poke Ball|150\n101|Potion|4");
             Control.saveItemRules(true,"1:100;101:0;","1:100;101:0;2:250;");

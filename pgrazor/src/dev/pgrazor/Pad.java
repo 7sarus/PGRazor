@@ -44,6 +44,8 @@ public final class Pad {
     private Button cooldownTimer;
     // Small draggable overlay showing the local wall-clock time at the spoofed coordinates (not device time).
     private LocalTimeOverlay localTime;
+    private PvpCounterOverlay pvpCounter;
+    private OverlayDrag pvpCounterDrag;
     private TextView vgpActivity, buddyEmotionStatus, catchChance;
     private OverlayDrag catchChanceDrag;
     private OverlayDrag buddyEmotionDrag;
@@ -108,6 +110,7 @@ public final class Pad {
         if(encounterBerry!=null)encounterBerry.invalidate();
         if(cooldownTimer!=null)cooldownTimer.setBackground(SettingsUi.pillBackground(activity));
         if(localTime!=null)localTime.applyTheme();
+        if(pvpCounter!=null)pvpCounter.applyTheme();
         // Status pill colours depend only on the theme; refresh() must not reallocate them every tick.
         for(TextView pill:new TextView[]{gymAutomationStatus,buddyEmotionStatus,automationStatus,catchChance,vgpActivity,encounterBadge,shinyBadge,rewardsPill}){
             if(pill!=null){pill.setBackground(SettingsUi.pillBackground(activity));pill.setTextColor(ink());}
@@ -227,6 +230,7 @@ public final class Pad {
 
         // Small local-time overlay: the wall-clock time at the spoofed coordinates, formatted offline by the view.
         localTime=new LocalTimeOverlay(host);FrameLayout.LayoutParams localTimeLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,dp(32),Gravity.TOP|Gravity.RIGHT);localTimeLayout.rightMargin=dp(12);localTimeLayout.topMargin=dp(94);overlays.addView(localTime,localTimeLayout);localTime.setVisibility(View.GONE);localTimeDrag=OverlayDrag.attach(overlays,localTime,"local-time");
+        pvpCounter=new PvpCounterOverlay(host);FrameLayout.LayoutParams pvpCounterLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,dp(32),Gravity.TOP|Gravity.CENTER_HORIZONTAL);pvpCounterLayout.topMargin=dp(86);overlays.addView(pvpCounter,pvpCounterLayout);pvpCounter.setVisibility(View.GONE);pvpCounterDrag=OverlayDrag.attach(overlays,pvpCounter,"pvp-counter");
 
         vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{cycleVgpMode();return true;});
         vgpActivity=text("Autopilot",12,ink());vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -661,6 +665,7 @@ public final class Pad {
         // The view combines this Pad-side gate with Control.localTimeOverlay()/desiredEnabled() and its own throttle;
         // a false gate (settings open, quick menu up, or overlays hidden) stops its clock work entirely.
         if(localTime!=null){localTime.refresh(!layer.hidden()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
+        if(pvpCounter!=null){pvpCounter.refresh(!layer.hidden()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
         if (lastEnabled != Control.engine.enabled) { lastEnabled = Control.engine.enabled; stick.invalidate(); }
         // The launcher's status dot shows whether spoofing is on; redraw it only when that changes.
         if (launcher != null && launcherSpoofing != Control.desiredEnabled()) { launcherSpoofing = Control.desiredEnabled(); launcher.invalidate(); }
@@ -1029,6 +1034,7 @@ public final class Pad {
         if(quickMenu!=null){quickMenu.destroy();quickMenu=null;}
         if(cooldownDrag!=null){cooldownDrag.detach();cooldownDrag=null;}if(vgpDrag!=null){vgpDrag.detach();vgpDrag=null;}if(transferDrag!=null){transferDrag.detach();transferDrag=null;}if(gameRoutesDrag!=null){gameRoutesDrag.detach();gameRoutesDrag=null;}
         if(localTimeDrag!=null){localTimeDrag.detach();localTimeDrag=null;}if(localTime!=null){localTime.close();overlays.removeView(localTime);localTime=null;}
+        if(pvpCounterDrag!=null){pvpCounterDrag.detach();pvpCounterDrag=null;}if(pvpCounter!=null){pvpCounter.close();overlays.removeView(pvpCounter);pvpCounter=null;}
         if(buddyEmotionDrag!=null){buddyEmotionDrag.detach();buddyEmotionDrag=null;}
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationDrag!=null){automationDrag.detach();automationDrag=null;}

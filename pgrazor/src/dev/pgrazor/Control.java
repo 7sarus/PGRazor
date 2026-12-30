@@ -497,10 +497,12 @@ public final class Control {
     private static volatile int pvpOptions;
     private static volatile boolean pvpReady;
     private static volatile String pvpStatus="Waiting for battle support";
+    private static volatile String pvpHint="";
     public static int pvpOptions(){return pvpOptions;}
     public static int pvpOptionsSetting(){return pvpOptions;}
     public static String pvpStatus(){return pvpStatus;}
-    public static void setPvpOptions(int value){if(value<0||value>15)return;pvpOptions=value;saveSettings();event("pvp-options",String.valueOf(value));}
+    public static String pvpHint(){return pvpHint;}
+    public static void setPvpOptions(int value){if(value<0||value>31)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
     public static void setPvpReady(boolean ready,String status){pvpReady=ready;pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}
     public static boolean pvpAllowed(){return pvpReady&&quickSummaryReady()&&hostLive();}
@@ -1893,7 +1895,7 @@ public final class Control {
                 try{rocketOptions=Integer.parseInt(p.getProperty("rocketOptions","0"));}catch(NumberFormatException ignored){rocketOptions=0;}
                 if(rocketOptions<0||rocketOptions>7)rocketOptions=0;
                 try{pvpOptions=Integer.parseInt(p.getProperty("pvpOptions","0"));}catch(NumberFormatException ignored){pvpOptions=0;}
-                if(pvpOptions<0||pvpOptions>15)pvpOptions=0;
+                if(pvpOptions<0||pvpOptions>31)pvpOptions=0;
                 itemTransferEnabled=Boolean.parseBoolean(p.getProperty("itemTransfer","false"));
                 itemRules=p.getProperty("itemRules","");itemLimits=p.getProperty("itemLimits","");itemCatalog=p.getProperty("itemCatalog","");
                 if(!validItemRules(itemRules)||!validItemRules(itemLimits)){itemTransferEnabled=false;itemRules="";itemLimits="";}
@@ -2259,6 +2261,7 @@ public final class Control {
         if("shundo-sniper".equals(kind)&&detail.startsWith("{"))ShundoSniper.publish(detail);
         if("shiny-scan".equals(kind)&&detail.startsWith("{"))ShinyScanner.publish(detail);
         if("catch-chance".equals(kind))CatchChance.publish(detail);
+        if("pvp-hint".equals(kind)&&detail.startsWith("{"))pvpHint=detail.contains("\"show\":true")?detail:"";
         if("smart-battle".equals(kind)&&detail.startsWith("{")){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);String phase=o.optString("phase");
                 if("error".equals(phase)||"no-lineup".equals(phase))smartBattleStatus=o.optString("message","");

@@ -160,4 +160,62 @@ inline int choose_swap(const std::vector<double> &scores, int active) {
     return scores[best] >= scores[active] * kSwapMargin ? best : -1;
 }
 
+// Worst same-type multiplier the foe can hit a fighter with (1.0 when foe has no known types).
+inline double worst_threat(const int attacker_type[2], const Foe &foe) {
+    if (!foe.type[0] && !foe.type[1]) return 1.0;
+    double worst = 0.0;
+    for (int t : foe.type)
+        if (t) worst = std::max(worst, effectiveness(t, attacker_type));
+    return worst > 0.0 ? worst : 1.0;
+}
+
+enum PvpHintKind : int { PVP_HINT_NONE = 0, PVP_HINT_STAY = 1, PVP_HINT_SAFE = 2, PVP_HINT_COUNTER = 3 };
+struct PvpHint {
+    int kind = PVP_HINT_NONE;
+    int index = -1;
+    double ratio = 1.0;
+    bool weak = false;
+};
+
+// Suggest a party counter or safest switch for PvP / GBL.
+// Prefers a bench option that does not take super-effective STAB damage; otherwise falls back to the safest bench swap.
+inline PvpHint pick_pvp_hint(const std::vector<double> &scores, const std::vector<double> &threats, int active) {
+    PvpHint out{};
+    if (scores.empty() || scores.size() != threats.size()) return out;
+    const double act_score = (active >= 0 && active < int(scores.size())) ? scores[active] : 0.0;
+    const double act_threat = (active >= 0 && active < int(threats.size())) ? threats[active] : 9.0;
+    const double min_gain = 1.15;
+
+    int best_counter = -1, best_safe = -1;
+    for (int i = 0; i < int(scores.size()); ++i) {
+        if (i == active || scores[i] <= 0) continue;
+        if (threats[i] <= 1.0 && (best_counter < 0 || scores[i] > scores[best_counter])) best_counter = i;
+        if (best_safe < 0 || threats[i] < threats[best_safe] ||
+            (threats[i] == threats[best_safe] && scores[i] > scores[best_safe])) best_safe = i;
+    }
+
+    if (best_counter >= 0 && (act_score <= 0 || scores[best_counter] >= act_score * min_gain)) {
+        out.kind = PVP_HINT_COUNTER;
+        out.index = best_counter;
+        out.ratio = act_score > 0 ? scores[best_counter] / act_score : 0.0;
+        out.weak = threats[best_counter] > 1.0;
+        return out;
+    }
+    if (best_safe >= 0 && (act_score <= 0 || (act_threat > 1.0 && threats[best_safe] < act_threat) ||
+                           scores[best_safe] >= act_score * min_gain)) {
+        out.kind = PVP_HINT_SAFE;
+        out.index = best_safe;
+        out.ratio = act_score > 0 ? scores[best_safe] / act_score : 0.0;
+        out.weak = threats[best_safe] > 1.0;
+        return out;
+    }
+    if (act_score > 0) {
+        out.kind = PVP_HINT_STAY;
+        out.index = active;
+        out.ratio = 1.0;
+        out.weak = act_threat > 1.0;
+    }
+    return out;
+}
+
 }  // namespace pgr_counter

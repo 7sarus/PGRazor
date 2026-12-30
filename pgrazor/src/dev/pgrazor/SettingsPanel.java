@@ -129,8 +129,8 @@ final class SettingsPanel {
     private LinearLayout quickMenuList;
     private DragReorder quickMenuDrag;
     private final CheckBox[] rocketChoices=new CheckBox[3];
-    private static final int[] PVP_BITS={1,2,8,4};
-    private final CheckBox[] pvpChoices=new CheckBox[4];
+    private static final int[] PVP_BITS={1,2,8,4,16};
+    private final CheckBox[] pvpChoices=new CheckBox[5];
     private final CheckBox[] battleChoices=new CheckBox[10];
     private Runnable buddyRefresh=()->{},smartRefresh=()->{};
     // Groups gated by backend readiness (catch-summary support, ball-animation support), refreshed without
@@ -951,10 +951,10 @@ final class SettingsPanel {
 
         // ----- PvP / GBL -----
         LinearLayout pvpAutoC = group(battleC, "PvP / GBL");
-        String[] pvpLabels={"Auto quick attack","Auto charged attack","Auto charged minigame","Auto shield"};
+        String[] pvpLabels={"Auto quick attack","Auto charged attack","Auto charged minigame","Auto shield","Counter overlay"};
         for(int i=0;i<PVP_BITS.length;i++){final int bit=PVP_BITS[i];CheckBox box=new CheckBox(ui);box.setText(pvpLabels[i]);box.setChecked((Control.pvpOptionsSetting()&bit)!=0);pvpChoices[i]=box;pvpAutoC.addView(box);
             box.setOnClickListener(v->Control.setPvpOptions(box.isChecked()?Control.pvpOptionsSetting()|bit:Control.pvpOptionsSetting()&~bit));}
-        caption(pvpAutoC, "Works in GO Battle League and manual Team Leader training. While any of these is on, fainted Pokémon swap automatically.");
+        caption(pvpAutoC, "Works in GO Battle League and manual Team Leader training. While any attack or shield option is on, fainted Pokémon swap automatically. Counter overlay suggests a party counter or safest switch.");
         pvpStatus = caption(pvpAutoC, "");
 
         LinearLayout gymC = group(battleC, "Gyms");
@@ -1301,7 +1301,7 @@ final class SettingsPanel {
         summary(1,active("Quick catch",Control.quickSummaryEnabled(),"Auto throw",Control.autoThrow(),"Autoball",Control.autoBall(),"Curveball",Control.throwCurve(),"Always hit",Control.throwAlwaysHit(),"Berries",Control.encounterBerryEnabled(),"Quick spin",Control.quickSpinEnabled(),"Area spin",Control.radiusSpin(),"Item cleanup",Control.itemTransferEnabled(),"Lucky Egg",Control.autoLuckyEgg(),"Star Piece",Control.autoStarPiece()));
         summary(2,active("Auto-transfer",Control.autoTransferEnabled(),"Evolve first",Control.autoTransferEnabled()&&Control.evolveTransferEnabled(),"IVs shown",Control.ivCatchMode()!=0||Control.ivOwnedMode()!=0||Control.storageIvMode()!=0));
         summary(3,active("Autopilot button",Control.vgpOverlay(),"Status",Control.vgpStatusOverlay(),"Stop on cooldown",Control.vgpStopOnCooldown()));
-        summary(4,active("Smart battling",Control.smartBattle(),"Smart healing",Control.healEnabled(),"Auto attacks",Control.battleOptionsSetting()!=0||Control.rocketOptions()!=0||Control.pvpOptionsSetting()!=0,"Gym repeat",Control.gymRepeatSetting(),"Raid premium",Control.raidPremiumCatch()));
+        summary(4,active("Smart battling",Control.smartBattle(),"Smart healing",Control.healEnabled(),"Auto attacks",Control.battleOptionsSetting()!=0||Control.rocketOptions()!=0||(Control.pvpOptionsSetting()&15)!=0,"PvP counter",(Control.pvpOptionsSetting()&16)!=0,"Gym repeat",Control.gymRepeatSetting(),"Raid premium",Control.raidPremiumCatch()));
         summary(5,active("Buddy engine",BuddyEmotionSettings.enabled(),"Auto incubate",Control.autoIncubate(),"Egg Preview",Control.eggPreview(),"Open gifts",(Control.giftOptions()&1)!=0,"Send gifts",(Control.giftOptions()&2)!=0,"Vivillon postcards",GiftBatchSettings.pinPostcardsDefault()));
         summary(6,EzDailies.standaloneIncenseRunning()?"Daily Incense Session running":EzDailies.running()?"EZ Button Dailies running":Trade.running()?"Trade running":AutoRaid.running()?"Auto-Raid running":AutoRocket.running()?"Auto Rocket running":AutoMax.running()?"Auto Max running":AutoGym.running()?"Auto Gym running":StampRally.running()?"PokéStop Tour running":ShundoSniper.active()?"Shiny Sniper running":ShinyScanner.enabled()?"Shiny Scanner on":"Dailies, shundo, shiny scan, raids, Rocket, Max Battles, gyms, PokéStop tours, incense, gifts, trade, evolve, research");
         summary(7,"Halloween · Go Wild");

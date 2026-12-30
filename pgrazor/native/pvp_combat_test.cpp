@@ -204,7 +204,9 @@ int main() {
     assert(pgr_pvp_parse_config("P1|7", 4) == 7);
     assert(pgr_pvp_parse_config("P1|8", 4) == 8);
     assert(pgr_pvp_parse_config("P1|15", 5) == 15);
-    assert(pgr_pvp_parse_config("P1|16", 5) == 0);
+    assert(pgr_pvp_parse_config("P1|16", 5) == 16);
+    assert(pgr_pvp_parse_config("P1|31", 5) == 31);
+    assert(pgr_pvp_parse_config("P1|32", 5) == 0);
     assert(pgr_pvp_parse_config("P1|1\n", 5) == 0);
     assert(pgr_pvp_parse_config("P1|\x01", 4) == 0);
     assert(pgr_pvp_parse_config("P2|3", 4) == 0);
@@ -310,8 +312,9 @@ int main() {
     assert(api->sample(&mini_only_sample) == PGR_PVP_OK && mini_only_sample.active_mask == 8u);
     assert(pgr_pvp_combat_active() == 1);
     assert(fake::fast_taps == 1 && fake::charge_taps == 1 && fake::shield_clicks == 1);
-    assert(pgr_pvp_parse_config("P1|15", 5) == 15u && pgr_pvp_parse_config("P1|16", 5) == 0u &&
-           pgr_pvp_parse_config("P1|01", 5) == 0u);
+    assert(pgr_pvp_parse_config("P1|15", 5) == 15u && pgr_pvp_parse_config("P1|16", 5) == 16u &&
+           pgr_pvp_parse_config("P1|31", 5) == 31u && pgr_pvp_parse_config("P1|32", 5) == 0u &&
+           pgr_pvp_parse_config("P1|01", 5) == 0u && pgr_pvp_parse_config("P1|-1", 5) == 0u);
 
     // Null handle target from GC drops UI/shield cleanly rather than faulting.
     fake::cfg_str = "P1|7";
