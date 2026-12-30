@@ -95,6 +95,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `pr/pvp-auto-attack` | [`c7836edf`](https://github.com/7sarus/PGRazor/actions/runs/52822656794) | Add PvP / GBL auto quick attack | ✅ Success | 2026-12-30 19:22 UTC (00:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52822656794/artifacts/18269268973) |
 | `pr/pvp-auto-attack` | [`7543aef6`](https://github.com/7sarus/PGRazor/actions/runs/52821545286) | feat(combat): add GBL and Team Leader PvP auto quick attack | ✅ Success | 2026-12-30 19:16 UTC (00:46 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52821545286/artifacts/18271245732) |
 | `main` | [`3d91a2a7`](https://github.com/7sarus/PGRazor/actions/runs/52410780335) | Merge remote-tracking branch 'origin/main' | ❌ Failure | 2026-12-28 23:44 UTC (05:14 IST) | — |
 | `main` | [`3d91a2a7`](https://github.com/7sarus/PGRazor/actions/runs/52410780400) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-28 23:44 UTC (05:14 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52410780400/artifacts/18099415381) |
@@ -102,7 +103,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`5172ddfa`](https://github.com/7sarus/PGRazor/actions/runs/52403216242) | feat(root): add ptrace injection and Android 17 ART trampoline fix | ✅ Success | 2026-12-28 22:54 UTC (04:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52403216242/artifacts/18096075356) |
 | `main` | [`e7ef944a`](https://github.com/7sarus/PGRazor/actions/runs/51813871683) | fix(map): restore upstream favorites and window state lost in the merge | ✅ Success | 2026-12-25 16:22 UTC (21:52 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51813871683/artifacts/17859337080) |
 | `main` | [`e7ef944a`](https://github.com/7sarus/PGRazor/actions/runs/51813871640) | fix(map): restore upstream favorites and window state lost in the merge | ✅ Success | 2026-12-25 16:22 UTC (21:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/51813871640/artifacts/17859008547) |
-| `main` | [`8783b46c`](https://github.com/7sarus/PGRazor/actions/runs/51782654770) | Merge branch 'main' of https://github.com/7sarus/PGRazor | ✅ Success | 2026-12-25 12:08 UTC (17:38 IST) | [PGRazor-android](https://github.com/7sarus/PGRazor/actions/runs/51782654770/artifacts/17847259909) |
 
 ## Repository layout
 
