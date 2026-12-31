@@ -6,7 +6,10 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.channels.FileLock;
 
-/** Private-process coordinator: no game session is swapped while Unity is alive. */
+/**
+ * Private-process coordinator: no game session is swapped while Unity is alive, except in the last
+ * moment before {@link RootedRestart} kills a game that PGRazor was injected into.
+ */
 final class AccountSessions {
     static boolean recover(Context context) throws IOException {return run(context,0);}
     static void switchPending(Context context) throws IOException {run(context,1);}
@@ -24,7 +27,8 @@ final class AccountSessions {
     private static boolean run(Context context,int action) throws IOException {
         File lockFile=new File(context.getNoBackupFilesDir(),"pgrazor-account-switch.lock");
         try(RandomAccessFile lock=new RandomAccessFile(lockFile,"rw");FileLock held=acquire(lock)){
-            boolean journal=new File(context.getNoBackupFilesDir(),"pgrazor-account-sessions-v1/switch-journal.bin").exists();
+            File journalFile=new File(context.getNoBackupFilesDir(),"pgrazor-account-sessions-v1/switch-journal.bin");
+            boolean journal=journalFile.exists();
             // Patched APK: a restart with no journal has nothing to finish. PGRazor Root has no
             // separate restart process, so a switch recorded before the cold restart is applied here,
             // in this fresh pre-Unity process, exactly where the restart helper would have applied it.
@@ -54,7 +58,13 @@ final class AccountSessions {
                     markApplied(context,target);
                 }
                 catch(IOException damagedJournal){
-                    if(!journal&&!new File(context.getNoBackupFilesDir(),"pgrazor-account-sessions-v1/switch-journal.bin").exists())throw damagedJournal;
+                    if(!journal&&!journalFile.exists()){
+                        // Nothing was changed yet. Left queued, the switch would fail the same way on
+                        // every launch and keep PGRazor off, so stay on this account and say so.
+                        transaction.cancel();
+                        notice(context,"Could not switch accounts, so this account stayed. Switch again to retry.");
+                        return true;
+                    }
                     // Keep saved profiles and encrypted evidence. A fresh login is safer
                     // than launching with a partially applied session or a crash loop.
                     transaction.resetForSignIn();vault.quarantineJournal();return false;
@@ -81,7 +91,7 @@ final class AccountSessions {
     static void clearApplied(){try{java.nio.file.Files.deleteIfExists(appliedFile(Control.application()).toPath());}catch(Exception ignored){}}
     private static final String NOTICE_PREFS="pgrazor-account-notice",NOTICE_KEY="text";
     /**
-     * Drops a profile's saved sign-in that turned out to be another account's, so the next switch to it asks
+     * Sets aside a profile's saved sign-in that turned out to be another account's, so the next switch to it asks
      * to sign in, and keeps a notice to show after the restart.
      */
     static void discardWrong(String id,String label) throws IOException {
@@ -89,10 +99,13 @@ final class AccountSessions {
         File lockFile=new File(context.getNoBackupFilesDir(),"pgrazor-account-switch.lock");
         try(RandomAccessFile lock=new RandomAccessFile(lockFile,"rw");FileLock held=acquire(lock)){
             if(new File(context.getNoBackupFilesDir(),"pgrazor-account-sessions-v1/switch-journal.bin").exists())throw new IOException("Switch in progress");
-            new AccountSessionVault(context).delete(id);
+            new AccountSessionVault(context).reject(id);
         }
         clearApplied();
-        context.getSharedPreferences(NOTICE_PREFS,Context.MODE_PRIVATE).edit().putString(NOTICE_KEY,label+" needs a new sign-in. Switch to it and sign in.").commit();
+        notice(context,label+" needs a new sign-in. Switch to it and sign in.");
+    }
+    private static void notice(Context context,String text){
+        context.getSharedPreferences(NOTICE_PREFS,Context.MODE_PRIVATE).edit().putString(NOTICE_KEY,text).commit();
     }
     /**
      * The live account's Google sign-in renewal ({email, refresh token}), or null. It is kept in the

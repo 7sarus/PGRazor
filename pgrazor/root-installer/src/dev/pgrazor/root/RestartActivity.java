@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** Foreground handoff for a game-requested cold restart. Performs no root or account operations. */
 public final class RestartActivity extends Activity {
@@ -34,6 +35,10 @@ public final class RestartActivity extends Activity {
         text.setPadding(32, 64, 32, 32);
         text.setText("Restarting Pokémon GO…");
         setContentView(text);
+        RootTileCache.Snapshot module = RootTileCache.load(this);
+        if (!AutoInjectService.isEnabled(this) && module.valid && (!module.installed || module.injectionOff)) {
+            Toast.makeText(this, "PGRazor is off, so Pokémon GO will open without it.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override protected void onResume() {

@@ -7,8 +7,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -29,20 +27,16 @@ final class Injector {
     private static final String APP_STAGE = "pgrazor-inject-stage";
     private static final String[] ASSETS = {"classes.dex", "payload.zip", "pgrazor-inject", "libpgrazor-bootstrap.so"};
     private static final long INJECT_TIMEOUT_MS = 180_000L;
+    /** Root-only: the adb shell user can replace files in /data/local/tmp, and root runs this one. */
+    private static final String BINARY_DIR = "/data/adb/pgrazor";
 
     private Injector() {}
-
-    /** One-line diagnostic of a root command result; keeps failures observable. */
-    private static String brief(RootShell.Result r) {
-        String o = (r.started ? "" : "not-started; ") + (r.timedOut ? "timed-out; " : "")
-            + (r.ok() ? "ok; " : "failed; ")
-            + r.output.trim().replace('\n', ' ').replace('\r', ' ');
-        return o.length() > 140 ? o.substring(0, 140) + "\u2026" : o;
-    }
 
     interface Callback {
         void line(String message);
         void done(boolean success, String summary);
+        /** The library is in this process ("pid:startTicks"); injecting it again would not help. */
+        default void loaded(String key) {}
     }
 
     /** Serializes manual and watchdog injections so they never stage into the game cache at once. */
@@ -58,8 +52,6 @@ final class Injector {
                 callback.done(false, "No root access: " + (root.output.isEmpty() ? "su unavailable" : root.output));
                 return;
             }
-            String gameUid = resolveGameUid(game, callback);
-            if (gameUid == null) return;
 
             callback.line("Looking for the game process…");
             String pid = findGame(game);
@@ -80,60 +72,20 @@ final class Injector {
                 callback.done(false, "The game process never appeared (90 s waiting).");
                 return;
             }
-            injectIntoRunningGame(context, game, gameUid, pid, callback);
+            injectIntoRunningGame(context, game, pid, callback);
         }
     }
 
-    /**
-     * Watchdog flow used by {@link AutoInjectService}: the game is already running, so this never
-     * launches or waits for a process. Takes the same lock as the manual flow.
-     */
-    static void injectWatched(Context context, Callback callback) {
+    /** Watchdog flow: {@link AutoInjectService} has just seen this process on screen, so nothing is looked up again. */
+    static void injectWatched(Context context, String pid, Callback callback) {
         synchronized (FLOW_LOCK) {
-            String game = InstallerConfig.GAME_PACKAGE;
-            RootShell.Result root = RootShell.run("id -u", 10_000L);
-            if (!root.ok()) {
-                callback.done(false, "Auto-inject: no root access (" + brief(root) + ")");
+            // The module or the Start button may have put it there, also while this waited for the lock.
+            if (RootShell.run("grep -q libpgrazor- /proc/" + pid + "/maps", 10_000L).ok()) {
+                callback.done(true, "PGRazor is already in the game.");
                 return;
             }
-            String gameUid = resolveGameUid(game, callback);
-            if (gameUid == null) return;
-            String pid = findGame(game);
-            if (pid == null) {
-                callback.done(false, "Auto-inject: the game exited before injection could start.");
-                return;
-            }
-            injectIntoRunningGame(context, game, gameUid, pid, callback);
+            injectIntoRunningGame(context, InstallerConfig.GAME_PACKAGE, pid, callback);
         }
-    }
-
-    /**
-     * The game uid via direct stat, with a package-manager fallback for root managers that confine
-     * what the su session can see. Reports through {@code callback} and returns null on failure.
-     */
-    private static String resolveGameUid(String game, Callback callback) {
-        RootShell.Result uidResult = RootShell.run("stat -c %u /data/data/" + game, 10_000L);
-        String uidText = uidResult.ok() ? uidResult.output.trim() : "";
-        RootShell.Result pmResult = null;
-        if (uidText.isEmpty()) {
-            // Direct stat failed or was denied -- some root managers confine what their
-            // su session can touch. The package manager runs inside system_server, so
-            // its answer does not depend on the su session's own filesystem access.
-            pmResult = RootShell.run("pm list packages -U " + game, 10_000L);
-            // Output looks like: package:com.nianticlabs.pokemongo uid:10210
-            Matcher uidMatcher = Pattern.compile("uid:\\s*(\\d+)").matcher(pmResult.output);
-            if (uidMatcher.find()) uidText = uidMatcher.group(1);
-        }
-        if (uidText.isEmpty()) {
-            callback.done(false, "Pok\u00e9mon GO is not installed (" + game + ")."
-                + "\nstat: " + brief(uidResult)
-                + (pmResult == null ? "" : "\npm: " + brief(pmResult)));
-            return null;
-        }
-        if (pmResult != null) {
-            callback.line("Direct check was blocked; resolved the game via the package manager.");
-        }
-        return uidText;
     }
 
     private static RootShell.Result launchGame(Context context, String game) {
@@ -149,8 +101,7 @@ final class Injector {
     }
 
     /** Everything after the pid is known: start ticks, staging, ptrace load, summary. */
-    private static void injectIntoRunningGame(Context context, String game, String gameUid, String pid,
-            Callback callback) {
+    private static void injectIntoRunningGame(Context context, String game, String pid, Callback callback) {
         callback.line("Game pid " + pid + "; reading start ticks…");
         RootShell.Result stat = RootShell.run("cat /proc/" + pid + "/stat", 10_000L);
         String ticks = startTicks(stat.output);
@@ -162,7 +113,7 @@ final class Injector {
         callback.line("Staging mod files into the game cache…");
         RootShell.Result stage;
         try {
-            stage = stageAssets(context, game, gameUid, pid);
+            stage = stageAssets(context, game, pid);
         } catch (IOException copyFailed) {
             callback.done(false, "Could not stage the mod files: " + copyFailed.getMessage());
             return;
@@ -180,18 +131,32 @@ final class Injector {
         callback.line("Injecting (waits for the game engine, up to 60 s)…");
         String[] learned = learnRoute(context);
         String[] fallback = "fd".equals(learned[0]) ? new String[] {"path", "attach"} : new String[] {"fd", "seize"};
-        RootShell.Result result = RootShell.run(injectCommand(pid, ticks, library, payload, dex, dataDir, game, learned[0], learned[1]),
-            INJECT_TIMEOUT_MS);
-        if (!result.ok() && result.started) {
-            callback.line("First attempt failed; retrying with the " + fallback[0] + "/" + fallback[1] + " route\u2026");
-            result = RootShell.run(injectCommand(pid, ticks, library, payload, dex, dataDir, game, fallback[0], fallback[1]),
+        RootShell.Result result = null;
+        for (String[] route : new String[][] {learned, fallback}) {
+            if (result != null) callback.line("First attempt failed; retrying with the " + route[0] + "/" + route[1] + " route\u2026");
+            result = RootShell.run(injectCommand(pid, ticks, library, payload, dex, dataDir, game, route[0], route[1]),
                 INJECT_TIMEOUT_MS);
+            if (result.ok()) rememberRoute(context, route[0], route[1]);
+            // The other route only helps when attaching failed: not when the engine never loaded or the game died.
+            if (result.ok() || !result.started || result.output.contains("\"stage\":\"engine_wait\"")
+                || !ticks.equals(startTicks(RootShell.run("cat /proc/" + pid + "/stat", 10_000L).output))) break;
         }
-        if (result.ok()) rememberRoute(context, learned[0].equals(fallback[0]) && learned[1].equals(fallback[1])
-            ? fallback[0] : learned[0], learned[0].equals(fallback[0]) && learned[1].equals(fallback[1])
-            ? fallback[1] : learned[1]);
+        boolean passed = result.ok();
         String summary = summarize(result);
-        callback.done(result.ok(), summary);
+        String key = passed ? InjectOutcome.key(result.output) : null;
+        if (key != null) {
+            callback.loaded(key);
+            callback.line("Loaded; waiting for PGRazor to start\u2026");
+            String startup = InjectOutcome.startup(
+                RootShell.run(InjectOutcome.waitCommand(game, key), 30_000L).output, key);
+            if (startup == null) {
+                summary += " PGRazor has not confirmed that it started; check the game.";
+            } else if (!"ok".equals(startup)) {
+                passed = false;
+                summary = "Loaded into the game, but PGRazor stayed off: " + startup;
+            }
+        }
+        callback.done(passed, summary);
     }
 
     /**
@@ -222,7 +187,7 @@ final class Injector {
             String dex, String dataDir, String game, String route, String trace) {
         // --package lets the injector relocate to the game's current main process if this pid
         // exits or restarts while the engine is still loading (e.g. an update mid-launch).
-        return "/data/local/tmp/pgrazor-inject --pid " + pid + " --start " + ticks
+        return BINARY_DIR + "/pgrazor-inject --pid " + pid + " --start " + ticks
             + " --library " + library + " --entry pgrazor_inject_bootstrap"
             + " --payload " + payload + " --dex " + dex + " --data " + dataDir
             + " --package " + game
@@ -230,8 +195,7 @@ final class Injector {
     }
 
     /** Unpacks the bundled assets, then has root copy them into the game's cache with game ownership. */
-    private static RootShell.Result stageAssets(Context context, String game, String gameUid, String pid)
-            throws IOException {
+    private static RootShell.Result stageAssets(Context context, String game, String pid) throws IOException {
         File stageDir = new File(context.getFilesDir(), APP_STAGE);
         // The directory may not exist yet (fresh install, or cleared data): create it before
         // writing the .tmp files into it, or the first FileOutputStream dies with ENOENT.
@@ -262,20 +226,22 @@ final class Injector {
         // injector open the .so itself, but the path fallback still needs game read access.
         String cache = "$C/" + GAME_CACHE;
         String script = "if [ -d " + procRoot + " ]; then C=" + procRoot + "; else C=" + gameRoot + "; fi"
+            + " && U=$(stat -c %u /proc/" + pid + ")"
             + " && rm -rf " + cache + " && mkdir -p " + cache
             + " && cp " + src + "/classes.dex " + src + "/payload.zip " + src + "/libpgrazor-bootstrap.so " + cache + "/"
-            + " && chown " + gameUid + ":" + gameUid + " " + cache + "/*"
+            + " && chown $U:$U " + cache + "/*"
             + " && chmod 400 " + cache + "/*"
-            + " && chcon -R \"$(ls -dZ $C/cache | awk '{print $1}')\" " + cache + " 2>/dev/null; true"
-            + " && cp " + src + "/pgrazor-inject /data/local/tmp/pgrazor-inject.tmp"
-            + " && chmod 700 /data/local/tmp/pgrazor-inject.tmp"
-            + " && mv -f /data/local/tmp/pgrazor-inject.tmp /data/local/tmp/pgrazor-inject"
+            // Only the relabel is best effort; a failed copy above must fail the staging.
+            + " && { chcon -R \"$(ls -dZ $C/cache | awk '{print $1}')\" " + cache + " 2>/dev/null || true; }"
+            + " && mkdir -p -m 700 " + BINARY_DIR
+            + " && cp " + src + "/pgrazor-inject " + BINARY_DIR + "/pgrazor-inject.tmp"
+            + " && chmod 700 " + BINARY_DIR + "/pgrazor-inject.tmp"
+            + " && mv -f " + BINARY_DIR + "/pgrazor-inject.tmp " + BINARY_DIR + "/pgrazor-inject"
             + " && ls -la " + cache;
         return RootShell.run(script, 60_000L);
     }
 
-    /** Package-private: the auto-inject watchdog polls with this too. */
-    static String findGame(String game) {
+    private static String findGame(String game) {
         RootShell.Result result = RootShell.run("pidof " + game, 8_000L);
         String output = result.output.trim();
         if (output.isEmpty()) return null;

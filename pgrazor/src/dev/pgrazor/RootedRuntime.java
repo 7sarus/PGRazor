@@ -33,6 +33,9 @@ public final class RootedRuntime {
     /** Guards against starting twice when the late-injection fallback and the hook both fire. */
     private static final java.util.concurrent.atomic.AtomicBoolean STARTED = new java.util.concurrent.atomic.AtomicBoolean(false);
 
+    /** PGRazor was injected into a game that was already running, so Unity may have read the sign-in. */
+    static volatile boolean startedLate;
+
     private RootedRuntime() {}
 
     static volatile File traceFile;
@@ -44,6 +47,15 @@ public final class RootedRuntime {
             try (FileOutputStream out = new FileOutputStream(file, true)) {
                 out.write((System.currentTimeMillis() + " " + message + "\n").getBytes(StandardCharsets.UTF_8));
             }
+        } catch (Throwable ignored) {}
+    }
+
+    /** The line the installer waits for (InjectOutcome). Keyed by pid and start time, because the log is kept. */
+    private static void outcome(String result) {
+        try (BufferedReader in = new BufferedReader(new FileReader("/proc/self/stat"))) {
+            String stat = in.readLine();
+            String ticks = stat.substring(stat.lastIndexOf(')') + 2).split(" ")[19];
+            trace("outcome " + android.os.Process.myPid() + ":" + ticks + " " + result);
         } catch (Throwable ignored) {}
     }
 
@@ -103,6 +115,7 @@ public final class RootedRuntime {
             Method current = threadClass.getDeclaredMethod("currentApplication");
             Application app = (Application) current.invoke(null);
             if (app != null) {
+                startedLate = true;
                 Log.i(TAG, "Application already running (pid " + android.os.Process.myPid() + "); starting PGRazor directly");
             trace("app exists; posting startPgrazor");                new Handler(Looper.getMainLooper()).post(() -> startPgrazor(app));
                 return;
@@ -157,7 +170,7 @@ public final class RootedRuntime {
         trace("gameLoader published to hooks");            JSONObject target = new JSONObject(readText(app, "pgrazor/rooted/target.json"));
         trace("target.json loaded");            PackageInfo installedPackage = app.getPackageManager().getPackageInfo(app.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
             if (!app.getPackageName().equals(target.getString("package")) || !trustedCertificate(installedPackage, target.getString("certificateSha256"))) {
-                                trace("signature rejected");
+                                outcome("signature rejected");
 Log.e(TAG, "PGRazor Root requires the official game signature; PGRazor stays off");
                 return;
             }
@@ -167,16 +180,21 @@ Log.e(TAG, "PGRazor Root requires the official game signature; PGRazor stays off
 if (installed != supported) {
                 String message = "PGRazor Root supports Pokémon GO " + target.optString("versionName") + ". This game version isn't supported yet, so PGRazor is off.";
                 Log.w(TAG, message + " installed=" + installed);
+                outcome("unsupported game version " + installed);
                 new Handler(Looper.getMainLooper()).postDelayed(() -> Toast.makeText(app, message, Toast.LENGTH_LONG).show(), 4000);
                 return;
             }
                         trace("installing bridge hooks");
 if (!RootedHooks.install(app, app.getClassLoader())) {
                 Log.e(TAG, "bridge hooks incomplete; PGRazor stays off");
-                trace("bridge hooks incomplete");                return;
+                outcome("bridge hooks incomplete");
+                return;
             }
-            if (!BootstrapProvider.start(app)) Log.e(TAG, "PGRazor startup declined");
-            else {
+            if (!BootstrapProvider.start(app)) {
+                Log.e(TAG, "PGRazor startup declined");
+                outcome("startup declined");
+            } else {
+                outcome("ok");
                 Log.i(TAG, "PGRazor started for " + target.optString("versionName"));
                 // This path runs after the game's main activity is usually already resumed, so the
                 // lifecycle callbacks alone would miss the first one and the HUD would never show.
@@ -184,7 +202,8 @@ if (!RootedHooks.install(app, app.getClassLoader())) {
             }
         trace("bootstrap start returned");        } catch (Throwable failure) {
             Log.e(TAG, "PGRazor startup failed; game continues unmodified", failure);
-            trace("startPgrazor threw: " + failure);        }
+            outcome("startPgrazor threw: " + failure);
+        }
     }
 
     private static boolean trustedCertificate(PackageInfo info, String expected) throws Exception {

@@ -188,10 +188,19 @@ final class AccountSessionVault {
         if (target == null) return;
         try {
             Files.deleteIfExists(target.toPath());
+            Files.deleteIfExists(rejected(id).toPath());
         } catch (IOException e) {
             throw new IOException("Could not remove the session.");
         }
     }
+    /** Sets a session aside, so the next switch asks to sign in but nothing is lost if it was right after all. */
+    synchronized void reject(String id) throws IOException {
+        requireValidId(id);
+        File source=resolve(id,false);
+        if(source==null||!source.exists())return;
+        Files.move(source.toPath(),rejected(id).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+    }
+    private File rejected(String id) { return new File(baseDir, "rejected-" + id + FILE_SUFFIX); }
     /** Preserve an unreadable/incomplete journal while allowing a fresh sign-in. */
     synchronized void quarantineJournal() throws IOException {
         File source=resolve(SWITCH_JOURNAL_ID,false);

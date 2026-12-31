@@ -109,9 +109,10 @@ int pgrazor_process_check(pid_t pid, uint64_t ticks, char *state) {
     snprintf(path, sizeof(path), "/proc/%d", pid);
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd >= 0) {
-        int alive = syscall(__NR_pidfd_send_signal, fd, 0, NULL, 0);
+        /* Kernels before 5.1 answer ENOSYS; only ESRCH means the process is gone. */
+        int gone = syscall(__NR_pidfd_send_signal, fd, 0, NULL, 0) && errno == ESRCH;
         close(fd);
-        if (alive) { errno = ESRCH; return -1; }
+        if (gone) { errno = ESRCH; return -1; }
     }
     return 0;
 }
@@ -253,25 +254,15 @@ int pgrazor_remote_symbol(pid_t pid, const char *library, const char *symbol, ui
 
 /* ---------------------------------------------------------------- trace lifecycle */
 
-/* Blocks until the tracee stops or exits. Returns a raw status, -2 on exit, -1 on error. */
-static int wait_stop(PgrazorTrace *trace) {
-    int status;
-    pid_t done;
-    do { done = waitpid(trace->pid, &status, __WALL); } while (done < 0 && errno == EINTR);
-    if (done < 0) return -1;
-    if (WIFEXITED(status) || WIFSIGNALED(status)) { trace->exited = 1; trace->detached = 1; return -2; }
-    return status;
-}
-
-/* Same, but gives up after timeout_ms: -3 on timeout. Used by the syscall-boundary walk,
- * which must not hang when the thread never reaches a sleeping syscall. */
+/* Waits until the tracee stops or exits. Returns a raw status, -1 on error, -2 on exit, -3 when
+ * timeout_ms passes first. */
 static int wait_stop_ms(PgrazorTrace *trace, int timeout_ms) {
     uint64_t deadline = now_ms() + (uint64_t)timeout_ms;
     do {
         int status;
         pid_t done = waitpid(trace->pid, &status, __WALL | WNOHANG);
         if (done == trace->pid) {
-            if (WIFEXITED(status) || WIFSIGNALED(status)) { trace->exited = 1; trace->detached = 1; return -2; }
+            if (WIFEXITED(status) || WIFSIGNALED(status)) { trace->exited = 1; trace->detached = 1; errno = ESRCH; return -2; }
             if (WIFSTOPPED(status)) return status;
         } else if (done < 0 && errno != EINTR) {
             return -1;
@@ -280,6 +271,50 @@ static int wait_stop_ms(PgrazorTrace *trace, int timeout_ms) {
         struct timespec nap = {0, 2 * 1000 * 1000};
         nanosleep(&nap, NULL);
     } while (1);
+}
+
+/* No single wait may hold the game longer than this. */
+#define STOP_TIMEOUT_MS 10000
+
+static int wait_stop(PgrazorTrace *trace) { return wait_stop_ms(trace, STOP_TIMEOUT_MS); }
+
+static int fault_signal(int signal) {
+    return signal == SIGSEGV || signal == SIGBUS || signal == SIGILL || signal == SIGABRT
+        || signal == SIGFPE || signal == SIGTRAP || signal == SIGSYS;
+}
+
+/* Remembers a signal that was meant for the game, so close() can send it again once the game's own
+ * registers are back (il2cpp's collector, for one, waits for its suspend signal to be answered).
+ * Faults repeat by themselves, and a repeated SIGSTOP would freeze the game. */
+static void defer_signal(PgrazorTrace *trace, int status) {
+    int signal = WSTOPSIG(status);
+    if ((unsigned)status >> 16 || fault_signal(signal) || signal == SIGSTOP || signal < 1 || signal > 64) return;
+    trace->deferred_signals |= UINT64_C(1) << (signal - 1);
+}
+
+/* Waits for the stop that was asked for, passing any other stop on the way. Accepting an earlier
+ * one would leave the request pending, and it would then interrupt the first remote call. */
+static int await_requested_stop(PgrazorTrace *trace) {
+    for (unsigned attempt = 0; attempt < 16; attempt++) {
+        int status = wait_stop(trace);
+        if (status < 0) return -1;
+        trace->stopped = 1;
+        if (trace->seized ? (unsigned)status >> 16 == PTRACE_EVENT_STOP : WSTOPSIG(status) == SIGSTOP) return 0;
+        defer_signal(trace, status);
+        /* Any stop cancels a pending PTRACE_INTERRUPT, so ask again. */
+        if (trace->seized && ptrace(PTRACE_INTERRUPT, trace->pid, NULL, NULL)) return -1;
+        if (ptrace(PTRACE_CONT, trace->pid, NULL, NULL)) return -1;
+        trace->stopped = 0;
+    }
+    errno = EINTR;
+    return -1;
+}
+
+/* Stops a tracee that is running. */
+static int stop_running(PgrazorTrace *trace) {
+    if (trace->seized ? ptrace(PTRACE_INTERRUPT, trace->pid, NULL, NULL)
+                      : syscall(__NR_tgkill, trace->pid, trace->pid, SIGSTOP)) return -1;
+    return await_requested_stop(trace);
 }
 
 /* Syscalls a main thread is expected to sleep in: a quiescent stop means the thread has no
@@ -391,6 +426,7 @@ static int syscall_boundary(PgrazorTrace *trace) {
             trace->boundary = PGRazor_BOUNDARY_STEP;
             return 0;
         }
+        defer_signal(trace, status);
         trace->boundary = PGRazor_BOUNDARY_SKIPPED;
         return 1;
     }
@@ -401,27 +437,21 @@ static int syscall_boundary(PgrazorTrace *trace) {
     for (unsigned step = 0; step < 128; step++) {
         uint64_t left = now_ms() >= deadline ? 0 : deadline - now_ms();
         if (!left) break;
-        trace->stopped = 0;
         if (ptrace(PTRACE_SYSCALL, trace->pid, NULL, NULL)) return -1;
+        trace->stopped = 0;
         int status = wait_stop_ms(trace, left > INT_MAX ? INT_MAX : (int)left);
         if (status == -2) return -1;
         if (status < 0) {
             /* The tracee is still running from PTRACE_SYSCALL; re-stop it before SAVE_REGS. */
-            if (trace->seized) {
-                if (ptrace(PTRACE_INTERRUPT, trace->pid, NULL, NULL)) return -1;
-            } else {
-                if (syscall(__NR_tgkill, trace->pid, trace->pid, SIGSTOP)) return -1;
-            }
-            int restop = wait_stop(trace);
-            if (restop < 0) return -1;
-            trace->stopped = 1;
+            if (stop_running(trace)) return -1;
             trace->boundary = PGRazor_BOUNDARY_SKIPPED;
             return 1;
         }
         trace->stopped = 1;
         /* With TRACESYSGOOD, syscall-stops arrive as SIGTRAP|0x80; anything else is a real
-         * signal that belongs to the game - leave it pending and keep the save point. */
+         * signal that belongs to the game - hold it until detach and keep the save point. */
         if (WSTOPSIG(status) != (SIGTRAP | 0x80)) {
+            defer_signal(trace, status);
             trace->boundary = PGRazor_BOUNDARY_SKIPPED;
             return 1;
         }
@@ -474,27 +504,9 @@ int pgrazor_trace_open(PgrazorTrace *trace, pid_t pid, uint64_t ticks, int seize
         if (ptrace(PTRACE_ATTACH, pid, NULL, NULL)) return -1;
         trace->attached = 1;
     }
-    int status = wait_stop(trace);
-    if (status == -2) return -1;
-    if (status < 0) return -1;
-    if (seize) {
-        /* The interrupt must land as a group-stop; anything else is a signal that raced in. */
-        if ((unsigned)status >> 16 != PTRACE_EVENT_STOP) { errno = EINTR; return -1; }
-    } else {
-        /* The attach SIGSTOP is one of possibly many signal-delivery stops the thread had in
-           flight: re-deliver everything until the tracee really sits in the SIGSTOP. */
-        for (unsigned attempt = 0; WSTOPSIG(status) != SIGSTOP; attempt++) {
-            if (attempt >= 16) { errno = EINTR; return -1; }
-            if (ptrace(PTRACE_CONT, pid, NULL, (void *)(intptr_t)WSTOPSIG(status))) return -1;
-            trace->stopped = 0;
-            status = wait_stop(trace);
-            if (status == -2) return -1;
-            if (status < 0) return -1;
-        }
-        /* TRACESYSGOOD only once the tracee is in the SIGSTOP (SETOPTIONS needs a stop). */
-        if (ptrace(PTRACE_SETOPTIONS, pid, NULL, (void *)(uintptr_t)PTRACE_O_TRACESYSGOOD)) return -1;
-    }
-    trace->stopped = 1;
+    if (await_requested_stop(trace)) return -1;
+    /* TRACESYSGOOD only once the tracee is in the SIGSTOP (SETOPTIONS needs a stop). */
+    if (!seize && ptrace(PTRACE_SETOPTIONS, pid, NULL, (void *)(uintptr_t)PTRACE_O_TRACESYSGOOD)) return -1;
     if (syscall_boundary(trace) < 0) return -1; /* fatal; 1 = skipped, save point taken as-is */
     trace->stage = "SAVE_REGS";
     struct user_pt_regs initial;
@@ -540,11 +552,26 @@ int pgrazor_trace_call(PgrazorTrace *trace, uint64_t function, const uint64_t *a
     trace->registers_dirty = 1;
     trace->incomplete_call = 1;
     trace->stage = "REMOTE_CALL";
-    if (ptrace(PTRACE_CONT, trace->pid, NULL, NULL)) return -1;
-    trace->stopped = 0;
-    int status = wait_stop(trace);
-    if (status == -2) return -1; /* the process exited; nothing left to restore */
-    if (status < 0) return -1;
+    int status;
+    uint64_t deadline = now_ms() + STOP_TIMEOUT_MS;
+    for (;;) {
+        if (ptrace(PTRACE_CONT, trace->pid, NULL, NULL)) return -1;
+        trace->stopped = 0;
+        uint64_t now = now_ms();
+        status = wait_stop_ms(trace, now >= deadline ? 0 : (int)(deadline - now));
+        if (status == -3) {
+            /* The borrowed function is stuck, for example on a lock. Stop the thread so close()
+             * can put the game's registers back. */
+            if (stop_running(trace)) return -1;
+            trace->incomplete_call = 0;
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        if (status < 0) return -1; /* the process exited; nothing left to restore */
+        if (!((unsigned)status >> 16) && fault_signal(WSTOPSIG(status))) break;
+        /* A signal for the game, not the end of the call: finish the call first. */
+        defer_signal(trace, status);
+    }
     trace->stopped = 1; /* the tracee stopped again: either our controlled SEGV or a real fault */
     /* The tracee is stopped, so the original register set can always be put back - even when
        the call did not return cleanly. Leaving it stopped on our synthetic registers (LR=0,
@@ -563,7 +590,6 @@ int pgrazor_trace_call(PgrazorTrace *trace, uint64_t function, const uint64_t *a
         trace->fault_code = has_siginfo ? information.si_code : 0;
         trace->fault_pc = read_ok ? after.pc : 0;
         trace->fault_address = (uint64_t)(uintptr_t)information.si_addr;
-        trace->delivery_signal = WSTOPSIG(status);
         trace->error = EFAULT; errno = EFAULT;
         call_failed = 1;
     }
@@ -610,22 +636,17 @@ int pgrazor_trace_close(PgrazorTrace *trace) {
     } else if (!trace->registers_dirty) {
         trace->restored = 1;
     }
-    /* If a trace was left running (never reached: trace_call always blocks until a stop),
-       stop it before restoring, so the writes land on a stopped thread. */
-    if (trace->attached && !trace->exited && !trace->stopped && !trace->incomplete_call) {
-        int interrupted = trace->seized
-            ? (int)ptrace(PTRACE_INTERRUPT, trace->pid, NULL, NULL)
-            : (int)syscall(__NR_tgkill, trace->pid, trace->pid, SIGSTOP);
-        if (!interrupted) {
-            int status = wait_stop(trace);
-            if (status >= 0) trace->stopped = 1;
-        }
-    }
+    /* Attaching can fail with the thread still running; PTRACE_DETACH needs it stopped. */
+    if (trace->attached && !trace->exited && !trace->stopped && !trace->incomplete_call) stop_running(trace);
     if (trace->attached && !trace->exited) {
         trace->stage = "DETACH";
         /* Discard any pending signal - notably the controlled SEGV of the last remote call:
            registers were just restored, so the target must resume untouched. Re-delivering it
-           would jump the game into address 0 and kill it after a successful injection. */
+           would jump the game into address 0 and kill it after a successful injection.
+           Signals that were meant for the game are queued again first. */
+        for (int signal = 1; signal <= 64; signal++)
+            if (trace->deferred_signals & (UINT64_C(1) << (signal - 1)))
+                syscall(__NR_tgkill, trace->pid, trace->pid, signal);
         if (ptrace(PTRACE_DETACH, trace->pid, NULL, (void *)0)) {
             /* the target may already be gone; a vanished pid at detach time is not a failure */
             if (errno != ESRCH) return -1;

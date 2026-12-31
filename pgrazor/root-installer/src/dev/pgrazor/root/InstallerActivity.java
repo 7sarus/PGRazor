@@ -1064,6 +1064,12 @@ public final class InstallerActivity extends Activity {
             canStop && status.gameInstalled);
         autoInjectSwitch.setEnabled(!busy && InstallerConfig.INJECT_DIR != null);
         boolean autoOn = autoInjectSwitch.isChecked();
+        String lastAuto = AutoInjectService.prefs(this).getString(AutoInjectService.KEY_LAST, "");
+        if (InstallerConfig.INJECT_DIR != null) {
+            autoInjectSub.setText(autoOn && !lastAuto.isEmpty() ? "Last: " + lastAuto
+                : "Re-injects automatically when game starts");
+            autoInjectSub.setTextColor(autoOn && lastAuto.startsWith("FAILED") ? InstallerUi.ERR : InstallerUi.MUTED);
+        }
         autoInjectSwitch.setThumbTintList(ColorStateList.valueOf(autoOn ? InstallerUi.ACCENT : InstallerUi.MUTED));
         autoInjectSwitch.setTrackTintList(ColorStateList.valueOf(autoOn ? InstallerUi.ACCENT_SOFT : InstallerUi.CARD_ALT));
 
