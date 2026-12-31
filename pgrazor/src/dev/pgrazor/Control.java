@@ -1585,6 +1585,12 @@ public final class Control {
         saveState();
         event("autowalk-started","stops="+waypoints.length+" loop="+loop+" teleport speed="+engine.speedKmh);
     }
+    /** An explicit speed change must preserve the active route and its owner, including at zero. */
+    static void setWalkSpeed(double kmh) {
+        engine.speed(kmh);
+        saveState();
+        event("walking-speed", kmh + " km/h");
+    }
     public static double cycleWalkSpeed() {
         double[] presets={0,9.3,16,30,60,120};double next=0;
         synchronized(engine){for(int i=0;i<presets.length;i++)if(Math.abs(engine.speedKmh-presets[i])<0.001){next=presets[(i+1)%presets.length];break;}engine.speed(next);}
