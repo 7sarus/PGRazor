@@ -33,6 +33,9 @@ public final class RootedRuntime {
     /** Guards against starting twice when the late-injection fallback and the hook both fire. */
     private static final java.util.concurrent.atomic.AtomicBoolean STARTED = new java.util.concurrent.atomic.AtomicBoolean(false);
 
+    /** PGRazor was injected into a game that was already running, so Unity may have read the sign-in. */
+    static volatile boolean startedLate;
+
     private RootedRuntime() {}
 
     static volatile File traceFile;
@@ -112,6 +115,7 @@ public final class RootedRuntime {
             Method current = threadClass.getDeclaredMethod("currentApplication");
             Application app = (Application) current.invoke(null);
             if (app != null) {
+                startedLate = true;
                 Log.i(TAG, "Application already running (pid " + android.os.Process.myPid() + "); starting PGRazor directly");
             trace("app exists; posting startPgrazor");                new Handler(Looper.getMainLooper()).post(() -> startPgrazor(app));
                 return;

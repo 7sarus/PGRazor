@@ -19,6 +19,12 @@ final class RootedRestart {
                     "dev.pgrazor.root", "dev.pgrazor.root.RestartActivity"), 0x9A70);
             Control.event("rooted-restart", "Installer will reopen game; switchSession=" + switchSession);
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (switchSession && RootedRuntime.startedLate) {
+                    // The next process gets PGRazor after Unity has started too, which is too late to
+                    // swap the sign-in. If this fails the switch stays queued for that process.
+                    try { AccountSessions.switchPending(Control.application()); }
+                    catch (Throwable error) { Control.event("rooted-restart", "sign-in swap failed: " + error.getClass().getSimpleName()); }
+                }
                 Process.killProcess(Process.myPid());
                 System.exit(0);
             }, 150L);
