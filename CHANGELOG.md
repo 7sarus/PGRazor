@@ -4,6 +4,8 @@
 
 ### New features
 
+- **Buddy Emotion Engine** counts the second treat heart in each pair while your buddy is excited.
+
 - **Shiny Sniper** lets you choose up to three berries in priority order for every matching catch. Put Pinap first to collect more Candy for your chosen species.
 - **Auto Gym** and **Gym Slotter** now place favorites with your defender tag. Untagged favorites stay out of the lowest-CP fallback.
 - **Daily Incense Session** and **EZ Button Dailies** now walk nearby Routes by default and finish the last Route before marking the incense complete. Set a compass heading for stretches without a Route, or turn off **Walk nearby Routes** to follow it the whole time.
