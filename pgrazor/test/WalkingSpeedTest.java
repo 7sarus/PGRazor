@@ -12,12 +12,12 @@ public final class WalkingSpeedTest {
     public static void main(String[] args) throws Exception {
         check(WalkingSpeed.fromProgress(0) == 0, "Pause");
         check(WalkingSpeed.fromProgress(1) == 0.5, "First step is the minimum walking speed");
-        check(WalkingSpeed.fromProgress(WalkingSpeed.MAX_PROGRESS) == 100, "Full range");
+        check(WalkingSpeed.fromProgress(WalkingSpeed.MAX_PROGRESS) == MotionEngine.MAX_SPEED_KMH, "Full range");
         for (int i = 0; i <= WalkingSpeed.MAX_PROGRESS; i++) {
             double value = WalkingSpeed.fromProgress(i);
             check(MotionEngine.validSpeed(value) && WalkingSpeed.progress(value) == i, "Round trip at " + i);
         }
-        for (String text : new String[]{"", ".", "1.2.3", "NaN", "Infinity", "-1", "0.49", "100.01"})
+        for (String text : new String[]{"", ".", "1.2.3", "NaN", "Infinity", "-1", "0.49", (MotionEngine.MAX_SPEED_KMH + ".01")})
             check(Double.isNaN(WalkingSpeed.parse(text)), "Reject " + text);
         check(WalkingSpeed.parse("0") == 0 && WalkingSpeed.parse(".5") == .5, "Manual pause and minimum");
         check(WalkingSpeed.parse("12,75") == 12.75 && WalkingSpeed.parse("12.75") == 12.75, "Decimal entry");
