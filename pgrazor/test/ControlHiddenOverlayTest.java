@@ -3,7 +3,7 @@ package dev.pgrazor;
 /** "Hide overlay" with production Control and the state each Pad draws its layer from. */
 public final class ControlHiddenOverlayTest {
     static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
-    public static void main(String[] args){
+    public static void main(String[] args) throws Exception {
         Control.setStorageIvMode(3);
         android.app.Activity game=new android.app.Activity();
         Control.attach(game);
@@ -30,6 +30,17 @@ public final class ControlHiddenOverlayTest {
         check(last.shown()&&Control.storageIvConfig().startsWith("S2|3|"),"Showing brings back overlays and storage IVs");
         last.setPip(true);check(!last.shown(),"The mini window hides the layer");
         last.setPip(false);check(last.shown(),"Full screen shows it again");
-        System.out.println("PASS hidden overlay: background, mini window, storage IVs");
+
+        // A PvP battle hides the layer only for the Counter overlay, and only while the battle host is live.
+        java.lang.reflect.Field backend=Control.class.getDeclaredField("backendReady");backend.setAccessible(true);backend.setBoolean(null,true);
+        Control.configureQuickSummary(true);Control.setQuickSummaryReady(true,"Ready");Control.setPvpReady(true,"Ready");
+        check(Control.pvpAllowed(),"Battle host is live");
+        Control.setPvpOptions(1);Control.event("pvp-combat","{\"active\":true}");
+        check(last.shown(),"Without the Counter overlay a battle leaves the overlays alone");
+        Control.setPvpOptions(17);check(!last.shown(),"The Counter overlay hides the others in battle");
+        backend.setBoolean(null,false);check(last.shown(),"A lost battle host brings them back");
+        backend.setBoolean(null,true);Control.event("pvp-combat","{\"active\":false}");
+        check(last.shown(),"The end of the battle brings them back");
+        System.out.println("PASS hidden overlay: background, mini window, storage IVs, PvP battle");
     }
 }

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def android_json_sources(work):
-    sdk = Path(os.environ.get('ANDROID_HOME', str(Path(os.environ['LOCALAPPDATA']) / 'Android/Sdk')))
+    sdk = Path(os.environ.get('ANDROID_HOME', str(Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'Android/Sdk')))
     candidates = sorted((sdk / 'sources').glob('android-*/org/json'), reverse=True)
     if not candidates:
         raise unittest.SkipTest('Android SDK JSON sources unavailable')

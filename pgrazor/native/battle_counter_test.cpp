@@ -143,6 +143,13 @@ int main() {
         check(ranked_stay.size() == 2 && ranked_stay[0].index == 2 && ranked_stay[0].kind == PVP_HINT_SAFE &&
               ranked_stay[1].index == 1 && ranked_stay[1].kind == PVP_HINT_SAFE,
               "ranked pvp options list both bench picks under stay");
+        auto poor = rank_pvp_options({10, 2, 20}, {1.6, 1.0, 1.6}, 0);
+        check(poor.size() == 2 && poor[0].index == 2 && poor[0].kind == PVP_HINT_COUNTER && poor[1].index == 1,
+              "a poor neutral option does not outrank a much stronger weak one");
+        check(pick_pvp_hint({10, 2, 0}, {1.6, 1.0, 1.0}, 0).kind == PVP_HINT_STAY, "pvp hint stays rather than swap to a poor option");
+        const Move snap = pvp_move(5, 10, 0, 8), beam = pvp_move(5, 90, 3, -55);
+        check(snap.known && !snap.charged && snap.seconds == 0.5 && snap.energy == 8 && snap.power == 13, "pvp fast move: turns to seconds");
+        check(beam.known && beam.charged && beam.seconds == 0.5 && beam.energy == 55, "pvp charged move takes one turn");
         check(rank_pvp_options({}, {}, -1).empty(), "ranked pvp options handle empty team");
         check(rank_pvp_options({10}, {}, 0).empty(), "ranked pvp options handle mismatched vectors");
     }

@@ -10,5 +10,5 @@ final class OverlayLayerState {
     boolean hidden(){return Control.overlaysHidden();}
     boolean pip(){return pip;}
     void setPip(boolean small){pip=small;}
-    boolean shown(){return !pip&&!hidden();}
+    boolean shown(){return !pip&&!hidden()&&!Control.pvpHidesOverlays();}
 }

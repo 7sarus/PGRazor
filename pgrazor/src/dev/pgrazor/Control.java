@@ -503,7 +503,8 @@ public final class Control {
     public static int pvpOptionsSetting(){return pvpOptions;}
     public static String pvpStatus(){return pvpStatus;}
     public static String pvpHint(){return pvpHint;}
-    public static boolean pvpBattleActive(){return pvpBattleActive;}
+    /** With the Counter overlay on, the other overlays make way for it during a PvP battle. */
+    static boolean pvpHidesOverlays(){return pvpBattleActive&&(pvpOptions&16)!=0&&pvpAllowed();}
     public static void setPvpOptions(int value){if(value<0||value>31)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
     public static void setPvpReady(boolean ready,String status){pvpReady=ready;if(!ready){pvpBattleActive=false;pvpHint="";}pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}

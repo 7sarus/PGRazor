@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace pgr_counter {
@@ -46,6 +47,19 @@ struct Move {
     bool known = false;
     bool charged = false;  // spends energy (a charged attack)
 };
+
+// A trainer battle has its own move stats, timed in half-second turns: a fast move lasts turns + 1, and a
+// charged one costs a turn however long it plays. Trainer battle damage is 1.3 times the usual formula.
+inline Move pvp_move(int type, double power, int turns, int energy_delta) {
+    Move m;
+    m.type = type;
+    m.power = power * 1.3;
+    m.charged = energy_delta < 0;
+    m.energy = std::abs(energy_delta);
+    m.seconds = m.charged ? 0.5 : (turns + 1) * 0.5;
+    m.known = turns >= 0;
+    return m;
+}
 
 struct Fighter {
     int type[2] = {0, 0};
@@ -177,8 +191,11 @@ struct PvpHint {
     bool weak = false;
 };
 
-// Rank alive bench options from best to worst: non-weak options beat weak ones; ties break by higher
-// score (or lower threat first when both options take super-effective STAB damage).
+// A bench option must score this much more than staying in, or than an option the foe is not strong against.
+constexpr double kPvpGain = 1.15;
+
+// Rank alive bench options from best to worst by score. duel() already counts the foe's types, so a
+// weakness only decides between options that are close.
 inline std::vector<PvpHint> rank_pvp_options(const std::vector<double> &scores, const std::vector<double> &threats,
                                              int active, int limit = 2) {
     std::vector<PvpHint> out;
@@ -188,20 +205,17 @@ inline std::vector<PvpHint> rank_pvp_options(const std::vector<double> &scores, 
     for (int i = 0; i < int(scores.size()); ++i)
         if (i != active && scores[i] > 0) idx.push_back(i);
     std::sort(idx.begin(), idx.end(), [&](int a, int b) {
-        const bool wa = threats[a] > 1.0, wb = threats[b] > 1.0;
-        if (wa != wb) return !wa;
-        if (wa && threats[a] != threats[b]) return threats[a] < threats[b];
-        if (scores[a] != scores[b]) return scores[a] > scores[b];
-        return threats[a] < threats[b];
+        const double sa = threats[a] > 1.0 ? scores[a] / kPvpGain : scores[a];
+        const double sb = threats[b] > 1.0 ? scores[b] / kPvpGain : scores[b];
+        return sa != sb ? sa > sb : threats[a] < threats[b];
     });
-    const double min_gain = 1.15;
     for (int i = 0; i < int(idx.size()) && i < limit; ++i) {
         const int id = idx[i];
         PvpHint h{};
         h.index = id;
         h.weak = threats[id] > 1.0;
         h.ratio = act_score > 0 ? scores[id] / act_score : 0.0;
-        h.kind = (!h.weak && (act_score <= 0 || scores[id] >= act_score * min_gain)) ? PVP_HINT_COUNTER : PVP_HINT_SAFE;
+        h.kind = (act_score > 0 ? h.ratio >= kPvpGain : !h.weak) ? PVP_HINT_COUNTER : PVP_HINT_SAFE;
         out.push_back(h);
     }
     return out;
@@ -217,7 +231,7 @@ inline PvpHint pick_pvp_hint(const std::vector<double> &scores, const std::vecto
     if (!ranked.empty()) {
         const PvpHint &best = ranked[0];
         if (best.kind == PVP_HINT_COUNTER || act_score <= 0 ||
-            (act_threat > 1.0 && threats[best.index] < act_threat) || scores[best.index] >= act_score * 1.15)
+            (act_threat > 1.0 && threats[best.index] < act_threat && scores[best.index] >= act_score))
             return best;
     }
     if (act_score > 0) {

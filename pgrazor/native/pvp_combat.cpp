@@ -524,6 +524,7 @@ void tick_body(uint64_t now) {
     if (stale(epoch)) return;
     if (!is_pvp_scope(scope)) {
         pvp_clear();
+        emit_event("{\"active\":false}");
         return;
     }
     if ((mask & 16u) && g_vui_handle && now >= g_next_hint_ms && pgr_smart_battle_pvp_hint) {
@@ -610,9 +611,9 @@ int api_observe(uint32_t kind, void *obj, int32_t aux, uint64_t tid) {
             if (stale(epoch)) break;
             if (cur && cur == obj) {
                 pvp_clear();
-                if (!stale(epoch + 1) && !pgr_dailies_training_battle()) {
+                if (!stale(epoch + 1)) {
                     emit_event("{\"active\":false}");
-                    emit_status("Ready");
+                    if (!pgr_dailies_training_battle()) emit_status("Ready");
                 }
             }
             break;

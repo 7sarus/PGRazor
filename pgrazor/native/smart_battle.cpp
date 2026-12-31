@@ -149,7 +149,7 @@ bool gate(){
 
 // ---- Game master tables ----------------------------------------------------------------------
 struct Species {int type[2];int attack,defense,stamina;int charged[8]={};int charged_count=0;};  // charged: every charged move it can know (elite included)
-std::unordered_map<int,Move> moves;
+std::unordered_map<int,Move> moves,pvp_moves;  // raid and gym stats; trainer battle stats
 std::unordered_map<uint64_t,Species> species;
 uint64_t next_table_try=0;
 bool tables_ready(){return moves.size()>100&&species.size()>500;}
@@ -182,16 +182,21 @@ template<class F>void each_entry(void *dict,F &&visit){
 int table_reports=0;
 void load_tables(){
  Root gm=resolve(cls("","IGameMasterData"));require(bool(gm),"game master unavailable");
- void *tk=cls("Holoholo.Rpc","GameMasterClientTemplateProto");void *get_move=method(tk,"get_Move",0),*get_pokemon=method(tk,"get_Pokemon",0);
+ void *tk=cls("Holoholo.Rpc","GameMasterClientTemplateProto");void *get_move=method(tk,"get_Move",0),*get_pokemon=method(tk,"get_Pokemon",0),*get_pvp_move=method(tk,"get_CombatMove",0);
  void *mk=cls("Holoholo.Rpc","MoveSettingsProto"),*pk=cls("Holoholo.Rpc","PokemonSettingsProto"),*sk=cls("Holoholo.Rpc","PokemonStatsAttributesProto");
  const size_t m_id=off(mk,"UniqueId"),m_type=off(mk,"Type"),m_power=off(mk,"Power"),m_ms=off(mk,"DurationMs"),m_energy=off(mk,"EnergyDelta");
  const size_t p_id=off(pk,"uniqueId_"),p_t1=off(pk,"type1_"),p_t2=off(pk,"type2_"),p_stats=off(pk,"stats_"),p_form=off(pk,"form_");
  const size_t p_charged=off(pk,"cinematicMoves_"),p_elite=off(pk,"eliteCinematicMove_");
  const size_t s_sta=off(sk,"BaseStamina"),s_atk=off(sk,"BaseAttack"),s_def=off(sk,"BaseDefense");
- std::unordered_map<int,Move> new_moves;std::unordered_map<uint64_t,Species> new_species;
+ void *ck=cls("Holoholo.Rpc","CombatMoveSettingsProto");
+ const size_t c_id=off(ck,"UniqueId"),c_type=off(ck,"Type"),c_power=off(ck,"Power"),c_turns=off(ck,"DurationTurns"),c_energy=off(ck,"EnergyDelta");
+ std::unordered_map<int,Move> new_moves,new_pvp_moves;std::unordered_map<uint64_t,Species> new_species;
  auto add_move=[&](void *ms){
   Move m;m.type=at<int32_t>(ms,m_type);m.power=at<float>(ms,m_power);m.seconds=at<int32_t>(ms,m_ms)/1000.0;m.energy=std::abs(at<int32_t>(ms,m_energy));m.charged=at<int32_t>(ms,m_energy)<0;m.known=m.seconds>0;
   new_moves[at<int32_t>(ms,m_id)]=m;
+ };
+ auto add_pvp_move=[&](void *ms){
+  new_pvp_moves[at<int32_t>(ms,c_id)]=pvp_move(at<int32_t>(ms,c_type),at<float>(ms,c_power),at<int32_t>(ms,c_turns),at<int32_t>(ms,c_energy));
  };
  auto add_pokemon=[&](void *ps){
   void *stats=at<void*>(ps,p_stats);if(!stats)return;
@@ -221,16 +226,16 @@ void load_tables(){
    each_entry(group,[&](uint64_t,void *item){
     if(raw){
      ++templates;
-     if(void *ms=invoke(get_move,item))add_move(ms);else if(void *ps=invoke(get_pokemon,item))add_pokemon(ps);
+     if(void *ms=invoke(get_move,item))add_move(ms);else if(void *cs=invoke(get_pvp_move,item))add_pvp_move(cs);else if(void *ps=invoke(get_pokemon,item))add_pokemon(ps);
     }else{
      ++messages;
-     void *ik=klass(item);if(ik==mk)add_move(item);else if(ik==pk)add_pokemon(item);
+     void *ik=klass(item);if(ik==mk)add_move(item);else if(ik==ck)add_pvp_move(item);else if(ik==pk)add_pokemon(item);
     }
    });
   });
  }
- moves.swap(new_moves);species.swap(new_species);
- if(table_reports<4){++table_reports;event("{\"phase\":\"tables\",\"stores\":"+std::to_string(stores)+",\"templates\":"+std::to_string(templates)+",\"messages\":"+std::to_string(messages)+",\"moves\":"+std::to_string(moves.size())+",\"species\":"+std::to_string(species.size())+"}");}
+ moves.swap(new_moves);pvp_moves.swap(new_pvp_moves);species.swap(new_species);
+ if(table_reports<4){++table_reports;event("{\"phase\":\"tables\",\"stores\":"+std::to_string(stores)+",\"templates\":"+std::to_string(templates)+",\"messages\":"+std::to_string(messages)+",\"moves\":"+std::to_string(moves.size())+",\"pvpMoves\":"+std::to_string(pvp_moves.size())+",\"species\":"+std::to_string(species.size())+"}");}
  if(tables_ready())status("ready","Smart battling ready");
 }
 
@@ -238,7 +243,7 @@ const Species *species_of(int id,int form){
  auto it=species.find(species_key(id,form));if(it==species.end())it=species.find(species_key(id,0));
  return it==species.end()?nullptr:&it->second;
 }
-Move move_of(int id){auto it=moves.find(id);return it==moves.end()?Move{}:it->second;}
+Move move_of(int id,const std::unordered_map<int,Move> &table=moves){auto it=table.find(id);return it==table.end()?Move{}:it->second;}
 
 struct ProtoFields {void *k=nullptr;size_t id=0,species=0,hp=0,max_hp=0,move1=0,move2=0,move3=0,iva=0,ivd=0,ivs=0,cpm=0,extra=0,egg=0,fort=0,station=0,display=0,fusion=0;};
 ProtoFields pf;size_t display_form=0,display_align=0;
@@ -647,6 +652,23 @@ void emit_pvp_hint(const std::string &json,bool shown){
  tr->emit(19,nullptr,0,s,2);
 }
 void clear_pvp_hint(){if(pvp_hint_shown||!last_pvp_hint.empty())emit_pvp_hint("{\"show\":false}",false);}
+// This battle's own team, with trainer battle moves. Kept because finding it copies the whole Pokemon storage.
+struct PvpMember {Fighter fighter;int dex=0;};
+std::unordered_map<uint64_t,PvpMember> pvp_team;
+void load_pvp_team(void *roster){
+ bool missing=false;each_entry(roster,[&](uint64_t id,void*){missing|=!pvp_team.count(id);});if(!missing)return;
+ Root hold;const auto bag=storage_index(hold);
+ each_entry(roster,[&](uint64_t id,void*){
+  PvpMember m;auto it=bag.find(id);
+  if(it!=bag.end()&&fighter_of(it->second,m.fighter)){
+   void *p=it->second;m.dex=at<int32_t>(p,pf.species);
+   m.fighter.fast=move_of(at<int32_t>(p,pf.move1),pvp_moves);
+   m.fighter.charged[0]=move_of(at<int32_t>(p,pf.move2),pvp_moves);m.fighter.charged[1]=move_of(at<int32_t>(p,pf.move3),pvp_moves);
+  }
+  pvp_team[id]=m;
+ });
+}
+void end_pvp_hint(){pvp_team.clear();clear_pvp_hint();}
 void *try_battle_state_of(void *control){
  if(!control)return nullptr;
  const size_t o=try_typed(klass(control),"IBattleDirector");if(!o)return nullptr;
@@ -1030,21 +1052,21 @@ void score_pvp_hint(void *vui,void *const *displays,int count){
  if(pgr_dailies_training_battle()){pvp_skip("dailies-training");clear_pvp_hint();return;}
  if(!tables_ready()){pvp_skip("tables-not-ready");clear_pvp_hint();return;}
  auto emit_roster=[&](void *roster,uint64_t active_id,const Foe &foe,const char *src,const char *empty_why){
-  Root hold;const auto bag=storage_index(hold);
+  load_pvp_team(roster);
   struct Cand{int dex=0;int hp_pct=0;};
   std::vector<double> scores,threats;std::vector<Cand> cands;int active=-1;
   each_entry(roster,[&](uint64_t id,void *ps){
    if(active_id&&id==active_id)active=int(cands.size());
    double sc=0,th=1.0;Cand c{};
-   auto it=bag.find(id);
-   if(it!=bag.end()&&ps){
+   const PvpMember &member=pvp_team[id];
+   if(member.dex&&ps){
     void *pk=klass(ps);
     const int hp=at<int32_t>(ps,off(pk,"CurrentHealth"));
     const int max_hp=at<int32_t>(ps,off(pk,"MaxHealth"));
-    c.dex=at<int32_t>(it->second,pf.species);
+    c.dex=member.dex;
     c.hp_pct=max_hp>0?std::max(0,std::min(100,(hp*100)/max_hp)):0;
-    Fighter f;
-    if(hp>0&&fighter_of(it->second,f,hp)){sc=duel(f,foe);th=worst_threat(f.type,foe);}
+    Fighter f=member.fighter;f.hp=hp;
+    if(hp>0){sc=duel(f,foe);th=worst_threat(f.type,foe);}
    }
    scores.push_back(sc);threats.push_back(th);cands.push_back(c);
   });
@@ -1096,15 +1118,20 @@ void score_pvp_hint(void *vui,void *const *displays,int count){
  if(!roster){pvp_skip("null-roster");clear_pvp_hint();return;}
  void *me_bp=at<void*>(me.state,vf.battle_proto);
  const uint64_t active_id=(me.pokemon&&at<void*>(me.pokemon,vf.proto))?at<uint64_t>(at<void*>(me.pokemon,vf.proto),pf.id):(me_bp?at<uint64_t>(me_bp,off(klass(me_bp),"Id")):0);
- Foe foe;foe.type[0]=foe_info.side.type[0];foe.type[1]=foe_info.side.type[1];foe.attack=foe_info.side.attack;foe.defense=foe_info.side.defense;foe.fast=foe_info.side.fast;
+ Foe foe;foe.type[0]=foe_info.side.type[0];foe.type[1]=foe_info.side.type[1];foe.attack=foe_info.side.attack;foe.defense=foe_info.side.defense;
  emit_roster(roster,active_id,foe,"display","no-hint-display");
 }
-void step_pvp_hint(uint64_t now){
+void try_pvp_hint(uint64_t now,void *vui,void *const *displays,int count){
  if(now<next_pvp_hint)return;
  next_pvp_hint=now+kStepMs;
- if(!pgr_pvp_combat_active||!pgr_pvp_combat_active()){clear_pvp_hint();return;}
- if(!vnext_ui.get())return;  // pvp_combat.cpp drives the fallback via pgr_smart_battle_pvp_hint.
- score_pvp_hint(nullptr,nullptr,0);
+ try{score_pvp_hint(vui,displays,count);}
+ catch(const Failure &f){pvp_skip(f.where);clear_pvp_hint();}
+ catch(...){pvp_skip("native-error");clear_pvp_hint();}
+}
+void step_pvp_hint(uint64_t now){
+ if(!pgr_pvp_combat_active||!pgr_pvp_combat_active()){end_pvp_hint();return;}
+ // Without this UI pvp_combat.cpp drives the fallback, so leave it the time slot.
+ if(vnext_ui.get())try_pvp_hint(now,nullptr,nullptr,0);
 }
 
 void pgr_smart_battle_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata){
@@ -1114,24 +1141,21 @@ void pgr_smart_battle_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata)
  owner.store(tid,std::memory_order_release);md=metadata;
  const int mode=configured();const bool hint_on=pvp_overlay_on();const bool on=mode>0;
  fill_only.store(mode==2,std::memory_order_release);enabled.store(on,std::memory_order_release);
- if(!on&&!hint_on){press=Press{};gym_watch=Watch{};rocket_watch=Watch{};clear_pvp_hint();return;}
+ if(!on&&!hint_on){press=Press{};gym_watch=Watch{};rocket_watch=Watch{};end_pvp_hint();return;}
  try{
   if(!initialized){auto api=static_cast<const PgrBootApi*>(pgrazor_runtime_bootstrap_api(1));boot.version=1;boot.size=sizeof(boot);require(api&&api->snapshot(&boot)==0,"Runtime unavailable");initialized=true;}
   if(!hooks_tried){hooks_tried=true;install();}
   if(!hooks_ready.load(std::memory_order_acquire))return;
   if(!tables_ready()){const uint64_t now=clock_ms();if(now>=next_table_try){next_table_try=now+kTableRetryMs;load_tables();}return;}
   if(mode==1)battle_step();else{press=Press{};gym_watch=Watch{};rocket_watch=Watch{};}
-  if(hint_on)step_pvp_hint(clock_ms());else clear_pvp_hint();
- }catch(const Failure &f){press=Press{};clear_pvp_hint();status("error",std::string("Smart battling paused: ")+f.where);}
- catch(...){press=Press{};clear_pvp_hint();status("error","Smart battling paused: native failure");}
+  if(hint_on)step_pvp_hint(clock_ms());else end_pvp_hint();
+ }catch(const Failure &f){press=Press{};clear_pvp_hint();if(on)status("error",std::string("Smart battling paused: ")+f.where);else pvp_skip(f.where);}
+ catch(...){press=Press{};clear_pvp_hint();if(on)status("error","Smart battling paused: native failure");else pvp_skip("native-error");}
 }
 void pgr_smart_battle_pvp_hint(void *vui,void *const *displays,int count){
  if(busy||!owner.load(std::memory_order_acquire)||owner.load(std::memory_order_acquire)!=uint64_t(gettid()))return;
- const uint64_t now=clock_ms();if(now<next_pvp_hint)return;next_pvp_hint=now+kStepMs;
- if(!pvp_overlay_on()){clear_pvp_hint();return;}
+ if(!pvp_overlay_on()){end_pvp_hint();return;}
  struct Guard{Guard(){busy=true;}~Guard(){busy=false;}}guard;
- try{score_pvp_hint(vui,displays,count);}
- catch(const Failure &f){pvp_skip(f.where);}
- catch(...){pvp_skip("native-error");}
+ try_pvp_hint(clock_ms(),vui,displays,count);
 }
-void pgr_smart_battle_stop(uint64_t){enabled.store(false,std::memory_order_release);press=Press{};clear_pvp_hint();}
+void pgr_smart_battle_stop(uint64_t){enabled.store(false,std::memory_order_release);press=Press{};end_pvp_hint();}

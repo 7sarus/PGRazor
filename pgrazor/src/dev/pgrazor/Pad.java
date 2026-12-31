@@ -45,7 +45,6 @@ public final class Pad {
     private LocalTimeOverlay localTime;
     private PvpCounterOverlay pvpCounter;
     private OverlayDrag pvpCounterDrag;
-    private final java.util.Map<View,Integer> pvpHiddenViews=new java.util.IdentityHashMap<>();
     private TextView vgpActivity, buddyEmotionStatus, catchChance;
     private OverlayDrag catchChanceDrag;
     private OverlayDrag buddyEmotionDrag;
@@ -229,7 +228,8 @@ public final class Pad {
 
         // Small local-time overlay: the wall-clock time at the spoofed coordinates, formatted offline by the view.
         localTime=new LocalTimeOverlay(host);FrameLayout.LayoutParams localTimeLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,dp(32),Gravity.TOP|Gravity.RIGHT);localTimeLayout.rightMargin=dp(12);localTimeLayout.topMargin=dp(94);overlays.addView(localTime,localTimeLayout);localTime.setVisibility(View.GONE);localTimeDrag=OverlayDrag.attach(overlays,localTime,"local-time");
-        pvpCounter=new PvpCounterOverlay(host);FrameLayout.LayoutParams pvpCounterLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.CENTER_HORIZONTAL);pvpCounterLayout.topMargin=dp(86);overlays.addView(pvpCounter,pvpCounterLayout);pvpCounter.setVisibility(View.GONE);pvpCounterDrag=OverlayDrag.attach(overlays,pvpCounter,"pvp-counter");
+        // Beside the layer, not in it: it stays while the layer is hidden for a PvP battle.
+        pvpCounter=new PvpCounterOverlay(host);FrameLayout.LayoutParams pvpCounterLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.CENTER_HORIZONTAL);pvpCounterLayout.topMargin=dp(86);parent.addView(pvpCounter,pvpCounterLayout);pvpCounter.setVisibility(View.GONE);pvpCounterDrag=OverlayDrag.attach(parent,pvpCounter,"pvp-counter");
 
         vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});vgpToggle.setOnLongClickListener(v->{cycleVgpMode();return true;});
         vgpActivity=text("Autopilot",12,ink());vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -666,19 +666,8 @@ public final class Pad {
         boolean uiOpen=settings.isVisible()||(quickMenu!=null&&quickMenu.isShowing());
         boolean showAux=!layer.hidden()&&!uiOpen;
         if(localTime!=null){localTime.refresh(showAux);}
-        if(pvpCounter!=null){pvpCounter.refresh(showAux);}
-        // During PvP, hide every overlay child except the PvP counter pill; restore exact prior states on exit.
-        if(Control.pvpBattleActive()&&!uiOpen){
-            for(int i=0;i<overlays.getChildCount();i++){
-                View child=overlays.getChildAt(i);
-                if(child==pvpCounter)continue;
-                int v=child.getVisibility();
-                if(v!=View.GONE){pvpHiddenViews.put(child,v);child.setVisibility(View.GONE);}
-            }
-        }else if(!pvpHiddenViews.isEmpty()){
-            for(java.util.Map.Entry<View,Integer> e:pvpHiddenViews.entrySet())e.getKey().setVisibility(e.getValue());
-            pvpHiddenViews.clear();
-        }
+        if(pvpCounter!=null){pvpCounter.refresh(showAux&&!layer.pip());}
+        applyLayerVisibility();
         if (lastEnabled != Control.engine.enabled) { lastEnabled = Control.engine.enabled; stick.invalidate(); }
         // The launcher's status dot shows whether spoofing is on; redraw it only when that changes.
         if (launcher != null && launcherSpoofing != Control.desiredEnabled()) { launcherSpoofing = Control.desiredEnabled(); launcher.invalidate(); }
@@ -1019,7 +1008,7 @@ public final class Pad {
         if(quickMenu!=null){quickMenu.destroy();quickMenu=null;}
         if(cooldownDrag!=null){cooldownDrag.detach();cooldownDrag=null;}if(vgpDrag!=null){vgpDrag.detach();vgpDrag=null;}if(transferDrag!=null){transferDrag.detach();transferDrag=null;}if(gameRoutesDrag!=null){gameRoutesDrag.detach();gameRoutesDrag=null;}
         if(localTimeDrag!=null){localTimeDrag.detach();localTimeDrag=null;}if(localTime!=null){localTime.close();overlays.removeView(localTime);localTime=null;}
-        if(pvpCounterDrag!=null){pvpCounterDrag.detach();pvpCounterDrag=null;}if(pvpCounter!=null){pvpCounter.close();overlays.removeView(pvpCounter);pvpCounter=null;}
+        if(pvpCounterDrag!=null){pvpCounterDrag.detach();pvpCounterDrag=null;}if(pvpCounter!=null){pvpCounter.close();parent.removeView(pvpCounter);pvpCounter=null;}
         if(buddyEmotionDrag!=null){buddyEmotionDrag.detach();buddyEmotionDrag=null;}
         if(buddyEmotionStatus!=null)overlays.removeView(buddyEmotionStatus);
         if(automationDrag!=null){automationDrag.detach();automationDrag=null;}
