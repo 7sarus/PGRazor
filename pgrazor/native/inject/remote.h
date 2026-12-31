@@ -37,7 +37,7 @@ typedef struct {
     int saved;
     int registers_dirty;
     int incomplete_call;
-    int delivery_signal;
+    uint64_t deferred_signals;  /* bit n-1: signal n arrived for the game; sent again at detach */
     int controlled_returns;
     int restored;
     int detached;

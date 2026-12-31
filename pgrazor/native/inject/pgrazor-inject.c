@@ -222,7 +222,7 @@ int main(int argc, char **argv) {
         failure = "TRACE_OPEN";
         failed_stage = trace.stage[0] ? trace.stage : "trace_open";
         failed_errno = errno;
-        goto finish;
+        goto cleanup; /* it may have failed while attached; leaving now would freeze the game */
     }
 
     uint64_t args[6] = {0};
@@ -325,13 +325,14 @@ finish:
         snprintf(detail, sizeof(detail), "%s", report.detail);
         for (char *walk = detail; *walk; walk++) if (*walk == '"' || *walk == '\\') *walk = ' ';
         printf("{\"event\":\"pgrazor_inject\",\"passed\":%s,\"failure\":\"%s\",\"stage\":\"%s\","
-               "\"errno\":%d,\"trace\":\"%s\",\"route\":\"%s\",\"pid\":%d,\"jvmFound\":%u,"
+               "\"errno\":%d,\"trace\":\"%s\",\"route\":\"%s\",\"pid\":%d,\"start\":%llu,\"jvmFound\":%u,"
                "\"restored\":%s,\"detached\":%s,\"call\":\"%s\","
                "\"faultSignal\":%d,\"faultCode\":%d,\"faultPc\":\"0x%llx\",\"faultAddr\":\"0x%llx\","
                "\"detail\":\"%s\",\"alloc\":\"0x%llx\","
                "\"boundary\":\"%s\",\"vectorState\":%d,\"vectorRestore\":\"%s\"}\n",
                passed ? "true" : "false", failure, failed_stage, failed_errno,
                seize ? "PTRACE_SEIZE" : "PTRACE_ATTACH", route_fd ? "fd" : "path", (int)pid,
+               (unsigned long long)ticks,
                report.jvm_found, trace.restored ? "true" : "false", trace.detached ? "true" : "false",
                call_stage, trace.fault_signal, trace.fault_code,
                (unsigned long long)trace.fault_pc, (unsigned long long)trace.fault_address,
