@@ -150,6 +150,7 @@ bool gate(){
 // ---- Game master tables ----------------------------------------------------------------------
 struct Species {int type[2];int attack,defense,stamina;int charged[8]={};int charged_count=0;};  // charged: every charged move it can know (elite included)
 std::unordered_map<int,Move> moves,pvp_moves;  // raid and gym stats; trainer battle stats
+std::unordered_map<int,std::string> pvp_names;
 std::unordered_map<uint64_t,Species> species;
 uint64_t next_table_try=0;
 bool tables_ready(){return moves.size()>100&&species.size()>500;}
@@ -189,14 +190,19 @@ void load_tables(){
  const size_t p_charged=off(pk,"cinematicMoves_"),p_elite=off(pk,"eliteCinematicMove_");
  const size_t s_sta=off(sk,"BaseStamina"),s_atk=off(sk,"BaseAttack"),s_def=off(sk,"BaseDefense");
  void *ck=cls("Holoholo.Rpc","CombatMoveSettingsProto");
- const size_t c_id=off(ck,"UniqueId"),c_type=off(ck,"Type"),c_power=off(ck,"Power"),c_turns=off(ck,"DurationTurns"),c_energy=off(ck,"EnergyDelta");
+ const size_t c_id=off(ck,"UniqueId"),c_type=off(ck,"Type"),c_power=off(ck,"Power"),c_turns=off(ck,"DurationTurns"),c_energy=off(ck,"EnergyDelta"),c_name=off(ck,"VfxName");
  std::unordered_map<int,Move> new_moves,new_pvp_moves;std::unordered_map<uint64_t,Species> new_species;
  auto add_move=[&](void *ms){
   Move m;m.type=at<int32_t>(ms,m_type);m.power=at<float>(ms,m_power);m.seconds=at<int32_t>(ms,m_ms)/1000.0;m.energy=std::abs(at<int32_t>(ms,m_energy));m.charged=at<int32_t>(ms,m_energy)<0;m.known=m.seconds>0;
   new_moves[at<int32_t>(ms,m_id)]=m;
  };
  auto add_pvp_move=[&](void *ms){
-  new_pvp_moves[at<int32_t>(ms,c_id)]=pvp_move(at<int32_t>(ms,c_type),at<float>(ms,c_power),at<int32_t>(ms,c_turns),at<int32_t>(ms,c_energy));
+  const int id=at<int32_t>(ms,c_id);
+  new_pvp_moves[id]=pvp_move(at<int32_t>(ms,c_type),at<float>(ms,c_power),at<int32_t>(ms,c_turns),at<int32_t>(ms,c_energy));
+  std::string key;void *name=at<void*>(ms,c_name);  // The effect's name, which is the move's English name.
+  if(name){const int n=fn<int(*)(void*)>(exp("string_length"))(name);const uint16_t *p=fn<const uint16_t*(*)(void*)>(boot.runtime.string_chars)(name);
+   for(int i=0;i<n&&i<48;++i)key+=p[i]<128?char(p[i]):'_';}
+  pvp_names[id]=move_label(key);
  };
  auto add_pokemon=[&](void *ps){
   void *stats=at<void*>(ps,p_stats);if(!stats)return;
@@ -578,7 +584,7 @@ uint64_t vnext_active_id(void *ui){
  void *actor=call(state,"get_LocalActor");return actor?active_pokemon_of(actor):0;
 }
 // The opponent's types, from its battle record. Line-up moves are not exposed, so moves stay unknown.
-bool vnext_foe(void *state,Foe &e,uint64_t &foe_id){
+bool vnext_foe(void *state,Foe &e,uint64_t &foe_id,void **state_out=nullptr){
  void *sk=klass(state);
  void *opponents=at<void*>(state,off(sk,"ActiveOpponents"));if(!opponents)return false;
  void *actor=dict_first(opponents);if(!actor)return false;
@@ -589,6 +595,7 @@ bool vnext_foe(void *state,Foe &e,uint64_t &foe_id){
  void *pk=klass(proto);void *display=at<void*>(proto,off(pk,"Display"));
  const Species *sp=species_of(at<int32_t>(proto,off(pk,"PokedexId")),display?at<int32_t>(display,display_form):0);if(!sp)return false;
  e.type[0]=sp->type[0];e.type[1]=sp->type[1];e.attack=(sp->attack+15)*0.7;e.defense=(sp->defense+15)*0.7;
+ if(state_out)*state_out=foe_state;
  return true;
 }
 std::unordered_map<uint64_t,void*> storage_index(Root &hold){
@@ -637,7 +644,7 @@ bool pvp_overlay_on(){
  if(tr->sample(&z)||!z.snapshot_fresh||z.snapshot_seq!=a.snapshot_seq)return false;
  return active==1&&allowed==1&&((pgr_pvp_parse_config(buf,len)&16u)!=0);
 }
-std::string last_pvp_hint,last_pvp_skip;bool pvp_hint_shown=false;uint64_t next_pvp_hint=0;
+std::string last_pvp_hint,last_pvp_skip;bool pvp_hint_shown=false;
 void pvp_skip(const char *why){
  if(last_pvp_skip==why)return;
  last_pvp_skip=why;
@@ -655,6 +662,7 @@ void clear_pvp_hint(){if(pvp_hint_shown||!last_pvp_hint.empty())emit_pvp_hint("{
 // This battle's own team, with trainer battle moves. Kept because finding it copies the whole Pokemon storage.
 struct PvpMember {Fighter fighter;int dex=0;};
 std::unordered_map<uint64_t,PvpMember> pvp_team;
+std::unordered_map<uint64_t,SeenMoves> pvp_foes;  // by the opponent's Pokemon, so a swap does not forget them
 void load_pvp_team(void *roster){
  bool missing=false;each_entry(roster,[&](uint64_t id,void*){missing|=!pvp_team.count(id);});if(!missing)return;
  Root hold;const auto bag=storage_index(hold);
@@ -668,7 +676,7 @@ void load_pvp_team(void *roster){
   pvp_team[id]=m;
  });
 }
-void end_pvp_hint(){pvp_team.clear();clear_pvp_hint();}
+void end_pvp_hint(){pvp_team.clear();pvp_foes.clear();clear_pvp_hint();}
 void *try_battle_state_of(void *control){
  if(!control)return nullptr;
  const size_t o=try_typed(klass(control),"IBattleDirector");if(!o)return nullptr;
@@ -730,12 +738,11 @@ void load_vnext_fields(void *display_class){
  f.proto=off(f.pokemon,"_currentPokemonProto");f.current_attack=off(f.pokemon,"currentAttack");
  f.pstate=cls("Niantic.Holoholo.VNext","BattlePokemonState");
  f.hp=off(f.pstate,"CurrentHealth");f.max_hp=off(f.pstate,"MaxHealth");f.energy=off(f.pstate,"CurrentEnergy");
- f.shields=off(f.pstate,"CurrentShields");f.battle_proto=off(f.pstate,"<Pokemon>k__BackingField");f.queued=off(f.pstate,"QueuedActions");
+ f.shields=off(f.pstate,"CurrentShields");f.battle_proto=off(f.pstate,"<Pokemon>k__BackingField");
  f.mk=cls("Holoholo.Rpc","MoveSettingsProto");
  f.m_id=off(f.mk,"UniqueId");f.m_type=off(f.mk,"Type");f.m_power=off(f.mk,"Power");f.m_ms=off(f.mk,"DurationMs");f.m_energy=off(f.mk,"EnergyDelta");
  f.bp=cls("Holoholo.Rpc","BattlePokemonProto");f.bp_dex=off(f.bp,"PokedexId");f.bp_display=off(f.bp,"Display");
  f.bp_moves=off(f.bp,"Moves");
- f.turn=cls("Niantic.Holoholo.VNext","BattleTurnAction");f.t_move=off(f.turn,"AttackMove");
  // Protect Shields belong to the trainer (BattleActorState), not to each Pokemon.
  f.actor=off(f.pstate,"Actor");f.actor_k=cls("Niantic.Holoholo.VNext","BattleActorState");
  f.shields_left=method(f.actor_k,"get_RemainingCombatShields",0);f.int32_k=cls("System","Int32");
@@ -819,6 +826,19 @@ bool side_of(void *pokemon,SideInfo &out){
  int fast=0;battle_moves(bp,fast,out.charged);if(fast)s.fast=move_of(fast);
  return true;
 }
+// The attacks in a BattlePokemonState's queued actions, oldest first.
+std::vector<int> queued_moves(void *state){
+ std::vector<int> out;void *list=at<void*>(state,off(klass(state),"QueuedActions"));if(!list)return out;
+ void *lk=klass(list);void *items_f=field_named(lk,"_items","items"),*size_f=field_named(lk,"_size","size");if(!items_f||!size_f)return out;
+ void *items=at<void*>(list,field_offset(items_f));const int size=at<int32_t>(list,field_offset(size_f));
+ if(!items||size<=0||size>64||uint64_t(size)>at<uint64_t>(items,0x18))return out;
+ void *turn=cls("Niantic.Holoholo.VNext","BattleTurnAction");const size_t move=off(turn,"AttackMove");
+ for(int i=0;i<size;++i){
+  void *action=at<void*>(items,0x20+size_t(i)*8);
+  if(action&&klass(action)==turn)if(const int id=at<int32_t>(action,move);id>0)out.push_back(id);
+ }
+ return out;
+}
 // The charged attack the Pokemon is about to use or is using: the newest charged move in its queued
 // actions, else its current attack if that is charged. 0 when none is found (fast attacks queue up
 // around a charged one, so the newest action alone is not it).
@@ -828,19 +848,8 @@ int incoming_charged_id(const SideInfo &foe){
   return current>0&&move_of(current).charged?current:0;
  }
  if(foe.state){
-  void *list=at<void*>(foe.state,vf.queued);
-  if(list){
-   void *lk=klass(list);void *items_f=field_named(lk,"_items","items"),*size_f=field_named(lk,"_size","size");
-   if(items_f&&size_f){
-    void *items=at<void*>(list,field_offset(items_f));const int size=at<int32_t>(list,field_offset(size_f));
-    if(items&&size>0&&size<=64&&uint64_t(size)<=at<uint64_t>(items,0x18)){
-     for(int i=size-1;i>=0;--i){
-      void *action=at<void*>(items,0x20+size_t(i)*8);
-      if(action&&klass(action)==vf.turn){const int id=at<int32_t>(action,vf.t_move);if(id>0&&move_of(id).charged)return id;}
-     }
-    }
-   }
-  }
+  const auto queued=queued_moves(foe.state);
+  for(auto id=queued.rbegin();id!=queued.rend();++id)if(move_of(*id).charged)return *id;
  }
  const int current=foe.pokemon?at<int32_t>(foe.pokemon,vf.current_attack):0;
  return current>0&&move_of(current).charged?current:0;
@@ -1047,15 +1056,37 @@ int pgr_smart_battle_dodge(void *const *displays,int count,int battle){
  return -1;
 }
 
+// Remembers the attacks in a foe's queued actions, and the one it is making now if known.
+SeenMoves &watch_foe(void *foe_state,int current=0){
+ void *proto=at<void*>(foe_state,off(klass(foe_state),"<Pokemon>k__BackingField"));require(proto,"foe pokemon");
+ SeenMoves &seen=pvp_foes[at<uint64_t>(proto,off(klass(proto),"Id"))];
+ const auto see=[&](int id){const Move m=move_of(id,pvp_moves);if(m.known)seen.see(id,m.charged);};
+ for(int id:queued_moves(foe_state))see(id);
+ see(current);
+ return seen;
+}
+std::string foe_json(void *foe_state,const Foe &foe){
+ void *k=klass(foe_state);void *proto=at<void*>(foe_state,off(k,"<Pokemon>k__BackingField"));
+ const SeenMoves &seen=watch_foe(foe_state);
+ const int hp=at<int32_t>(foe_state,off(k,"CurrentHealth")),max_hp=at<int32_t>(foe_state,off(k,"MaxHealth"));
+ std::string json="{\"dex\":"+std::to_string(at<int32_t>(proto,off(klass(proto),"PokedexId")))+
+  ",\"hp\":"+std::to_string(max_hp>0?std::clamp(hp*100/max_hp,0,100):-1)+
+  ",\"types\":["+std::to_string(foe.type[0])+","+std::to_string(foe.type[1])+"],\"moves\":[";
+ for(int id:{seen.fast,seen.charged[0],seen.charged[1]})
+  json+=id?"{\"name\":\""+pvp_names[id]+"\",\"type\":"+std::to_string(move_of(id,pvp_moves).type)+"},":"{},";
+ json.back()=']';
+ return json+"}";
+}
 void score_pvp_hint(void *vui,void *const *displays,int count){
  if(!pgr_pvp_combat_active||!pgr_pvp_combat_active()){clear_pvp_hint();return;}
  if(pgr_dailies_training_battle()){pvp_skip("dailies-training");clear_pvp_hint();return;}
  if(!tables_ready()){pvp_skip("tables-not-ready");clear_pvp_hint();return;}
- auto emit_roster=[&](void *roster,uint64_t active_id,const Foe &foe,const char *src,const char *empty_why){
-  load_pvp_team(roster);
+ // Shows the foe even when there is nothing to suggest: roster may be null.
+ auto emit_roster=[&](void *roster,uint64_t active_id,const Foe &foe,void *foe_state,const char *src){
+  if(roster)load_pvp_team(roster);
   struct Cand{int dex=0;int hp_pct=0;};
   std::vector<double> scores,threats;std::vector<Cand> cands;int active=-1;
-  each_entry(roster,[&](uint64_t id,void *ps){
+  if(roster)each_entry(roster,[&](uint64_t id,void *ps){
    if(active_id&&id==active_id)active=int(cands.size());
    double sc=0,th=1.0;Cand c{};
    const PvpMember &member=pvp_team[id];
@@ -1071,7 +1102,9 @@ void score_pvp_hint(void *vui,void *const *displays,int count){
    scores.push_back(sc);threats.push_back(th);cands.push_back(c);
   });
   const PvpHint hint=pick_pvp_hint(scores,threats,active);
-  if(hint.kind==PVP_HINT_NONE||hint.index<0||hint.index>=int(cands.size())||cands[hint.index].dex<=0){pvp_skip(empty_why);clear_pvp_hint();return;}
+  if(hint.kind==PVP_HINT_NONE||hint.index<0||hint.index>=int(cands.size())||cands[hint.index].dex<=0){
+   emit_pvp_hint("{\"show\":true,\"foe\":"+foe_json(foe_state,foe)+"}",true);return;
+  }
   const auto kind_name=[](int k){return k==PVP_HINT_COUNTER?"counter":k==PVP_HINT_SAFE?"safe":"stay";};
   std::string json;json.reserve(256);
   char buf[160];
@@ -1087,28 +1120,28 @@ void score_pvp_hint(void *vui,void *const *displays,int count){
     kind_name(opt.kind),cands[opt.index].dex,cands[opt.index].hp_pct,opt.ratio,opt.weak?"true":"false");
    json+=buf;
   }
-  json+="]}";
+  json+="],\"foe\":"+foe_json(foe_state,foe)+"}";
   emit_pvp_hint(json,true);
  };
+ // The buttons know the attack the foe is making now; its queue may already have dropped a quick one.
+ SideInfo me,foe_info;const char *why="no-displays";bool sides=false;
+ try{sides=displays&&count>0&&battle_sides(displays,count,me,foe_info,why)&&foe_info.state;}catch(const Failure &f){why=f.where;}
+ if(sides&&foe_info.pokemon)watch_foe(foe_info.state,at<int32_t>(foe_info.pokemon,vf.current_attack));
  void *state=try_battle_state_of(vnext_ui.get());
  const char *src="swap-ui";
  if(!state){state=try_battle_state_of(vui);src="vui";}
  if(state){
   void *sk=klass(state);
   if(!at<bool>(state,off(sk,"HasReceivedStateForBattle"))){pvp_skip("no-recv");clear_pvp_hint();return;}
-  Foe foe;uint64_t foe_id=0;
-  if(!vnext_foe(state,foe,foe_id)){pvp_skip("no-foe");clear_pvp_hint();return;}
-  void *actor=call(state,"get_LocalActor");if(!actor){pvp_skip("no-actor");clear_pvp_hint();return;}
-  const uint64_t active_id=active_pokemon_of(actor);if(!active_id){pvp_skip("no-active-id");clear_pvp_hint();return;}
-  void *roster=at<void*>(actor,off(klass(actor),"Roster"));if(!roster){pvp_skip("no-roster");clear_pvp_hint();return;}
-  emit_roster(roster,active_id,foe,src,"no-hint");
+  Foe foe;uint64_t foe_id=0;void *foe_state=nullptr;
+  if(!vnext_foe(state,foe,foe_id,&foe_state)){pvp_skip("no-foe");clear_pvp_hint();return;}
+  void *actor=call(state,"get_LocalActor");
+  emit_roster(actor?at<void*>(actor,off(klass(actor),"Roster")):nullptr,actor?active_pokemon_of(actor):0,foe,foe_state,src);
   return;
  }
  // Fallback when neither SwapUIVNext nor CombatVNextGuiController exposes IBattleDirector:
  // read BattleActorState.Roster + active foe directly from ChargeAttackDisplayVNext.
- if(!displays||count<=0){pvp_skip("no-displays");clear_pvp_hint();return;}
- SideInfo me,foe_info;const char *why=nullptr;
- if(!battle_sides(displays,count,me,foe_info,why)){pvp_skip(why?why:"no-sides");clear_pvp_hint();return;}
+ if(!sides){pvp_skip(why?why:"no-sides");clear_pvp_hint();return;}
  if(!me.state){pvp_skip("no-me-state");clear_pvp_hint();return;}
  void *actor=at<void*>(me.state,vf.actor);
  if(!actor||klass(actor)!=vf.actor_k){pvp_skip("no-me-actor");clear_pvp_hint();return;}
@@ -1119,19 +1152,7 @@ void score_pvp_hint(void *vui,void *const *displays,int count){
  void *me_bp=at<void*>(me.state,vf.battle_proto);
  const uint64_t active_id=(me.pokemon&&at<void*>(me.pokemon,vf.proto))?at<uint64_t>(at<void*>(me.pokemon,vf.proto),pf.id):(me_bp?at<uint64_t>(me_bp,off(klass(me_bp),"Id")):0);
  Foe foe;foe.type[0]=foe_info.side.type[0];foe.type[1]=foe_info.side.type[1];foe.attack=foe_info.side.attack;foe.defense=foe_info.side.defense;
- emit_roster(roster,active_id,foe,"display","no-hint-display");
-}
-void try_pvp_hint(uint64_t now,void *vui,void *const *displays,int count){
- if(now<next_pvp_hint)return;
- next_pvp_hint=now+kStepMs;
- try{score_pvp_hint(vui,displays,count);}
- catch(const Failure &f){pvp_skip(f.where);clear_pvp_hint();}
- catch(...){pvp_skip("native-error");clear_pvp_hint();}
-}
-void step_pvp_hint(uint64_t now){
- if(!pgr_pvp_combat_active||!pgr_pvp_combat_active()){end_pvp_hint();return;}
- // Without this UI pvp_combat.cpp drives the fallback, so leave it the time slot.
- if(vnext_ui.get())try_pvp_hint(now,nullptr,nullptr,0);
+ emit_roster(roster,active_id,foe,foe_info.state,"display");
 }
 
 void pgr_smart_battle_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata){
@@ -1148,7 +1169,7 @@ void pgr_smart_battle_tick(uint64_t tid,const PgrSharedMetadataOutput *metadata)
   if(!hooks_ready.load(std::memory_order_acquire))return;
   if(!tables_ready()){const uint64_t now=clock_ms();if(now>=next_table_try){next_table_try=now+kTableRetryMs;load_tables();}return;}
   if(mode==1)battle_step();else{press=Press{};gym_watch=Watch{};rocket_watch=Watch{};}
-  if(hint_on)step_pvp_hint(clock_ms());else end_pvp_hint();
+  if(!hint_on||!pgr_pvp_combat_active||!pgr_pvp_combat_active())end_pvp_hint();  // pvp_combat.cpp drives it during a battle
  }catch(const Failure &f){press=Press{};clear_pvp_hint();if(on)status("error",std::string("Smart battling paused: ")+f.where);else pvp_skip(f.where);}
  catch(...){press=Press{};clear_pvp_hint();if(on)status("error","Smart battling paused: native failure");else pvp_skip("native-error");}
 }
@@ -1156,6 +1177,8 @@ void pgr_smart_battle_pvp_hint(void *vui,void *const *displays,int count){
  if(busy||!owner.load(std::memory_order_acquire)||owner.load(std::memory_order_acquire)!=uint64_t(gettid()))return;
  if(!pvp_overlay_on()){end_pvp_hint();return;}
  struct Guard{Guard(){busy=true;}~Guard(){busy=false;}}guard;
- try_pvp_hint(clock_ms(),vui,displays,count);
+ try{score_pvp_hint(vui,displays,count);}
+ catch(const Failure &f){pvp_skip(f.where);clear_pvp_hint();}
+ catch(...){pvp_skip("native-error");clear_pvp_hint();}
 }
 void pgr_smart_battle_stop(uint64_t){enabled.store(false,std::memory_order_release);press=Press{};end_pvp_hint();}

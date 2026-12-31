@@ -504,7 +504,7 @@ public final class Control {
     public static String pvpStatus(){return pvpStatus;}
     public static String pvpHint(){return pvpHint;}
     /** With the Counter overlay on, the other overlays make way for it during a PvP battle. */
-    static boolean pvpHidesOverlays(){return pvpBattleActive&&(pvpOptions&16)!=0&&pvpAllowed();}
+    static boolean pvpHidesOverlays(){return pvpBattleActive&&(pvpOptions&16)!=0&&desiredEnabled()&&pvpAllowed();}
     public static void setPvpOptions(int value){if(value<0||value>31)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
     public static void setPvpReady(boolean ready,String status){pvpReady=ready;if(!ready){pvpBattleActive=false;pvpHint="";}pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}
@@ -2205,6 +2205,7 @@ public final class Control {
         if("encounter-record".equals(kind)){LiveShare.recordEncounterJson(detail);return;}  // not logged: wild/scanned encounters, sent only when sharing
         if("raid-lobby".equals(kind)){LiveShare.recordRaidLobby(detail);return;}  // not logged: Auto-Raid lobby size, sent only when sharing
         if("nearby".equals(kind)){nearby.accept(detail);return;}  // not logged: a snapshot every 1.5 s while Nearby is open
+        if("pvp-hint".equals(kind)){pvpHint=detail!=null&&detail.contains("\"show\":true")?detail:"";return;}  // not logged: changes with every attack
         if("shiny-marks".equals(kind)){ShinyGate.marks(detail);return;}  // not logged: mark positions several times a second
         if("rewards".equals(kind)){RewardToast.show(detail);return;}  // not logged: the batch's own event says what happened
         if("area-ring".equals(kind)){AreaRing.show(detail);return;}  // not logged: one ring per Area catch tap
@@ -2274,7 +2275,6 @@ public final class Control {
             if(detail.contains("\"active\":true"))pvpBattleActive=true;
             else if(detail.contains("\"active\":false")){pvpBattleActive=false;pvpHint="";}
         }
-        if("pvp-hint".equals(kind)&&detail.startsWith("{"))pvpHint=detail.contains("\"show\":true")?detail:"";
         if("smart-battle".equals(kind)&&detail.startsWith("{")){
             try{org.json.JSONObject o=new org.json.JSONObject(detail);String phase=o.optString("phase");
                 if("error".equals(phase)||"no-lineup".equals(phase))smartBattleStatus=o.optString("message","");

@@ -952,7 +952,7 @@ final class SettingsPanel {
         String[] pvpLabels={"Auto quick attack","Auto charged attack","Auto charged minigame","Auto shield","Counter overlay"};
         for(int i=0;i<PVP_BITS.length;i++){final int bit=PVP_BITS[i];CheckBox box=new CheckBox(ui);box.setText(pvpLabels[i]);box.setChecked((Control.pvpOptionsSetting()&bit)!=0);pvpChoices[i]=box;pvpAutoC.addView(box);
             box.setOnClickListener(v->Control.setPvpOptions(box.isChecked()?Control.pvpOptionsSetting()|bit:Control.pvpOptionsSetting()&~bit));}
-        caption(pvpAutoC, "Works in GO Battle League and manual Team Leader training. While any attack or shield option is on, fainted Pokémon swap automatically. Counter overlay suggests a party counter or safest switch.");
+        caption(pvpAutoC, "Works in GO Battle League and manual Team Leader training. While any attack or shield option is on, fainted Pokémon swap automatically. Counter overlay shows the opponent's Pokémon, the attacks it has used, and your best switches.");
         pvpStatus = caption(pvpAutoC, "");
 
         LinearLayout gymC = group(battleC, "Gyms");

@@ -151,6 +151,12 @@ int main() {
         check(snap.known && !snap.charged && snap.seconds == 0.5 && snap.energy == 8 && snap.power == 13, "pvp fast move: turns to seconds");
         check(beam.known && beam.charged && beam.seconds == 0.5 && beam.energy == 55, "pvp charged move takes one turn");
         check(rank_pvp_options({}, {}, -1).empty(), "ranked pvp options handle empty team");
+        SeenMoves seen;
+        for (int id : {0, 7, 7, 8, 7}) seen.see(id, true);
+        seen.see(3, false);
+        check(seen.fast == 3 && seen.charged[0] == 7 && seen.charged[1] == 8, "seen moves keep each attack once, in order of use");
+        check(move_label("counter_fast") == "Counter" && move_label("power_up_punch") == "Power Up Punch" &&
+              move_label("a\"b__c") == "A B C" && move_label("").empty(), "move labels are readable and JSON safe");
         check(rank_pvp_options({10}, {}, 0).empty(), "ranked pvp options handle mismatched vectors");
     }
 

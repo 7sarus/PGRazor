@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace pgr_counter {
@@ -239,6 +240,35 @@ inline PvpHint pick_pvp_hint(const std::vector<double> &scores, const std::vecto
         out.index = active;
         out.ratio = 1.0;
         out.weak = act_threat > 1.0;
+    }
+    return out;
+}
+
+// The attacks one opponent has shown so far, by move id. 0: not used yet.
+struct SeenMoves {
+    int fast = 0;
+    int charged[2] = {0, 0};
+    void see(int id, bool is_charged) {
+        if (id <= 0) return;
+        if (!is_charged) fast = id;
+        else if (!charged[0] || charged[0] == id) charged[0] = id;
+        else if (!charged[1]) charged[1] = id;
+    }
+};
+
+// "power_up_punch" -> "Power Up Punch", "counter_fast" -> "Counter". Keeps letters and digits only, so it is
+// safe inside a JSON string.
+inline std::string move_label(std::string key) {
+    const size_t fast = key.find("_fast");
+    if (fast != std::string::npos) key.erase(fast, 5);
+    std::string out;
+    bool word = true;
+    for (const char c : key) {
+        const bool lower = c >= 'a' && c <= 'z';
+        if (!lower && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9')) { word = true; continue; }
+        if (word && !out.empty()) out += ' ';
+        out += word && lower ? char(c - 'a' + 'A') : c;
+        word = false;
     }
     return out;
 }
