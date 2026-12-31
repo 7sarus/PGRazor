@@ -230,6 +230,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Auto charged attack", "Use charged attacks automatically in battles.");
         put(DESCRIPTIONS, "Auto Max attack", "Use Max attacks automatically in Dynamax battles.");
         put(DESCRIPTIONS, "Auto dodge", "Dodge automatically in battles.");
+        put(DESCRIPTIONS, "Hide other overlays in PvP", "Hide every PGRazor overlay except the Counter overlay during a PvP battle.");
         put(DESCRIPTIONS, "Auto shield", "Use shields automatically in Team Rocket and PvP battles.");
         put(DESCRIPTIONS, "Auto incubate", "Hatch eggs with the unlimited incubator.");
         put(DESCRIPTIONS, "Egg Preview", "Show the Pokémon and IVs each egg will hatch into.");

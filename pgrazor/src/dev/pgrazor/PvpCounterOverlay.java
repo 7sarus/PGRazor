@@ -64,7 +64,7 @@ final class PvpCounterOverlay extends LinearLayout {
     }
 
     void refresh(boolean allowed) {
-        boolean visible = !closed && allowed && Control.pvpHidesOverlays();
+        boolean visible = !closed && allowed && Control.pvpCardShown();
         String raw = Control.pvpHint();
         if (visible && !raw.equals(lastRaw)) {
             lastRaw = raw;

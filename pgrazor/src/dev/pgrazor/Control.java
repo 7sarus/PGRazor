@@ -503,13 +503,15 @@ public final class Control {
     public static int pvpOptionsSetting(){return pvpOptions;}
     public static String pvpStatus(){return pvpStatus;}
     public static String pvpHint(){return pvpHint;}
-    /** With the Counter overlay on, the other overlays make way for it during a PvP battle. */
-    static boolean pvpHidesOverlays(){return pvpBattleActive&&(pvpOptions&16)!=0&&desiredEnabled()&&pvpAllowed();}
-    public static void setPvpOptions(int value){if(value<0||value>31)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
+    private static boolean pvpBattle(int option){return pvpBattleActive&&(pvpOptions&option)!=0&&desiredEnabled()&&pvpAllowed();}
+    static boolean pvpCardShown(){return pvpBattle(16);}
+    static boolean pvpHidesOverlays(){return pvpBattle(32);}
+    public static void setPvpOptions(int value){if(value<0||value>63)return;pvpOptions=value;if((value&16)==0)pvpHint="";saveSettings();event("pvp-options",String.valueOf(value));}
     public static void setPvpReady(boolean ready,String status){pvpReady=ready;if(!ready){pvpBattleActive=false;pvpHint="";}pvpStatus=status==null?"":status;}
     public static void setPvpStatus(String status){pvpStatus=status==null?"":status;}
     public static boolean pvpAllowed(){return pvpReady&&quickSummaryReady()&&hostLive();}
-    public static String pvpConfig(){return "P1|"+pvpOptions;}
+    /** Without 32, hiding the other overlays, which only this side acts on. */
+    public static String pvpConfig(){return "P1|"+(pvpOptions&31);}
     private static volatile boolean itemTransferEnabled,itemTransferReady;
     private static volatile String itemRules="",itemLimits="",itemCatalog="",itemStatus="Waiting for item bag";
     public static boolean itemTransferEnabled(){return itemTransferEnabled;}
@@ -1904,7 +1906,7 @@ public final class Control {
                 try{rocketOptions=Integer.parseInt(p.getProperty("rocketOptions","0"));}catch(NumberFormatException ignored){rocketOptions=0;}
                 if(rocketOptions<0||rocketOptions>7)rocketOptions=0;
                 try{pvpOptions=Integer.parseInt(p.getProperty("pvpOptions","0"));}catch(NumberFormatException ignored){pvpOptions=0;}
-                if(pvpOptions<0||pvpOptions>31)pvpOptions=0;
+                if(pvpOptions<0||pvpOptions>63)pvpOptions=0;
                 itemTransferEnabled=Boolean.parseBoolean(p.getProperty("itemTransfer","false"));
                 itemRules=p.getProperty("itemRules","");itemLimits=p.getProperty("itemLimits","");itemCatalog=p.getProperty("itemCatalog","");
                 if(!validItemRules(itemRules)||!validItemRules(itemLimits)){itemTransferEnabled=false;itemRules="";itemLimits="";}

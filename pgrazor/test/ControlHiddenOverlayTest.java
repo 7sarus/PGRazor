@@ -31,13 +31,14 @@ public final class ControlHiddenOverlayTest {
         last.setPip(true);check(!last.shown(),"The mini window hides the layer");
         last.setPip(false);check(last.shown(),"Full screen shows it again");
 
-        // A PvP battle hides the layer only for the Counter overlay, and only while the battle host is live.
+        // A PvP battle hides the layer only when asked to, and only while the battle host is live.
         java.lang.reflect.Field backend=Control.class.getDeclaredField("backendReady");backend.setAccessible(true);backend.setBoolean(null,true);
         Control.configureQuickSummary(true);Control.setQuickSummaryReady(true,"Ready");Control.setPvpReady(true,"Ready");
         check(Control.pvpAllowed(),"Battle host is live");
-        Control.setPvpOptions(1);Control.event("pvp-combat","{\"active\":true}");
-        check(last.shown(),"Without the Counter overlay a battle leaves the overlays alone");
-        Control.setPvpOptions(17);check(!last.shown(),"The Counter overlay hides the others in battle");
+        Control.setPvpOptions(16);Control.event("pvp-combat","{\"active\":true}");
+        check(last.shown(),"The Counter overlay alone leaves the others shown");
+        check(Control.pvpCardShown(),"The card shows from the start of the battle");
+        Control.setPvpOptions(32);check(!last.shown()&&!Control.pvpCardShown(),"Hiding the others does not need the Counter overlay");
         backend.setBoolean(null,false);check(last.shown(),"A lost battle host brings them back");
         backend.setBoolean(null,true);Control.event("pvp-combat","{\"active\":false}");
         check(last.shown(),"The end of the battle brings them back");
