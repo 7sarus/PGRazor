@@ -95,6 +95,7 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 
 | Branch | Commit | Last feature | Result | Run time | Download |
 | --- | --- | --- | --- | --- | --- |
+| `main` | [`1be0dd19`](https://github.com/7sarus/PGRazor/actions/runs/53189743888) | Merge remote-tracking branch 'public/main' | ✅ Success | 2027-01-01 19:43 UTC (01:13 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/53189743888/artifacts/18421827602) |
 | `pr/keep-gbl-rewards` | [`7651c4a2`](https://github.com/7sarus/PGRazor/actions/runs/52956957008) | Add Keep GBL rewards option to Auto Transfer | ✅ Success | 2026-12-31 11:32 UTC (17:02 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52956957008/artifacts/18326491638) |
 | `pr/pvp-auto-attack` | [`03c2538d`](https://github.com/7sarus/PGRazor/actions/runs/52822571207) | feat(combat): add GBL and Team Leader PvP auto quick attack | ✅ Success | 2026-12-30 19:22 UTC (00:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52822571207/artifacts/18269723353) |
 | `pr/pvp-auto-attack` | [`c7836edf`](https://github.com/7sarus/PGRazor/actions/runs/52822656794) | Add PvP / GBL auto quick attack | ✅ Success | 2026-12-30 19:22 UTC (00:52 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52822656794/artifacts/18269268973) |
@@ -102,7 +103,6 @@ python -B pgrazor/rooted.py <path-to-target-apkm>
 | `main` | [`3d91a2a7`](https://github.com/7sarus/PGRazor/actions/runs/52410780335) | Merge remote-tracking branch 'origin/main' | ❌ Failure | 2026-12-28 23:44 UTC (05:14 IST) | — |
 | `main` | [`3d91a2a7`](https://github.com/7sarus/PGRazor/actions/runs/52410780400) | Merge remote-tracking branch 'origin/main' | ✅ Success | 2026-12-28 23:44 UTC (05:14 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52410780400/artifacts/18099415381) |
 | `main` | [`5172ddfa`](https://github.com/7sarus/PGRazor/actions/runs/52403216326) | feat(root): add ptrace injection and Android 17 ART trampoline fix | ❌ Failure | 2026-12-28 22:54 UTC (04:24 IST) | — |
-| `main` | [`5172ddfa`](https://github.com/7sarus/PGRazor/actions/runs/52403216242) | feat(root): add ptrace injection and Android 17 ART trampoline fix | ✅ Success | 2026-12-28 22:54 UTC (04:24 IST) | [PGRazor-source-tools](https://github.com/7sarus/PGRazor/actions/runs/52403216242/artifacts/18096075356) |
 
 ## Repository layout
 
